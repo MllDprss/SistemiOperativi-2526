@@ -2,11 +2,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <unistd.h>
+#include <sys/wait.h>
+
+// --- COSTANTI ---
+// Numero di argomenti previsti
 #define ARGC_COUNT 2
-
+// Lunghezza massima di una linea nel file .conf
 #define MAX_LINE_LEN 256
-
+// Numero di parametri previsti nel file .conf
 #define PARAMETER_NUM 22
+// Numero minimo di lavoratori per coprire tutte le postazioni
+#define MIN_NOF_WORKERS 4
 
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
 
@@ -56,6 +63,19 @@ void chiusura_file(FILE *file) {
     }
 }
 
+int string_to_real(const char *s, double *d) {
+    char *endptr;
+
+    *d = strtod(s, &endptr);
+
+    // Controllo che il valore del parametro sia valido (non: xyz, xyz123, 123xyz)
+    if(endptr == s || (*endptr != '\0' && *endptr != '\n')) {
+        return 0;
+    }
+
+    return 1;
+}
+
 int set_parametro_int(int *p, int value, const char *p_name, size_t *p_count) {
     if(*p != -1) {
         fprintf(stderr, ">>RESPONSABILE MENSA: Parametro <%s> già inizializzato!\n", p_name);
@@ -83,8 +103,7 @@ int set_parametro_double(double *p, double value, const char *p_name, size_t *p_
 void recupero_dati(FILE *file){
     char line[MAX_LINE_LEN];
     char *parameter, *str_value;
-    char *check_ptr;
-    int value;
+    double value;
 
     size_t parameter_count = 0;
 
@@ -96,107 +115,104 @@ void recupero_dati(FILE *file){
             continue;
         }
 
-        value = strtol(str_value, &check_ptr, 10);
-
-        // Controllo che il valore del parametro sia valido (non: xyz, xyz123, 123xyz)
-        if(check_ptr == str_value || (*check_ptr != '\0' && *check_ptr != '\n')) {
+        if(!string_to_real(str_value, &value)) {
             fprintf(stderr, ">>RESPONSABILE MENSA: Valore del parametro <%s> non valido!\n", parameter);
             chiusura_file(file);
             exit(EXIT_FAILURE);
         }
 
         if(equals(parameter, "SIM_DURATION")) {
-            if(!set_parametro_int(&SIM_DURATION, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&SIM_DURATION, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "N_NANO_SECS")) {
-            if(!set_parametro_int(&N_NANO_SECS, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&N_NANO_SECS, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "OVERLOAD_THRESHOLD")) {
-            if(!set_parametro_int(&OVERLOAD_THRESHOLD, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&OVERLOAD_THRESHOLD, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "NOF_WORKERS")) {
-            if(!set_parametro_int(&NOF_WORKERS, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WORKERS, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "NOF_USERS")) {
-            if(!set_parametro_int(&NOF_USERS, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_USERS, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "NOF_WK_SEATS_PRIMI")) {
-            if(!set_parametro_int(&NOF_WK_SEATS_PRIMI, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WK_SEATS_PRIMI, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "NOF_WK_SEATS_SECONDI")) {
-            if(!set_parametro_int(&NOF_WK_SEATS_SECONDI, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WK_SEATS_SECONDI, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "NOF_WK_SEATS_COFFEE")) {
-            if(!set_parametro_int(&NOF_WK_SEATS_COFFEE, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WK_SEATS_COFFEE, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "NOF_WK_SEATS_CASSA")) {
-            if(!set_parametro_int(&NOF_WK_SEATS_CASSA, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WK_SEATS_CASSA, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "NOF_TABLE_SEATS")) {
-            if(!set_parametro_int(&NOF_TABLE_SEATS, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_TABLE_SEATS, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "NOF_PAUSE")) {
-            if(!set_parametro_int(&NOF_PAUSE, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_PAUSE, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "AVG_SRVC_PRIMI")) {
-            if(!set_parametro_int(&AVG_SRVC_PRIMI, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_SRVC_PRIMI, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "AVG_SRVC_SECONDI")) {
-            if(!set_parametro_int(&AVG_SRVC_SECONDI, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_SRVC_SECONDI, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "AVG_SRVC_COFFEE")) {
-            if(!set_parametro_int(&AVG_SRVC_COFFEE, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_SRVC_COFFEE, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "AVG_SRVC_CASSA")) {
-            if(!set_parametro_int(&AVG_SRVC_CASSA, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_SRVC_CASSA, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "AVG_REFILL_PRIMI")) {
-            if(!set_parametro_int(&AVG_REFILL_PRIMI, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_REFILL_PRIMI, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "MAX_PORZIONI_PRIMI")) {
-            if(!set_parametro_int(&MAX_PORZIONI_PRIMI, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&MAX_PORZIONI_PRIMI, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "AVG_REFILL_SECONDI")) {
-            if(!set_parametro_int(&AVG_REFILL_SECONDI, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_REFILL_SECONDI, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
         } else if(equals(parameter, "MAX_PORZIONI_SECONDI")) {
-            if(!set_parametro_int(&MAX_PORZIONI_SECONDI, value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&MAX_PORZIONI_SECONDI, (int)value, parameter, &parameter_count)) {
                 chiusura_file(file);
                 exit(EXIT_FAILURE);
             }
@@ -240,6 +256,143 @@ int main(int argc, char *argv[]) {
     apertura_file(&config_dati, argv[1], "rt");
 
     recupero_dati(config_dati);
+    
+    //apertura_file(&file_stat, "statistiche.txt", "w");
+
+    //Controllo sul numero iniziali di lavoratori
+    if(NOF_WORKERS < MIN_NOF_WORKERS) {
+        fprintf(stderr, ">>RESPONSABILE MENSA: Numero di lavoratori insufficiente per coprire tutte le postazioni!\n");
+        chiusura_file(config_dati);
+        exit(EXIT_FAILURE);
+    }
+
+    //##############################################################################################
+    char *stazioni[] = {"PRIMI", "SECONDI", "COFFEE", "CASSA"};
+    // Creazione operatori standard
+    for(int k = 0; k < MIN_NOF_WORKERS - 1; k++) {
+        pid_t pid = fork();
+        char *argv_operatore[2] = {"operatore", stazioni[k]};
+
+        switch(pid) {
+            case -1:
+                return EXIT_FAILURE;
+
+            case 0:
+                execve("./bin/operatore", argv_operatore, NULL);
+                fprintf(stderr, ">>RESPONSABILE MENSA: Impossibile creare OPERATORE!\n");
+                chiusura_file(config_dati);
+                exit(EXIT_FAILURE);
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    // Creazione operatore cassa
+    pid_t pid = fork();
+    char *argv_operatore_cassa[2] = {"operatore_cassa", stazioni[3]};
+
+    switch(pid) {
+        case -1:
+            return EXIT_FAILURE;
+
+        case 0:
+            execve("./bin/operatore_cassa", argv_operatore_cassa, NULL);
+            fprintf(stderr, ">>RESPONSABILE MENSA: Impossibile creare OPERATORE CASSA!\n");
+            chiusura_file(config_dati);
+            exit(EXIT_FAILURE);
+            break;
+
+        default:
+            break;
+    }
+
+    // ORDINAMENTO###################################################
+    int avg_srvcs[] = {AVG_SRVC_PRIMI, AVG_SRVC_SECONDI, AVG_SRVC_COFFEE, AVG_SRVC_CASSA};
+    for(int i = 0; i < 4; i++) {
+        for(int j = 0; j < 3; j++) {
+            if(avg_srvcs[j] < avg_srvcs[j+1]) {
+                int temp = avg_srvcs[j];
+                avg_srvcs[j] = avg_srvcs[j+1];
+                avg_srvcs[j+1] = temp;
+
+                char *stemp = stazioni[j];
+                stazioni[j] = stazioni[j+1];
+                stazioni[j+1] = stemp;
+            }
+        }
+    }
+    // ORDINAMENTO###################################################
+
+    int i = NOF_WORKERS - MIN_NOF_WORKERS;
+    int k = 0;
+    while(i > 0) {
+        // Assegnazione stazioni con priorità
+        pid_t pid = fork();
+
+        if(equals(stazioni[k], "CASSA")) {
+            char *argv_operatore_cassa[2] = {"operatore_cassa", stazioni[k]};
+
+            switch(pid) {
+                case -1:
+                    return EXIT_FAILURE;
+
+                case 0:
+                    execve("./bin/operatore_cassa", argv_operatore_cassa, NULL);
+                    fprintf(stderr, ">>RESPONSABILE MENSA: Impossibile creare OPERATORE CASSA!\n");
+                    chiusura_file(config_dati);
+                    exit(EXIT_FAILURE);
+                    break;
+
+                default:
+                    break;
+            }
+        } else {
+            char *argv_operatore[2] = {"operatore", stazioni[k]};
+
+            switch(pid) {
+                case -1:
+                    return EXIT_FAILURE;
+
+                case 0:
+                    execve("./bin/operatore", argv_operatore, NULL);
+                    fprintf(stderr, ">>RESPONSABILE MENSA: Impossibile creare OPERATORE!\n");
+                    chiusura_file(config_dati);
+                    exit(EXIT_FAILURE);
+                    break;
+
+                default:
+                    break;
+            }
+        }
+
+        i--;
+        k = (k == 3) ? 0 : k + 1;
+    }
+    //##############################################################################################
+
+    for(int k = 0; k < NOF_USERS; k++) {
+        pid_t pid = fork();
+        char *argv_utente[1] = {"utente"};
+
+        switch(pid) {
+            case -1:
+                return EXIT_FAILURE;
+
+            case 0:
+                execve("./bin/utente", argv_utente, NULL);
+                fprintf(stderr, ">>RESPONSABILE MENSA: Impossibile creare UTENTE!\n");
+                chiusura_file(config_dati);
+                exit(EXIT_FAILURE);
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    //##############################################################################################
 
     chiusura_file(config_dati);
 

@@ -47,10 +47,10 @@ void inizializzazione_statistiche(struct Statistiche *stat){
     stat->incasso_day_avg = 0.0;
 };
 
-void aggiornamento_statistiche(struct Statistiche *stat){
+/*void aggiornamento_statistiche(struct Statistiche *stat){
     //calcolo delle statistiche avg
     //calcolo delle statistiche tot
-};
+};*/
 
 void azzeramento_statistiche_giornaliere(struct Statistiche *stat){
     stat->num_utenti_serviti_avg_day = 0;
@@ -125,6 +125,20 @@ void stampa_statistiche(struct Statistiche *stat, FILE *file_stat){
     fprintf(file_stat,"Incasso totale: %.2f\n", stat->incasso_tot);
     fprintf(file_stat,"Incasso medio giornaliero: %.2f\n", stat->incasso_day_avg);
 };
+
+//Creazione semaforo
+int semaforo_creazione(void) {
+    //creazione semaforo per coordinazione inizializzazione e poi successivamente statistiche
+    int semid = semget(IPC_PRIVATE, 1, IPC_CREAT | IPC_EXCL | 0666);
+    printf("MASTER: id semaforo inizializzazione creato\n");
+    if(semid == -1){
+        //gestione errore
+        perror(">>MASTER: errore semaforo inizializzazione\n");
+        exit(EXIT_FAILURE); 
+    }
+
+    return semid;
+}
 
 //azioni sui semafori
 void semaforo_attesa(int semid){
