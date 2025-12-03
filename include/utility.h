@@ -69,6 +69,7 @@ void aggiornamento_statistiche(struct Statistiche *stat);
 void azzeramento_statistiche_giornaliere(struct Statistiche *stat);
 void stampa_statistiche(struct Statistiche *stat, FILE *file_stat);
 
+int semaforo_creazione(void);
 void semaforo_attesa(int semid);
 void semaforo_decremento(int semid);
 void semaforo_incremento(int semid);
