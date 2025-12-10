@@ -60,21 +60,32 @@ struct Statistiche {
 
 //struct messaggi
 struct msgA {
-  long mtype;
-  int mtext;
+    long mtype;
+    int mtext;
 };
+
+//union per i semafori
+union semun {
+    int val;
+    struct semid_ds *buf;
+    unsigned short *array;
+};
+
+int string_to_int(const char *s, int *i);
+int string_to_real(const char *s, double *d);
 
 void inizializzazione_statistiche(struct Statistiche *stats);
 void aggiornamento_statistiche(struct Statistiche *stat);
 void azzeramento_statistiche_giornaliere(struct Statistiche *stat);
 void stampa_statistiche(struct Statistiche *stat, FILE *file_stat);
 
-int semaforo_creazione(void);
-void semaforo_attesa(int semid);
-void semaforo_decremento(int semid);
-void semaforo_incremento(int semid);
+int semaforo_creazione(int n);
+void semaforo_attesa(int semid, int num_sem);
+void semaforo_decremento(int semid, int num_sem);
+void semaforo_incremento(int semid, int num_sem);
 void deallocazione_semaforo(int semid);
 
+void aggancio_memcondivisa(int memid);
 void sganciamento_memcondivisa(void* mem);
 void deallocazione_memcondivisa(int shmid);
 
