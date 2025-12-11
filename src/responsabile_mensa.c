@@ -499,11 +499,11 @@ void free_all_resources(void) {
         chiusura_file(file_menu);
     }
 
-    if(!semaforo_distruzione(sem_id_operatori)) {
+    if(sem_id_operatori != -1 && !semaforo_distruzione(sem_id_operatori)) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile distruggere il semaforo degli operatori!");
     }
 
-    if(!semaforo_distruzione(sem_id_utenti)) {
+    if(sem_id_utenti != -1 && !semaforo_distruzione(sem_id_utenti)) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile distruggere il semaforo degli utenti!");
     }
 }
