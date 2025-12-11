@@ -15,7 +15,7 @@
 // Numero minimo di lavoratori per coprire tutte le postazioni
 #define MIN_NOF_WORKERS NUM_STAZIONI_DISTRIBUZIONE
 // Numero massimo di piatti per tipologia nel menu
-#define MAX_DISHES 10
+#define MAX_DISHES 16
 
 // --- GLOBALS ---
 // Struct utilizzata per ordinare per priorità le tipologie di stazioni
@@ -67,8 +67,9 @@ int sem_id_utenti = -1;
 // -- STRUCT --
 // Struct per categoria dei piatti
 typedef struct {
-    char piatti[MAX_DISHES][MAX_LINE_LEN];
-    int conteggio;
+    char piatti[MAX_DISHES][MAX_LINE_LEN]; // Elenco di piatti per categoria
+    int quant[MAX_DISHES];                 // Quantità disponibile per ogni piatto
+    int num;                               // Dimensione array elenco di piatti
 } Categoria;
 
 // Struct per il menù
@@ -261,72 +262,131 @@ ErrorCode recupero_dati(FILE *file){
 }
 
 // Legge il file menu.txt (argv[2]) e popola la struct Menu
-void leggi_menu(FILE* file_menu, Menu* menu) {
+ErrorCode leggi_menu(FILE *file_menu, Menu *menu) {
     char line[MAX_LINE_LEN];
     // -1: nessuna, 0: primi, 1: secondi, 2: dolci
     int categoria_corrente = -1;
 
-    //Inizializza i conteggi
-    menu->primi.conteggio = 0;
-    menu->secondi.conteggio = 0;
-    menu->dolci.conteggio = 0;
+    menu->primi.num = 0;
+    memset(menu->primi.quant, MAX_DISHES, sizeof(int));
 
-    //Lettura del file riga per riga
-    while (fgets(line, MAX_LINE_LEN, file_menu)) {
-        //Rimozione dell'invio: strcspn trova la posizione del primo '\n' e la sostituisce con '\0'
-        line[strcspn(line, "\n")] = 0;
+    menu->secondi.num = 0;
+    memset(menu->secondi.quant, MAX_DISHES, sizeof(int));
 
-        //Identificazione della categoria
-        if (strstr(line, "PRIMI")) {
-            categoria_corrente = 0;
-        } else if (strstr(line, "SECONDI")) {
-            categoria_corrente = 1;
-        } else if (strstr(line, "DOLCI")) {
-            categoria_corrente = 2;
-        } else if (categoria_corrente != -1 && strlen(line) > 0) {
-            //Aggiungi piatto alla categoria corrente
-            switch (categoria_corrente) {
+    menu->dolci.num = 0;
+    memset(menu->dolci.quant, MAX_DISHES, sizeof(int));
+
+    while(fgets(line, MAX_LINE_LEN, file_menu)) {
+        // Rimozione \n alla fine della linea
+        size_t line_len = strlen(line);
+        if(line[line_len - 1] == '\n') {
+            line[line_len - 1] = '\0';
+        }
+
+        // Linea vuota
+        if(equals(line, "")) {
+            continue;
+        }
+
+        // Filtro gli header e i piatti nel menu
+        if(line[0] == '-') {
+            // Verifica ordine corretto della tipologia dei piatti
+            if(equals(line, "- PRIMI -")) {
+                if(categoria_corrente != -1) {
+                    LOG_ERROR(">>>RESPONSABILE MENSA: Posizione errata PRIMI nel menu!")
+                    return BAD_FORMAT_MENU_ERR;
+                }
+
+                categoria_corrente = 0;
+            } else if(equals(line, "- SECONDI -")) {
+                if(categoria_corrente != 0) {
+                    LOG_ERROR(">>>RESPONSABILE MENSA: Posizione errata SECONDI nel menu o categoria PRIMI mancante!");
+                    return BAD_FORMAT_MENU_ERR;
+                }
+
+                categoria_corrente = 1;
+            } else if(equals(line, "- DOLCI -")) {
+                if(categoria_corrente != 1) {
+                    LOG_ERROR(">>>RESPONSABILE MENSA: Posizione errata DOLCI nel menu o categoria SECONDI mancante!");
+                    return BAD_FORMAT_MENU_ERR;
+                }
+
+                categoria_corrente = 2;
+            } else {
+                LOG_ERROR(">>>RESPONSABILE MENSA: Categoria <%s> non valida o mal formattata!", line);
+                return BAD_FORMAT_MENU_ERR;
+            }
+        } else {
+            switch(categoria_corrente) {
                 case 0:
-                    if(menu->primi.conteggio < MAX_DISHES){
-                        strcpy(menu->primi.piatti[menu->primi.conteggio], line);
-                        menu->primi.conteggio++;
+                    if(menu->primi.num >= MAX_DISHES) {
+                        LOG_ERROR(">>>RESPONSABILE MENSA: Numero massimo di primi raggiunto!");
+                        return MENU_OVERFLOW_ERR;
                     }
+
+                    strcpy(menu->primi.piatti[menu->primi.num], line);
+                    menu->primi.quant[menu->primi.num] = AVG_REFILL_PRIMI; // Andrà spostato in funzione separata
+                    menu->primi.num++;
                     break;
+
                 case 1:
-                    if(menu->secondi.conteggio < MAX_DISHES){
-                        strcpy(menu->secondi.piatti[menu->secondi.conteggio], line);
-                        menu->secondi.conteggio++;
+                    if(menu->secondi.num >= MAX_DISHES) {
+                        LOG_ERROR(">>>RESPONSABILE MENSA: Numero massimo di secondi raggiunto!");
+                        return MENU_OVERFLOW_ERR;
                     }
+
+                    strcpy(menu->secondi.piatti[menu->secondi.num], line);
+                    menu->secondi.quant[menu->secondi.num] = AVG_REFILL_SECONDI; // Andrà spostato in funzione separata
+                    menu->secondi.num++;
                     break;
+
                 case 2:
-                    if(menu->dolci.conteggio < MAX_DISHES){
-                        strcpy(menu->dolci.piatti[menu->dolci.conteggio], line);
-                        menu->dolci.conteggio++;
+                    if(menu->dolci.num >= MAX_DISHES) {
+                        LOG_ERROR(">>>RESPONSABILE MENSA: Numero massimo di dolci raggiunto!");
+                        return MENU_OVERFLOW_ERR;
                     }
+
+                    strcpy(menu->dolci.piatti[menu->dolci.num], line);
+                    menu->dolci.quant[menu->dolci.num] = -1;
+                    menu->dolci.num++;
                     break;
+
+                // Piatti senza categoria
+                default:
+                    LOG_ERROR(">>>RESPONSABILE MENSA: Individuati dei piatti non categorizzati!");
+                    return BAD_FORMAT_MENU_ERR;
             }
         }
     }
+
+    if(categoria_corrente < 2) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Nel menu non sono presenti tutte le categorie!");
+        return BAD_FORMAT_MENU_ERR;
+    }
+
+    return SUCCESS;
 }
 
-/*void stampa_menu(Menu* menu) {
-    printf("--- MENU SALVATO ---\n");
+void stampa_menu(Menu *menu) {
+    LOG("--- MENU SALVATO ---");
     
-    printf("\nI PRIMI (%d piatti):\n", menu->primi.conteggio);
-    for(int i = 0; i < menu->primi.conteggio; i++) {
-        printf(" - %s\n", menu->primi.piatti[i]);
+    LOG("\nI PRIMI (%d piatti):", menu->primi.num);
+    for(int i = 0; i < menu->primi.num; i++) {
+        printf(" - %s: %d disponibili\n", menu->primi.piatti[i], menu->primi.quant[i]);
     }
 
-    printf("\nI SECONDI (%d piatti):\n", menu->secondi.conteggio);
-    for(int i = 0; i < menu->secondi.conteggio; i++) {
-        printf(" - %s\n", menu->secondi.piatti[i]);
+    LOG("\nI SECONDI (%d piatti):", menu->secondi.num);
+    for(int i = 0; i < menu->secondi.num; i++) {
+        printf(" - %s: %d disponibili\n", menu->secondi.piatti[i], menu->secondi.quant[i]);
     }
 
-    printf("\nI DOLCI (%d piatti):\n", menu->dolci.conteggio);
-    for(int i = 0; i < menu->dolci.conteggio; i++) {
-        printf(" - %s\n", menu->dolci.piatti[i]);
+    LOG("\nI DOLCI (%d piatti):", menu->dolci.num);
+    for(int i = 0; i < menu->dolci.num; i++) {
+        printf(" - %s: %d disponibili\n", menu->dolci.piatti[i], menu->dolci.quant[i]);
     }
-}*/
+
+    LOG("");
+}
 
 // Effettua una fork() su operatore mensa e esegue, il processo specificato, con execve
 ErrorCode crea_sub_processo(const char *process, char *const *argv) {
@@ -473,9 +533,11 @@ int main(int argc, char *argv[]) {
     if(apertura_file(&file_menu, argv[2], "rt") != SUCCESS) {
         exit(EXIT_FAILURE);
     }
-    leggi_menu(file_menu, &menu_del_giorno);
-    //stampa_menu(&menu_del_giorno);
-    
+    if(leggi_menu(file_menu, &menu_del_giorno) != SUCCESS) {
+        exit(EXIT_FAILURE);
+    }
+    stampa_menu(&menu_del_giorno);
+
     //apertura_file(&file_stat, "statistiche.txt", "w");
     //chiusura_file(file_stat);
 

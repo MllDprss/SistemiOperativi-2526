@@ -20,7 +20,7 @@ MAIN=$(BIN_DIR)/responsabile_mensa
 CONFIG_FILE=$(INPUT_FILE_DIR)/config_dati.conf
 MENU_FILE=$(INPUT_FILE_DIR)/menu.txt
 
-PROCESSES=responsabile_mensa operatore operatore_cassa utente
+PROCESSES=responsabile_mensa operatore utente
 
 all: debug
 
