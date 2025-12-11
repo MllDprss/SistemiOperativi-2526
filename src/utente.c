@@ -19,7 +19,7 @@ int main(int argc, char *argv[]) {
     char *stazione_assegnata = argv[1];
 
     int sem_id;
-    if(!string_to_int(argv[1], &sem_id)) {
+    if(string_to_int(argv[1], &sem_id) != SUCCESS) {
         fprintf(stderr, ">>>OPERATORE: Id del semaforo di controllo non valido!\n");
         exit(EXIT_FAILURE);
     }
