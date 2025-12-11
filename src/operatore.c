@@ -16,8 +16,6 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    char *stazione_assegnata = argv[1];
-
     int sem_id;
 
     if(string_to_int(argv[2], &sem_id) != SUCCESS) {
@@ -27,7 +25,7 @@ int main(int argc, char *argv[]) {
 
     sem_lock(sem_id, 0);
 
-    printf(">>>OPERATORE: Sono assegnato a %s!\n", stazione_assegnata);
+    printf(">>>OPERATORE: Sono assegnato a %s!\n", argv[1]);
 
     return EXIT_SUCCESS;
 }
