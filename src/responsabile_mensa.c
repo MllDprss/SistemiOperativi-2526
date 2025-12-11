@@ -520,7 +520,7 @@ void stampa_menu(Menu *menu) {
         printf(" - %s: %d disponibili\n", menu->dolci.piatti[i], menu->dolci.quant[i]);
     }
 
-    LOG("");
+    puts("");
 }
 
 // Effettua una fork() su operatore mensa e esegue, il processo specificato, con execve
