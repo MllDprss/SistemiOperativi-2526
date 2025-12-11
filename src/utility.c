@@ -152,7 +152,35 @@ void stampa_statistiche(struct Statistiche *stat, FILE *file_stat){
     fprintf(file_stat, "Incasso medio giornaliero: %.2f\n", stat->incasso_day_avg);
 };
 
-int semaforo_creazione(int n) {
+int mqueue_create(void) {
+    return msgget(IPC_PRIVATE, IPC_CREAT | 0666);
+}
+
+int mqueue_send(int id, struct msgqbuf *msg) {
+    if(id == -1 || !msg) {
+        return 0;
+    }
+
+    return (msgsnd(id, msg, sizeof(msg->mtext), 0) != -1);
+}
+
+int mqueue_receive(int id, struct msgqbuf *msg, long type) {
+    if(id == -1 || !msg || type <= 0) {
+        return 0;
+    }
+
+    return (msgrcv(id, msg, sizeof(msg->mtext), type, 0) != -1);
+}
+
+int mqueue_destroy(int id) {
+    if(id == -1) {
+        return 0;
+    }
+
+    return (msgctl(id, IPC_RMID, NULL) != -1);
+}
+
+int sem_create(int n) {
     if(n <= 0) {
         return -1;
     }
@@ -160,7 +188,7 @@ int semaforo_creazione(int n) {
     return semget(IPC_PRIVATE, n, IPC_CREAT | IPC_EXCL | 0666);
 }
 
-int semaforo_set_value(int id, int i, int val) {
+int sem_set_value(int id, int i, int val) {
     if(id == -1 || i < 0 || val < 0) {
         return 0;
     }
@@ -170,7 +198,7 @@ int semaforo_set_value(int id, int i, int val) {
     return (semctl(id, i, SETVAL, arg) != -1);
 }
 
-int semaforo_attesa(int id, int i){
+int sem_wait_zero(int id, int i){
     if(id == -1 || i < 0) {
         return 0;
     }
@@ -205,7 +233,7 @@ int semaforo_attesa(int id, int i){
     return 1;
 }
 
-int semaforo_decremento(int id, int i) {
+int sem_lock(int id, int i) {
     if(id == -1 || i < 0) {
         return 0;
     }
@@ -219,7 +247,7 @@ int semaforo_decremento(int id, int i) {
     return (semop(id, &sops_decremento, 1) != -1);
 }
 
-int semaforo_incremento(int id, int i){
+int sem_release(int id, int i){
     if(id == -1 || i < 0) {
         return 0;
     }
@@ -233,7 +261,7 @@ int semaforo_incremento(int id, int i){
     return (semop(id, &sops_incremento, 1) != -1);
 }
 
-int semaforo_distruzione(int id){
+int sem_destroy(int id){
     if(id == -1) {
         return 0;
     }

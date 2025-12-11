@@ -6,8 +6,6 @@
 // --- COSTANTI ---
 // Numero di argomenti previsti
 #define ARGC_COUNT 3
-// Lunghezza massima di una linea nel file .conf
-#define MAX_LINE_LEN 256
 // Numero di parametri previsti nel file .conf
 #define PARAMETER_NUM 22
 // Numero di stazioni di distribuzione
@@ -630,11 +628,11 @@ void free_all_resources(void) {
         chiusura_file(file_menu);
     }
 
-    if(sem_id_operatori != -1 && !semaforo_distruzione(sem_id_operatori)) {
+    if(sem_id_operatori != -1 && !sem_destroy(sem_id_operatori)) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile distruggere il semaforo degli operatori!");
     }
 
-    if(sem_id_utenti != -1 && !semaforo_distruzione(sem_id_utenti)) {
+    if(sem_id_utenti != -1 && !sem_destroy(sem_id_utenti)) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile distruggere il semaforo degli utenti!");
     }
 }
@@ -675,26 +673,26 @@ int main(int argc, char *argv[]) {
     //apertura_file(&file_stat, "statistiche.txt", "w");
     //chiusura_file(file_stat);
 
-    sem_id_operatori = semaforo_creazione(1);
+    sem_id_operatori = sem_create(1);
     if(sem_id_operatori == -1) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile inizializzare semaforo operatori!");
         exit(EXIT_FAILURE);
     }
     LOG(">>>RESPONSABILE MENSA: Semaforo operatori inizializzato!");
 
-    sem_id_utenti = semaforo_creazione(1);
+    sem_id_utenti = sem_create(1);
     if(sem_id_utenti == -1) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile inizializzare semaforo utenti!");
         exit(EXIT_FAILURE);
     }
     LOG(">>>RESPONSABILE MENSA: Semaforo utenti inizializzato!");
 
-    if(!semaforo_set_value(sem_id_operatori, 0, NOF_WORKERS)) {
+    if(!sem_set_value(sem_id_operatori, 0, NOF_WORKERS)) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile impostare il semaforo degli operatori!");
         exit(EXIT_FAILURE);
     }
 
-    if(!semaforo_set_value(sem_id_utenti, 0, NOF_USERS)) {
+    if(!sem_set_value(sem_id_utenti, 0, NOF_USERS)) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile impostare il semaforo degli utenti!");
         exit(EXIT_FAILURE);
     }
@@ -709,7 +707,7 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    if(!semaforo_attesa(sem_id_operatori, 0)) {
+    if(!sem_wait_zero(sem_id_operatori, 0)) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile effettuare l'attesa sul semaforo degli operatori!");
         exit(EXIT_FAILURE);
     }
@@ -719,7 +717,7 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    if(!semaforo_attesa(sem_id_utenti, 0)) {
+    if(!sem_wait_zero(sem_id_utenti, 0)) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Impossibile effettuare l'attesa sul semaforo degli utenti!");
         exit(EXIT_FAILURE);
     }
