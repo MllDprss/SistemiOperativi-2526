@@ -16,6 +16,8 @@
 #define MIN_NOF_WORKERS NUM_STAZIONI_DISTRIBUZIONE
 // Numero massimo di piatti per tipologia nel menu
 #define MAX_DISHES 16
+// Numero minimo di piatti per categoria
+#define MIN_DISHES_PER_CATEGORY 2
 
 // --- GLOBALS ---
 // Struct utilizzata per ordinare per priorità le tipologie di stazioni
@@ -261,6 +263,126 @@ ErrorCode recupero_dati(FILE *file){
     return SUCCESS;
 }
 
+ErrorCode controllo_parametri(void) {
+    // Controllo sulla durata della simulazione
+    if(SIM_DURATION <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di giorni della simulazioni insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+
+    // Controllo sul numero di durata (ns) dei minuti
+    if(N_NANO_SECS <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore (ns) della durata di un minuto insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+
+    // Controllo sul valore di soglia degli utenti in attesa
+    // NON È NECESSARIO (già fatto in recupero_dati)
+    if(OVERLOAD_THRESHOLD < 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore della soglia non valido!");
+        return PARAM_INVALID_ERR;
+    }
+
+    //Controllo sul numero minimo di lavoratori
+    if(NOF_WORKERS < MIN_NOF_WORKERS) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di operatori insufficiente per coprire tutte le postazioni!");
+        return PARAM_INVALID_ERR;
+    }
+
+    //Controllo sul numero minimo di utenti
+    // Si può avere 0?
+    if(NOF_USERS <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di utenti insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+
+    // Controllo sul numero di posti di lavoro per gli operatori
+    if(NOF_WK_SEATS_PRIMI <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di posti nella stazione PRIMI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(NOF_WK_SEATS_SECONDI <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di posti nella stazione SECONDI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(NOF_WK_SEATS_COFFEE <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di posti nella stazione DOLCI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(NOF_WK_SEATS_CASSA <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di posti alla CASSA insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+
+    // Controllo valore numero di tavoli
+    if(NOF_TABLE_SEATS <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di tavoli insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+
+    // Controllo del valore di pause giornaliere
+    // Si può avere 0 pause?
+    if(NOF_PAUSE <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di pause giornaliere insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+
+    // Controllo dei valori medi per tipologia servizio
+    // Si può avere 0?
+    if(AVG_SRVC_PRIMI <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore medio tempo (m) erogazione PRIMI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(AVG_SRVC_SECONDI <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore medio tempo (m) erogazione SECONDI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(AVG_SRVC_COFFEE <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore medio tempo (m) erogazione DOLCI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(AVG_SRVC_CASSA <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore medio tempo (m) erogazione CASSA insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+
+    // Controllo valori di rifornimento periodico e numero massimo rifornimento giornaliero PRIMI
+    if(MAX_PORZIONI_PRIMI <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore massimo rifornimento giornaliero PRIMI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(AVG_REFILL_PRIMI <= 0 || AVG_REFILL_PRIMI > MAX_PORZIONI_PRIMI) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore rifornimento periodico PRIMI non valido!");
+        return PARAM_INVALID_ERR;
+    }
+
+    // Controllo valori di rifornimento periodico e numero massimo rifornimento giornaliero SECONDI
+    if(MAX_PORZIONI_SECONDI < 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore massimo rifornimento giornaliero SECONDI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(AVG_REFILL_SECONDI <= 0 || AVG_REFILL_SECONDI > MAX_PORZIONI_SECONDI) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore rifornimento periodico SECONDI non valido!");
+        return PARAM_INVALID_ERR;
+    }
+
+    // Controllo valori dei prezzi
+    if(PRICE_PRIMI <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore del prezzo PRIMI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(PRICE_SECONDI <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore del prezzo dei SECONDI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+    if(PRICE_COFFEE <= 0) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Valore del prezzo dei DOLCI insufficiente!");
+        return PARAM_INVALID_ERR;
+    }
+
+    return SUCCESS;
+}
+
 // Legge il file menu.txt (argv[2]) e popola la struct Menu
 ErrorCode leggi_menu(FILE *file_menu, Menu *menu) {
     char line[MAX_LINE_LEN];
@@ -360,15 +482,15 @@ ErrorCode leggi_menu(FILE *file_menu, Menu *menu) {
     }
 
     // Controllo numero minimo di piatti per categoria
-    if(menu->primi.num < 2) {
+    if(menu->primi.num < MIN_DISHES_PER_CATEGORY) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Numero PRIMI insufficiente!");
         return MENU_NOT_ENOUGH_DISHES_ERR;
     }
-    if(menu->secondi.num < 2) {
+    if(menu->secondi.num < MIN_DISHES_PER_CATEGORY) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Numero SECONDI insufficiente!");
         return MENU_NOT_ENOUGH_DISHES_ERR;
     }
-    if(menu->dolci.num < 2) {
+    if(menu->dolci.num < MIN_DISHES_PER_CATEGORY) {
         LOG_ERROR(">>>RESPONSABILE MENSA: Numero DOLCI insufficiente!");
         return MENU_NOT_ENOUGH_DISHES_ERR;
     }
@@ -423,12 +545,6 @@ ErrorCode crea_sub_processo(const char *process, char *const *argv) {
 
 // Crea il numero minimo di operatori per coprire tutte le stazioni di distribuzione
 ErrorCode crea_operatori_minimi(int sem_id) {
-    //Controllo sul numero iniziali di lavoratori
-    if(NOF_WORKERS < MIN_NOF_WORKERS) {
-        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di lavoratori insufficiente per coprire tutte le postazioni!");
-        return NOT_ENOUGH_WORKERS_ERR;
-    }
-
     for(int k = 0; k < NUM_STAZIONI_DISTRIBUZIONE; k++) {
         char sem_id_str[MAX_LINE_LEN]; sprintf(sem_id_str, "%d", sem_id);
         char *argv_operatore[3] = {"operatore", tipologie_stazioni[k].name, sem_id_str};
@@ -542,6 +658,9 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
     if(recupero_dati(file_config_dati) != SUCCESS) {
+        exit(EXIT_FAILURE);
+    }
+    if(controllo_parametri() != SUCCESS) {
         exit(EXIT_FAILURE);
     }
 

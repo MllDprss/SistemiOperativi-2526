@@ -29,12 +29,12 @@ typedef enum {
     PARAM_ALREADY_SET_ERR,
     PARAM_UNKNOWN_ERR,
     PARAM_NOT_INIT_ERR,
+    PARAM_INVALID_ERR,
     MENU_BAD_FORMAT_ERR,
     MENU_OVERFLOW_ERR,
     MENU_NOT_ENOUGH_DISHES_ERR,
     FORK_ERR,
     EXECVE_ERR,
-    NOT_ENOUGH_WORKERS_ERR,
 } ErrorCode;
 
 // Struct delle statistiche
@@ -116,10 +116,9 @@ int semaforo_decremento(int id, int i);
 int semaforo_incremento(int id, int i);
 int semaforo_distruzione(int id);
 
-void aggancio_memcondivisa(int memid);
-void sganciamento_memcondivisa(void* mem);
-void deallocazione_memcondivisa(int shmid);
-
-void deallocazione_coda(int msgid);
+int shmem_create(size_t size);
+void *shmem_attach(int id);
+int shmem_detach(void *addr);
+int shmem_destroy(int id);
 
 #endif //__UTILITY_H__
