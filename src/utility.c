@@ -241,40 +241,30 @@ int semaforo_distruzione(int id){
     return (semctl(id, 0, IPC_RMID) != -1);
 }
 
-//aggancio a memoria condivisa
-/*void attach_memcondivisa(int memid){
-    void* mem = shmat(memid, NULL, 0);
-    if(mem == (void*)-1){
-        //gestione errore
-        LOG_ERROR(">>>Errore nell'aggancio della memoria condivisa\n");
-        exit(EXIT_FAILURE);
-    }
-    return mem;
-}*/
-
-//sgancio memoria condivisa
-void detach_memcondivisa(void* mem){
-    if(shmdt(mem) == -1){
-        //gestione errore
-        LOG_ERROR(">>>Errore nello sganciamento della memoria condivisa\n"); 
-        exit(EXIT_FAILURE);
-    }
+int shmem_create(size_t size) {
+    return shmget(IPC_PRIVATE, size, IPC_CREAT | 0666);
 }
 
-//deallocazione memoria condivisa
-void deallocazione_memcondivisa(int memid){
-    if(shmctl(memid, IPC_RMID, NULL) == -1){
-        //gestione errore
-        LOG_ERROR(">>>Errore nella rimozione della memoria condivisa delle statistiche\n"); 
-        exit(EXIT_FAILURE);
+void *shmem_attach(int id) {
+    if(id == -1) {
+        return (void *)-1;
     }
+
+    return shmat(id, NULL, 0);
 }
 
-//dellocazione coda messaggi
-void deallocazione_coda(int msgid){
-    if (msgctl(msgid, IPC_RMID, NULL) == -1) {
-        //gestione errore
-        LOG_ERROR(">>>Errore durante la deallocazione della coda di messaggi");
-        exit(EXIT_FAILURE);
+int shmem_detach(void *addr) {
+    if(addr == (void *)-1) {
+        return 0;
     }
+
+    return (shmdt(addr) != -1);
+}
+
+int shmem_destroy(int id) {
+    if(id == -1) {
+        return 0;
+    }
+
+    return (shmctl(id, IPC_RMID, NULL) != -1);
 }
