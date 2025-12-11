@@ -248,7 +248,7 @@ ErrorCode recupero_dati(FILE *file){
             }
         } else {
             LOG_ERROR(">>>RESPONSABILE MENSA: Parametro <%s> non identificato!", parameter);
-            return UNKNOWN_PARAM_ERR;
+            return PARAM_UNKNOWN_ERR;
         }
     }
 
@@ -293,28 +293,28 @@ ErrorCode leggi_menu(FILE *file_menu, Menu *menu) {
             // Verifica ordine corretto della tipologia dei piatti
             if(equals(line, "- PRIMI -")) {
                 if(categoria_corrente != -1) {
-                    LOG_ERROR(">>>RESPONSABILE MENSA: Posizione errata PRIMI nel menu!")
-                    return BAD_FORMAT_MENU_ERR;
+                    LOG_ERROR(">>>RESPONSABILE MENSA: Categoria PRIMI duplicata o in posizione errata!")
+                    return MENU_BAD_FORMAT_ERR;
                 }
 
                 categoria_corrente = 0;
             } else if(equals(line, "- SECONDI -")) {
                 if(categoria_corrente != 0) {
-                    LOG_ERROR(">>>RESPONSABILE MENSA: Posizione errata SECONDI nel menu o categoria PRIMI mancante!");
-                    return BAD_FORMAT_MENU_ERR;
+                    LOG_ERROR(">>>RESPONSABILE MENSA: Categoria SECONDI duplicata, in posizione errata o categoria PRIMI mancante!");
+                    return MENU_BAD_FORMAT_ERR;
                 }
 
                 categoria_corrente = 1;
             } else if(equals(line, "- DOLCI -")) {
                 if(categoria_corrente != 1) {
-                    LOG_ERROR(">>>RESPONSABILE MENSA: Posizione errata DOLCI nel menu o categoria SECONDI mancante!");
-                    return BAD_FORMAT_MENU_ERR;
+                    LOG_ERROR(">>>RESPONSABILE MENSA: Categoria DOLCI duplicata, in posizione errata o categoria SECONDI mancante!");
+                    return MENU_BAD_FORMAT_ERR;
                 }
 
                 categoria_corrente = 2;
             } else {
                 LOG_ERROR(">>>RESPONSABILE MENSA: Categoria <%s> non valida o mal formattata!", line);
-                return BAD_FORMAT_MENU_ERR;
+                return MENU_BAD_FORMAT_ERR;
             }
         } else {
             switch(categoria_corrente) {
@@ -354,14 +354,29 @@ ErrorCode leggi_menu(FILE *file_menu, Menu *menu) {
                 // Piatti senza categoria
                 default:
                     LOG_ERROR(">>>RESPONSABILE MENSA: Individuati dei piatti non categorizzati!");
-                    return BAD_FORMAT_MENU_ERR;
+                    return MENU_BAD_FORMAT_ERR;
             }
         }
     }
 
-    if(categoria_corrente < 2) {
-        LOG_ERROR(">>>RESPONSABILE MENSA: Nel menu non sono presenti tutte le categorie!");
-        return BAD_FORMAT_MENU_ERR;
+    // Controllo numero minimo di piatti per categoria
+    if(menu->primi.num < 2) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero PRIMI insufficiente!");
+        return MENU_NOT_ENOUGH_DISHES_ERR;
+    }
+    if(menu->secondi.num < 2) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero SECONDI insufficiente!");
+        return MENU_NOT_ENOUGH_DISHES_ERR;
+    }
+    if(menu->dolci.num < 2) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero DOLCI insufficiente!");
+        return MENU_NOT_ENOUGH_DISHES_ERR;
+    }
+
+    // Controllo numero di categorie esatte
+    if(categoria_corrente != 2) {
+        LOG_ERROR(">>>RESPONSABILE MENSA: Numero di categorie errato!");
+        return MENU_BAD_FORMAT_ERR;
     }
 
     return SUCCESS;
