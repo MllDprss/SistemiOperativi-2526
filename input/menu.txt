@@ -1,14 +1,21 @@
 - PRIMI -
-spaghetti
-rigatoni
+Spaghetti
+Rigatoni
+Tortellini in brodo
+Riso in bianco
+
 - SECONDI -
-milanese e patatine
-scaloppine e spinaci
+Milanese e Patatine
+Scaloppine e Spinaci
+Verzolini
+
 - DOLCI -
-caffè normale
-caffè macchiato
-caffè decaffeinato
-caffè ginseng
-torta della nonna
-macedonia
-sacher
+Torta della nonna
+Macedonia
+Sacher
+
+Caffè normale
+Caffè macchiato
+Caffè decaffeinato
+Caffè ginseng
+Cappuccino

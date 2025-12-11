@@ -224,13 +224,13 @@ int semaforo_incremento(int id, int i){
         return 0;
     }
 
-    struct sembuf sops_decremento = {
+    struct sembuf sops_incremento = {
         .sem_op = 1,
         .sem_num = i,
         .sem_flg = 0
     };
 
-    return (semop(id, &sops_decremento, 1) != -1);
+    return (semop(id, &sops_incremento, 1) != -1);
 }
 
 int semaforo_distruzione(int id){
