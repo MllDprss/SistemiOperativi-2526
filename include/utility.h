@@ -12,6 +12,9 @@
 #include <sys/ipc.h>
 #include <sys/msg.h>
 
+// Lunghezza massima di una linea nel file .conf
+#define MAX_LINE_LEN 256
+
 // Funzioni per il logging su console
 #define LOG(fmt, ...) {printf(fmt, ##__VA_ARGS__); puts("");}
 #define LOG_ERROR(fmt, ...) {fprintf(stderr, fmt, ##__VA_ARGS__); puts("");}
@@ -86,19 +89,6 @@ struct Statistiche {
     double incasso_day_avg;
 };
 
-// Struct messaggi
-struct msgA {
-    long mtype;
-    int mtext;
-};
-
-// Union per i semafori
-union semun {
-    int val;
-    struct semid_ds *buf;
-    unsigned short *array;
-};
-
 // Funzioni per convertire stringhe in numeri interi/reali
 ErrorCode string_to_int(const char *s, int *i);
 ErrorCode string_to_real(const char *s, double *d);
@@ -108,13 +98,30 @@ void aggiornamento_statistiche(struct Statistiche *stat);
 void azzeramento_statistiche_giornaliere(struct Statistiche *stat);
 void stampa_statistiche(struct Statistiche *stat, FILE *file_stat);
 
+struct msgqbuf {
+    long mtype;
+    char mtext[MAX_LINE_LEN];
+};
+
+int mqueue_create(void);
+int mqueue_send(int id, struct msgqbuf *msg);
+int mqueue_receive(int id, struct msgqbuf *msg, long type);
+int mqueue_destroy(int id);
+
+// Union per i semafori
+union semun {
+    int val;
+    struct semid_ds *buf;
+    unsigned short *array;
+};
+
 // Funzioni per la gestione semplificata dei semafori
-int semaforo_creazione(int n);
-int semaforo_attesa(int id, int i);
-int semaforo_set_value(int id, int i, int val);
-int semaforo_decremento(int id, int i);
-int semaforo_incremento(int id, int i);
-int semaforo_distruzione(int id);
+int sem_create(int n);
+int sem_wait_zero(int id, int i);
+int sem_set_value(int id, int i, int val);
+int sem_lock(int id, int i);
+int sem_release(int id, int i);
+int sem_destroy(int id);
 
 int shmem_create(size_t size);
 void *shmem_attach(int id);

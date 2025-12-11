@@ -25,7 +25,7 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    semaforo_decremento(sem_id, 0);
+    sem_lock(sem_id, 0);
 
     printf(">>>OPERATORE: Sono assegnato a %s!\n", stazione_assegnata);
 
