@@ -1,29 +1,29 @@
 #include "utility.h"
 
-int string_to_int(const char *s, int *i) {
+ErrorCode string_to_int(const char *s, int *i) {
     char *endptr;
 
     *i = (int)strtol(s, &endptr, 10);
 
     // Controllo che il valore del parametro sia valido (non: xyz, xyz123, 123xyz)
     if(endptr == s || (*endptr != '\0' && *endptr != '\n')) {
-        return 0;
+        return STR_TO_INT_ERR;
     }
 
-    return 1;
+    return SUCCESS;
 }
 
-int string_to_real(const char *s, double *d) {
+ErrorCode string_to_real(const char *s, double *d) {
     char *endptr;
 
     *d = strtod(s, &endptr);
 
     // Controllo che il valore del parametro sia valido (non: xyz, xyz123, 123xyz)
     if(endptr == s || (*endptr != '\0' && *endptr != '\n')) {
-        return 0;
+        return STR_TO_REAL_ERR;
     }
 
-    return 1;
+    return SUCCESS;
 }
 
 void inizializzazione_statistiche(struct Statistiche *stat){
@@ -152,92 +152,111 @@ void stampa_statistiche(struct Statistiche *stat, FILE *file_stat){
     fprintf(file_stat, "Incasso medio giornaliero: %.2f\n", stat->incasso_day_avg);
 };
 
-//Creazione semaforo
 int semaforo_creazione(int n) {
-    //creazione semaforo per coordinazione inizializzazione
-    int semid = semget(IPC_PRIVATE, n, IPC_CREAT | IPC_EXCL | 0666);
-    printf(">>>RESPONSABILE MENSA: id semaforo inizializzazione creato\n");
-    if(semid == -1){
-        //gestione errore
-        fprintf(stderr, ">>>RESPONSABILE MENSA: errore semaforo inizializzazione\n");
-        exit(EXIT_FAILURE); 
+    if(n <= 0) {
+        return -1;
     }
 
-    return semid;
+    return semget(IPC_PRIVATE, n, IPC_CREAT | IPC_EXCL | 0666);
 }
 
-//azioni sui semafori
-void semaforo_attesa(int semid, int num_sem){
-    struct sembuf sops_attesa;
-    sops_attesa.sem_op = 0; //Operazione da fare -1 per wait, +1 signal
-    sops_attesa.sem_num = num_sem; //Indice del semaforo su cui operare
-    sops_attesa.sem_flg = 0; //Flag dell'operazione
+int semaforo_set_value(int id, int i, int val) {
+    if(id == -1 || i < 0 || val < 0) {
+        return 0;
+    }
 
-    if(semop(semid, &sops_attesa, 1) == -1){
-        if(errno == EAGAIN)
-            printf(">>>Semaforo[%d] bloccato!\n", semid);
-        //chiusura semaforo
-        if(semctl(semid, 0, IPC_RMID) == -1){
-        //gestione errore
-            fprintf(stderr, ">>>Errore nella rimozione del semaforo\n"); 
-            exit(EXIT_FAILURE);
+    union semun arg = {.val = val};
+
+    return (semctl(id, i, SETVAL, arg) != -1);
+}
+
+int semaforo_attesa(int id, int i){
+    if(id == -1 || i < 0) {
+        return 0;
+    }
+
+    struct sembuf sops_attesa = {
+        .sem_op = 0,
+        .sem_num = i,
+        .sem_flg = 0
+    };
+
+    if(semop(id, &sops_attesa, 1) == -1) {
+        /*Serve?
+        man semop: EAGAIN The operation would result in suspension of the calling process but (sem_flg &IPC_NOWAIT) is non-zero.
+        ma non impostiamo questo flag
+        if(errno == EAGAIN) {
+            printf(">>>Semaforo[%d] bloccato!\n", id);
+            return 0;
         }
-        else
-        fprintf(stderr, ">>>Errore attesa semaforo\n"); 
-        exit(EXIT_FAILURE);
+        */
+
+        /*Perchè viene deallocato il semaforo?
+        if(semctl(id, 0, IPC_RMID) == -1){
+            LOG_ERROR(">>>Errore nella rimozione del semaforo!\n"); 
+        } else {
+            LOG_ERROR(">>>Errore attesa semaforo!\n");
+        }
+            */
+
+        return 0;
     }
+
+    return 1;
 }
 
-void semaforo_decremento(int semid, int num_sem){
-    struct sembuf sops_decremento;
-    sops_decremento.sem_op = -1;
-    sops_decremento.sem_num = num_sem;
-    sops_decremento.sem_flg = 0;
-    //decremeta il semaforo di uno
-    if(semop(semid, &sops_decremento, 1) == -1){
-        fprintf(stderr, ">>>Errore decremento semaforo\n");
-        //fprintf(stderr, "Dettagli: semid=%d, num_sem=%d\n", semid, num_sem);
-        exit(EXIT_FAILURE);
+int semaforo_decremento(int id, int i) {
+    if(id == -1 || i < 0) {
+        return 0;
     }
+
+    struct sembuf sops_decremento = {
+        .sem_op = -1,
+        .sem_num = i,
+        .sem_flg = 0
+    };
+
+    return (semop(id, &sops_decremento, 1) != -1);
 }
 
-void semaforo_incremento(int semid, int num_sem){
-    struct sembuf sops_incremento;
-    sops_incremento.sem_op = 1;
-    sops_incremento.sem_num = num_sem;
-    sops_incremento.sem_flg = 0;
-    //incrementa il semaforo di uno
-    if(semop(semid, &sops_incremento, 1) == -1){
-        fprintf(stderr, ">>>Errore incremento semaforo\n");
-        exit(EXIT_FAILURE);
+int semaforo_incremento(int id, int i){
+    if(id == -1 || i < 0) {
+        return 0;
     }
+
+    struct sembuf sops_decremento = {
+        .sem_op = 1,
+        .sem_num = i,
+        .sem_flg = 0
+    };
+
+    return (semop(id, &sops_decremento, 1) != -1);
 }
 
-//deallocazione semaforo
-void deallocazione_semaforo(int semid){
-    if(semctl(semid, 0, IPC_RMID) == -1){
-        //gestione errore
-        fprintf(stderr, ">>>Errore nella rimozione del semaforo\n"); 
-        exit(EXIT_FAILURE);
+int semaforo_distruzione(int id){
+    if(id == -1) {
+        return 0;
     }
+
+    return (semctl(id, 0, IPC_RMID) != -1);
 }
 
 //aggancio a memoria condivisa
-void attach_memcondivisa(int memid){
+/*void attach_memcondivisa(int memid){
     void* mem = shmat(memid, NULL, 0);
     if(mem == (void*)-1){
         //gestione errore
-        fprintf(stderr, ">>>Errore nell'aggancio della memoria condivisa\n");
+        LOG_ERROR(">>>Errore nell'aggancio della memoria condivisa\n");
         exit(EXIT_FAILURE);
     }
     return mem;
-}
+}*/
 
 //sgancio memoria condivisa
 void detach_memcondivisa(void* mem){
     if(shmdt(mem) == -1){
         //gestione errore
-        fprintf(stderr, ">>>Errore nello sganciamento della memoria condivisa\n"); 
+        LOG_ERROR(">>>Errore nello sganciamento della memoria condivisa\n"); 
         exit(EXIT_FAILURE);
     }
 }
@@ -246,7 +265,7 @@ void detach_memcondivisa(void* mem){
 void deallocazione_memcondivisa(int memid){
     if(shmctl(memid, IPC_RMID, NULL) == -1){
         //gestione errore
-        fprintf(stderr, ">>>Errore nella rimozione della memoria condivisa delle statistiche\n"); 
+        LOG_ERROR(">>>Errore nella rimozione della memoria condivisa delle statistiche\n"); 
         exit(EXIT_FAILURE);
     }
 }
@@ -255,7 +274,7 @@ void deallocazione_memcondivisa(int memid){
 void deallocazione_coda(int msgid){
     if (msgctl(msgid, IPC_RMID, NULL) == -1) {
         //gestione errore
-        fprintf(stderr, ">>>Errore durante la deallocazione della coda di messaggi");
+        LOG_ERROR(">>>Errore durante la deallocazione della coda di messaggi");
         exit(EXIT_FAILURE);
     }
 }
