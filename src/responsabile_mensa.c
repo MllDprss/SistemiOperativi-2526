@@ -574,7 +574,7 @@ sperr_t crea_sub_processo(const char *process, char *const *argv) {
 int crea_operatori_minimi(int sem_id) {
     for(int k = 0; k < NUM_STAZIONI_DISTRIBUZIONE; k++) {
         char sem_id_str[MAX_LINE_LEN]; sprintf(sem_id_str, "%d", sem_id);
-        char *argv_operatore[3] = {"operatore", tipologie_stazioni[k].name, sem_id_str};
+        char *argv_operatore[ARG_COUNT_OPERATORE] = {"operatore", tipologie_stazioni[k].name, sem_id_str};
 
         sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore);
         if(err == SP_EXECVE_ERR) {
@@ -611,7 +611,7 @@ int crea_operatori_con_priorita(int sem_id) {
     int k = 0;
     while(i > 0) {
         char sem_id_str[MAX_LINE_LEN]; sprintf(sem_id_str, "%d", sem_id);
-        char *argv_operatore[3] = {"operatore", tipologie_stazioni[k].name, sem_id_str};
+        char *argv_operatore[ARG_COUNT_OPERATORE] = {"operatore", tipologie_stazioni[k].name, sem_id_str};
 
         sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore);
         if(err == SP_EXECVE_ERR) {
@@ -633,7 +633,7 @@ int crea_operatori_con_priorita(int sem_id) {
 int crea_utenti(int sem_id) {
     for(int k = 0; k < NOF_USERS; k++) {
         char sem_id_str[MAX_LINE_LEN]; sprintf(sem_id_str, "%d", sem_id);
-        char *argv_utente[2] = {"utente", sem_id_str};
+        char *argv_utente[ARG_COUNT_UTENTE] = {"utente", sem_id_str};
 
         sperr_t err = crea_sub_processo("./bin/utente", argv_utente);
         if(err == SP_EXECVE_ERR) {
@@ -649,25 +649,37 @@ int crea_utenti(int sem_id) {
 
 // Funzione che libera tutte le risorse: heap, IPC, file, ...
 void free_all_resources(void) {
-    if(id_sem_operatori != -1 && !sem_destroy(id_sem_operatori)) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo degli operatori!");
+    if(id_sem_operatori != -1) {
+        if(!sem_destroy(id_sem_operatori)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo degli operatori!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo degli operatori distrutto!");
+        }
     }
-    LOG_WARNING("RESPONSABILE MENSA", "Semaforo degli operatori distrutto!");
 
-    if(id_sem_utenti != -1 && !sem_destroy(id_sem_utenti)) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo degli utenti!");
+    if(id_sem_utenti != -1) {
+        if(!sem_destroy(id_sem_utenti)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo degli utenti!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo degli utenti distrutto!");
+        }
     }
-    LOG_WARNING("RESPONSABILE MENSA", "Semaforo degli utenti distrutto!");
 
-    if(id_shmem_stat != -1 && !shmem_destroy(id_shmem_stat)) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere la memoria condivisa delle statistiche!");
+    if(id_shmem_stat != -1) {
+        if(!shmem_destroy(id_shmem_stat)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere la memoria condivisa delle statistiche!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria condivisa delle statistiche distrutta!");
+        }
     }
-    LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria condivisa delle statistiche distrutta!");
 
-    if(id_shmem_menu != -1 && !shmem_destroy(id_shmem_menu)) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere la memoria condivisa del menu!");
+    if(id_shmem_menu != -1) {
+        if(!shmem_destroy(id_shmem_menu)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere la memoria condivisa del menu!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria condivisa del menu distrutta!");
+        }
     }
-    LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria condivisa del menu distrutta!");
 }
 
 // Entry point della simulazione. Alloca operatori, utenti, risorse e gestisce gli errori.
@@ -680,9 +692,8 @@ int main(int argc, char *argv[]) {
 
     atexit(free_all_resources);
 
-    if(argc != ARGC_COUNT_RESPONSABILE_MENSA) {
-        LOG_ERROR("RESPONSABILE MENSA", "Numero di argomenti errato!");
-        LOG_ERROR("RESPONSABILE MENSA", "SINOSSI: %s <file_parametri> <file_menu>", argv[0]);
+    if(argc != ARG_COUNT_RESPONSABILE_MENSA) {
+        LOG_ERROR("RESPONSABILE MENSA", "Numero di argomenti errato! SINOSSI: %s <file_parametri> <file_menu>", argv[0]);
         exit(EXIT_FAILURE);
     }
 
@@ -719,14 +730,14 @@ int main(int argc, char *argv[]) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo operatori!");
         exit(EXIT_FAILURE);
     }
-    LOG("RESPONSABILE MENSA", "Semaforo operatori inizializzato!");
+    LOG_WARNING("RESPONSABILE MENSA", "Semaforo operatori inizializzato!");
 
     id_sem_utenti = sem_create(1);
     if(id_sem_utenti == -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo utenti!");
         exit(EXIT_FAILURE);
     }
-    LOG("RESPONSABILE MENSA", "Semaforo utenti inizializzato!");
+    LOG_WARNING("RESPONSABILE MENSA", "Semaforo utenti inizializzato!");
 
 
     sem_err = sem_set_value(id_sem_operatori, 0, NOF_WORKERS);
@@ -791,7 +802,7 @@ int main(int argc, char *argv[]) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile attaccare la memoria condivisa per le statistiche!");
         exit(EXIT_FAILURE);
     }
-    LOG("RESPONSABILE MENSA", "Memoria condivisa per le statistiche creata!");
+    LOG_WARNING("RESPONSABILE MENSA", "Memoria condivisa per le statistiche creata!");
 
     //Creazione memoria condivisa menu
     id_shmem_menu = shmem_create(sizeof(Menu));
@@ -804,13 +815,11 @@ int main(int argc, char *argv[]) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile attaccare la memoria condivisa per il menu!");
         exit(EXIT_FAILURE);
     }
-    LOG("RESPONSABILE MENSA", "Memoria condivisa per il menu creata!");
+    LOG_WARNING("RESPONSABILE MENSA", "Memoria condivisa per il menu creata!");
 
+    LOG_WARNING("RESPONSABILE MENSA", "Inizializzazione terminata!");
 
-    //semaforo dei tavoli
-    //stazioni
-
-    LOG("RESPONSABILE MENSA", "Inizializzazione terminata!");
+    LOG_WARNING("RESPONSABILE MENSA", "Simulazione iniziata!");
 
     return EXIT_SUCCESS;
 }

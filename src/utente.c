@@ -3,9 +3,8 @@
 #define ARGC_COUNT 2
 
 int main(int argc, char *argv[]) {
-    if(argc != ARGC_COUNT_UTENTE) {
-        LOG_ERROR("UTENTE", "Numero di argomenti errato!");
-        LOG_ERROR("UTENTE", "SINOSSI -> %s <sem_ctl_id>", argv[0]);
+    if(argc != ARG_COUNT_UTENTE) {
+        LOG_ERROR("UTENTE", "Numero di argomenti errato! SINOSSI -> %s <sem_ctl_id>", argv[0]);
         exit(EXIT_FAILURE);
     }
 
