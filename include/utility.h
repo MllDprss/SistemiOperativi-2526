@@ -17,9 +17,9 @@
 #define MAX_LINE_LEN 256
 
 // Macro per numero di argomenti per ogni processo
-#define ARGC_COUNT_RESPONSABILE_MENSA 3
-#define ARGC_COUNT_OPERATORE 3
-#define ARGC_COUNT_UTENTE 2
+#define ARG_COUNT_RESPONSABILE_MENSA 3
+#define ARG_COUNT_OPERATORE 3
+#define ARG_COUNT_UTENTE 2
 
 // Macro per i colori dei log
 #ifdef LOG_COLOR

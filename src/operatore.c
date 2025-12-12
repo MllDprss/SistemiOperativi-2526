@@ -1,9 +1,8 @@
 #include <utility.h>
 
 int main(int argc, char *argv[]) {
-    if(argc != ARGC_COUNT_OPERATORE) {
-        LOG_ERROR("OPERATORE", "Numero di argomenti errato!");
-        LOG_ERROR("OPERATORE", "SINOSSI: %s <stazione_assegnata> <sem_ctl_id>", argv[0]);
+    if(argc != ARG_COUNT_OPERATORE) {
+        LOG_ERROR("OPERATORE", "Numero di argomenti errato! SINOSSI: %s <stazione_assegnata> <sem_ctl_id>", argv[0]);
         exit(EXIT_FAILURE);
     }
 
