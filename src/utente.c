@@ -1,29 +1,22 @@
-#include <stdio.h>
-#include <stdlib.h>
-
 #include <utility.h>
 
 #define ARGC_COUNT 2
 
 int main(int argc, char *argv[]) {
-    if(argc != ARGC_COUNT) {
-        fprintf(
-            stderr,
-            ">>>OPERATORE: Numero di argomenti errato!\n"
-            ">>>OPERATORE: SINOSSI -> %s <sem_ctl_id>\n",
-            argv[0]
-        );
+    if(argc != ARGC_COUNT_UTENTE) {
+        LOG_ERROR("UTENTE", "Numero di argomenti errato!");
+        LOG_ERROR("UTENTE", "SINOSSI -> %s <sem_ctl_id>", argv[0]);
         exit(EXIT_FAILURE);
     }
 
     int sem_id;
     if(!string_to_int(argv[1], &sem_id)) {
-        fprintf(stderr, ">>>OPERATORE: Id del semaforo di controllo non valido!\n");
+        LOG_ERROR("UTENTE", "Id del semaforo di controllo non valido!");
         exit(EXIT_FAILURE);
     }
 
     sem_lock(sem_id, 0);
-    printf(">>>UTENTE: Semaforo decrementato!\n");
+    LOG("UTENTE", "Semaforo decrementato!");
 
     return EXIT_SUCCESS;
 }
