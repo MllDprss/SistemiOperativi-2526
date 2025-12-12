@@ -36,7 +36,7 @@
 
 // Macro per il logging su console
 #define LOG(process, fmt, ...) printf(LOG_COLOR_GREEN ">>>%s: " fmt "\n" LOG_COLOR_END, process, ##__VA_ARGS__)
-#define LOG_WARNING(process, fmt, ...) printf(LOG_COLOR_YELLOW ">>>%s: " fmt "\n" LOG_COLOR_END, process, __VA_ARGS__)
+#define LOG_WARNING(process, fmt, ...) printf(LOG_COLOR_YELLOW ">>>%s: " fmt "\n" LOG_COLOR_END, process, ##__VA_ARGS__)
 #define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED ">>>%s: " fmt "\n" LOG_COLOR_END, process, ##__VA_ARGS__)
 
 // Macro per verificare se due stringhe sono uguali
