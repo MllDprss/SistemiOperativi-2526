@@ -26,7 +26,7 @@ int string_to_real(const char *s, double *d) {
     return 1;
 }
 
-void inizializzazione_statistiche(struct Statistiche *stat){
+void inizializzazione_statistiche(Statistiche *stat){
     stat->num_utenti_serviti_tot = 0;
     stat->num_utenti_non_serviti_tot = 0;
     stat->num_utenti_serviti_avg_day = 0;
@@ -78,7 +78,7 @@ void inizializzazione_statistiche(struct Statistiche *stat){
     //calcolo delle statistiche tot
 };*/
 
-void azzeramento_statistiche_giornaliere(struct Statistiche *stat){
+void azzeramento_statistiche_giornaliere(Statistiche *stat){
     stat->num_utenti_serviti_avg_day = 0;
     stat->num_utenti_non_serviti_avg_day = 0;
 
@@ -104,7 +104,7 @@ void azzeramento_statistiche_giornaliere(struct Statistiche *stat){
     stat->incasso_day = 0.0;
 };
 
-void stampa_statistiche(struct Statistiche *stat, FILE *file_stat){
+void stampa_statistiche(Statistiche *stat, FILE *file_stat){
     fprintf(file_stat, "----- STATISTICHE TOTALI -----\n");
     fprintf(file_stat, "Numero utenti serviti totali: %d\n", stat->num_utenti_serviti_tot);
     fprintf(file_stat, "Numero utenti non serviti totali: %d\n", stat->num_utenti_non_serviti_tot);
@@ -188,49 +188,49 @@ int sem_create(int n) {
     return semget(IPC_PRIVATE, n, IPC_CREAT | IPC_EXCL | 0666);
 }
 
-int sem_set_value(int id, int i, int val) {
+semerr_t sem_set_value(int id, int i, int val) {
     if(id == -1 || i < 0 || val < 0) {
-        return 0;
+        return SEM_GENERIC_ERR;
     }
 
     union semun arg = {.val = val};
 
-    return (semctl(id, i, SETVAL, arg) != -1);
+    if(semctl(id, i, SETVAL, arg) == -1) {
+        if(errno == ERANGE) {
+            return SEM_RANGE_ERR;
+        }
+
+        return SEM_GENERIC_ERR;
+    }
+
+    return SEM_SUCCESS;
 }
 
-int sem_wait_zero(int id, int i){
-    if(id == -1 || i < 0) {
-        return 0;
+semerr_t sem_wait_zero(int id, int i, int timeout_s){
+    if(id == -1 || i < 0 || timeout_s <= 0) {
+        return SEM_GENERIC_ERR;
     }
 
     struct sembuf sops_attesa = {
-        .sem_op = 0,
         .sem_num = i,
+        .sem_op = 0,
         .sem_flg = 0
     };
 
-    if(semop(id, &sops_attesa, 1) == -1) {
-        /*Serve?
-        man semop: EAGAIN The operation would result in suspension of the calling process but (sem_flg &IPC_NOWAIT) is non-zero.
-        ma non impostiamo questo flag
+    struct timespec timeout = {
+        .tv_sec = timeout_s,
+        .tv_nsec = 0
+    };
+
+    if(semtimedop(id, &sops_attesa, 1, &timeout) == -1) {
         if(errno == EAGAIN) {
-            printf(">>>Semaforo[%d] bloccato!\n", id);
-            return 0;
+            return SEM_TIMEOUT_ERR;
         }
-        */
 
-        /*Perchè viene deallocato il semaforo?
-        if(semctl(id, 0, IPC_RMID) == -1){
-            LOG_ERROR(">>>Errore nella rimozione del semaforo!\n"); 
-        } else {
-            LOG_ERROR(">>>Errore attesa semaforo!\n");
-        }
-            */
-
-        return 0;
+        return SEM_GENERIC_ERR;
     }
-
-    return 1;
+    
+    return SEM_SUCCESS;
 }
 
 int sem_lock(int id, int i) {

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include <errno.h>
 
@@ -15,15 +16,34 @@
 // Lunghezza massima di una linea nel file .conf
 #define MAX_LINE_LEN 256
 
-// Funzioni per il logging su console
-#define LOG(fmt, ...) {printf(fmt, ##__VA_ARGS__); puts("");}
-#define LOG_ERROR(fmt, ...) {fprintf(stderr, fmt, ##__VA_ARGS__); puts("");}
+// Macro per numero di argomenti per ogni processo
+#define ARGC_COUNT_RESPONSABILE_MENSA 3
+#define ARGC_COUNT_OPERATORE 3
+#define ARGC_COUNT_UTENTE 2
 
-// Funzione per verificare se due stringhe sono uguali
+// Macro per i colori dei log
+#ifdef LOG_COLOR
+#define LOG_COLOR_END "\033[0m"
+#define LOG_COLOR_GREEN "\033[0;32m"
+#define LOG_COLOR_YELLOW "\033[0;33m"
+#define LOG_COLOR_RED "\033[0;31m"
+#else
+#define LOG_COLOR_END ""
+#define LOG_COLOR_GREEN ""
+#define LOG_COLOR_YELLOW ""
+#define LOG_COLOR_RED ""
+#endif // LOG_COLOR
+
+// Macro per il logging su console
+#define LOG(process, fmt, ...) printf(LOG_COLOR_GREEN ">>>%s: " fmt "\n" LOG_COLOR_END, process, ##__VA_ARGS__)
+#define LOG_WARNING(process, fmt, ...) printf(LOG_COLOR_YELLOW ">>>%s: " fmt "\n" LOG_COLOR_END, process, __VA_ARGS__)
+#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED ">>>%s: " fmt "\n" LOG_COLOR_END, process, ##__VA_ARGS__)
+
+// Macro per verificare se due stringhe sono uguali
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
 
 // Struct delle statistiche
-struct Statistiche {
+typedef struct {
     // Utenti serviti e non serviti in totale
     int num_utenti_serviti_tot;
     int num_utenti_non_serviti_tot;
@@ -69,16 +89,16 @@ struct Statistiche {
     double incasso_day;
     double incasso_tot;
     double incasso_day_avg;
-};
+} Statistiche;
 
 // Funzioni per convertire stringhe in numeri interi/reali
 int string_to_int(const char *s, int *i);
 int string_to_real(const char *s, double *d);
 
-void inizializzazione_statistiche(struct Statistiche *stats);
-void aggiornamento_statistiche(struct Statistiche *stat);
-void azzeramento_statistiche_giornaliere(struct Statistiche *stat);
-void stampa_statistiche(struct Statistiche *stat, FILE *file_stat);
+void inizializzazione_statistiche(Statistiche *stats);
+void aggiornamento_statistiche(Statistiche *stat);
+void azzeramento_statistiche_giornaliere(Statistiche *stat);
+void stampa_statistiche(Statistiche *stat, FILE *file_stat);
 
 struct mqueue_buf {
     long mtype;
@@ -97,10 +117,18 @@ union semun {
     unsigned short *array;
 };
 
+// Enum per errori di sem_wait_zero()
+typedef enum {
+    SEM_SUCCESS = 0,
+    SEM_TIMEOUT_ERR,
+    SEM_RANGE_ERR,
+    SEM_GENERIC_ERR
+} semerr_t;
+
 // Funzioni per la gestione semplificata dei semafori
 int sem_create(int n);
-int sem_wait_zero(int id, int i);
-int sem_set_value(int id, int i, int val);
+semerr_t sem_wait_zero(int id, int i, int timeout_s);
+semerr_t sem_set_value(int id, int i, int val);
 int sem_lock(int id, int i);
 int sem_release(int id, int i);
 int sem_destroy(int id);
