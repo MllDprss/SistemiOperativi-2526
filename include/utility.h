@@ -22,24 +22,6 @@
 // Funzione per verificare se due stringhe sono uguali
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
 
-// Enum per la gestione degli errori
-typedef enum {
-    SUCCESS = 0,
-    FILE_OPEN_ERR,
-    FILE_CLOSE_ERR,
-    STR_TO_INT_ERR,
-    STR_TO_REAL_ERR,
-    PARAM_ALREADY_SET_ERR,
-    PARAM_UNKNOWN_ERR,
-    PARAM_NOT_INIT_ERR,
-    PARAM_INVALID_ERR,
-    MENU_BAD_FORMAT_ERR,
-    MENU_OVERFLOW_ERR,
-    MENU_NOT_ENOUGH_DISHES_ERR,
-    FORK_ERR,
-    EXECVE_ERR,
-} ErrorCode;
-
 // Struct delle statistiche
 struct Statistiche {
     // Utenti serviti e non serviti in totale
@@ -90,22 +72,22 @@ struct Statistiche {
 };
 
 // Funzioni per convertire stringhe in numeri interi/reali
-ErrorCode string_to_int(const char *s, int *i);
-ErrorCode string_to_real(const char *s, double *d);
+int string_to_int(const char *s, int *i);
+int string_to_real(const char *s, double *d);
 
 void inizializzazione_statistiche(struct Statistiche *stats);
 void aggiornamento_statistiche(struct Statistiche *stat);
 void azzeramento_statistiche_giornaliere(struct Statistiche *stat);
 void stampa_statistiche(struct Statistiche *stat, FILE *file_stat);
 
-struct msgqbuf {
+struct mqueue_buf {
     long mtype;
     char mtext[MAX_LINE_LEN];
 };
 
 int mqueue_create(void);
-int mqueue_send(int id, struct msgqbuf *msg);
-int mqueue_receive(int id, struct msgqbuf *msg, long type);
+int mqueue_send(int id, struct mqueue_buf *msg);
+int mqueue_receive(int id, struct mqueue_buf *msg, long type);
 int mqueue_destroy(int id);
 
 // Union per i semafori
