@@ -1,29 +1,29 @@
 #include "utility.h"
 
-ErrorCode string_to_int(const char *s, int *i) {
+int string_to_int(const char *s, int *i) {
     char *endptr;
 
     *i = (int)strtol(s, &endptr, 10);
 
     // Controllo che il valore del parametro sia valido (non: xyz, xyz123, 123xyz)
     if(endptr == s || (*endptr != '\0' && *endptr != '\n')) {
-        return STR_TO_INT_ERR;
+        return 0;
     }
 
-    return SUCCESS;
+    return 1;
 }
 
-ErrorCode string_to_real(const char *s, double *d) {
+int string_to_real(const char *s, double *d) {
     char *endptr;
 
     *d = strtod(s, &endptr);
 
     // Controllo che il valore del parametro sia valido (non: xyz, xyz123, 123xyz)
     if(endptr == s || (*endptr != '\0' && *endptr != '\n')) {
-        return STR_TO_REAL_ERR;
+        return 0;
     }
 
-    return SUCCESS;
+    return 1;
 }
 
 void inizializzazione_statistiche(struct Statistiche *stat){
@@ -156,7 +156,7 @@ int mqueue_create(void) {
     return msgget(IPC_PRIVATE, IPC_CREAT | 0666);
 }
 
-int mqueue_send(int id, struct msgqbuf *msg) {
+int mqueue_send(int id, struct mqueue_buf *msg) {
     if(id == -1 || !msg) {
         return 0;
     }
@@ -164,7 +164,7 @@ int mqueue_send(int id, struct msgqbuf *msg) {
     return (msgsnd(id, msg, sizeof(msg->mtext), 0) != -1);
 }
 
-int mqueue_receive(int id, struct msgqbuf *msg, long type) {
+int mqueue_receive(int id, struct mqueue_buf *msg, long type) {
     if(id == -1 || !msg || type <= 0) {
         return 0;
     }
