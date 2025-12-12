@@ -652,18 +652,22 @@ void free_all_resources(void) {
     if(id_sem_operatori != -1 && !sem_destroy(id_sem_operatori)) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo degli operatori!");
     }
+    LOG_WARNING("RESPONSABILE MENSA", "Semaforo degli operatori distrutto!");
 
     if(id_sem_utenti != -1 && !sem_destroy(id_sem_utenti)) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo degli utenti!");
     }
+    LOG_WARNING("RESPONSABILE MENSA", "Semaforo degli utenti distrutto!");
 
     if(id_shmem_stat != -1 && !shmem_destroy(id_shmem_stat)) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere la memoria condivisa delle statistiche!");
     }
+    LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria condivisa delle statistiche distrutta!");
 
     if(id_shmem_menu != -1 && !shmem_destroy(id_shmem_menu)) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere la memoria condivisa del menu!");
     }
+    LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria condivisa del menu distrutta!");
 }
 
 // Entry point della simulazione. Alloca operatori, utenti, risorse e gestisce gli errori.
