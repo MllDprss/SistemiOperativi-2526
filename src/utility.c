@@ -269,90 +269,95 @@ int sem_destroy(int id){
     return (semctl(id, 0, IPC_RMID) != -1);
 }
 
-int shmem_create(size_t n, size_t size, shmem_buf *shb) {
-    if(!shb || size == 0 || n == 0) {
-        return 0;
+shmerr_t shmem_create(size_t n, size_t size, shmem_buf *shm) {
+    if(!shm || size == 0 || n == 0) {
+        return SHM_GENERIC_ERR;
     }
 
-    shb->id = shmget(IPC_PRIVATE, n * size, IPC_CREAT | 0666);
-    if(shb->id == -1) {
-        return 0;
+    shm->id = shmget(IPC_PRIVATE, n * size, IPC_CREAT | 0666);
+    if(shm->id == -1) {
+        return SHM_CREATE_ERR;
     }
 
-    shb->id_sem_ctrl = sem_create(1);
-    if(shb->id_sem_ctrl == -1) {
-        shmctl(shb->id, IPC_RMID, NULL);
-        return 0;
+    shm->id_sem_ctrl = sem_create(1);
+    if(shm->id_sem_ctrl == -1) {
+        shmctl(shm->id, IPC_RMID, NULL);
+        return SHM_SEM_CREATE_ERR;
     }
 
-    shb->buffer = shmat(shb->id, NULL, 0);
-    if(shb->buffer == (void *)-1) {
-        shmctl(shb->id, IPC_RMID, NULL);
-        sem_destroy(shb->id_sem_ctrl);
-        return 0;
+    shm->buffer = shmat(shm->id, NULL, 0);
+    if(shm->buffer == (void *)-1) {
+        shmctl(shm->id, IPC_RMID, NULL);
+        sem_destroy(shm->id_sem_ctrl);
+        return SHM_ATTACH_ERR;
     }
 
-    shb->buf_size = n * size;
+    shm->buf_size = n * size;
 
-    return 1;
+    return SHM_SUCCESS;
 }
 
-int shmem_write(void *data, size_t n, size_t size, shmem_buf *shb) {
-    if(!shb || !data || n == 0 || size == 0) {
-        return 0;
+shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_buf *shm) {
+    if(!shm || !data || n == 0 || size == 0) {
+        return SHM_GENERIC_ERR;
     }
 
-    if(n * size > shb->buf_size) {
-        return 0;
+    if(n * size > shm->buf_size) {
+        return SHM_SIZE_ERR;
     }
 
-    if(!sem_lock(shb->id_sem_ctrl, 0)) {
-        return 0;
+    if(!sem_lock(shm->id_sem_ctrl, 0)) {
+        return SHM_LOCK_ERR;
     }
 
-    memcpy(shb->buffer, data, n * size);
-
-    if(!sem_release(shb->id_sem_ctrl, 0)) {
-        return 0;
+    if(!memcpy(shm->buffer, data, n * size)) {
+        return SHM_WRITE_ERR;
     }
 
-    return 1;
+    if(!sem_release(shm->id_sem_ctrl, 0)) {
+        return SHM_RELEASE_ERR;
+    }
+
+    return SHM_SUCCESS;
 }
 
-int shmem_read(void *data, size_t n, size_t size, shmem_buf *shb) {
-    if(!shb || !data || n == 0 || size == 0) {
-        return 0;
+shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_buf *shm) {
+    if(!shm || !data || n == 0 || size == 0) {
+        return SHM_GENERIC_ERR;
     }
 
-    if(n * size > shb->buf_size) {
-        return 0;
+    if(n * size > shm->buf_size) {
+        return SHM_SIZE_ERR;
     }
 
-    if(!sem_lock(shb->id_sem_ctrl, 0)) {
-        return 0;
+    if(!sem_lock(shm->id_sem_ctrl, 0)) {
+        return SHM_LOCK_ERR;
     }
 
-    memcpy(data, shb->buffer, n * size);
-
-    if(!sem_release(shb->id_sem_ctrl, 0)) {
-        return 0;
+    if(!memcpy(data, shm->buffer, n * size)) {
+        return SHM_READ_ERR;
     }
 
-    return 1;
+    if(!sem_release(shm->id_sem_ctrl, 0)) {
+        return SHM_RELEASE_ERR;
+    }
+
+    return SHM_SUCCESS;
 }
 
-int shmem_destroy(shmem_buf *shb) {
-    if(!shb) {
-        return 0;
+shmerr_t shmem_destroy(shmem_buf *shm) {
+    if(!shm) {
+        return SHM_GENERIC_ERR;
     }
 
-    if(!sem_destroy(shb->id_sem_ctrl)) {
-        return 0;
+    shmerr_t shm_err = SHM_SUCCESS;
+    if(!sem_destroy(shm->id_sem_ctrl)) {
+        shm_err = SHM_SEM_DESTROY_ERR;
     }
 
-    if(shmctl(shb->id, IPC_RMID, NULL) == -1) {
-        return 0;
+    if(shmctl(shm->id, IPC_RMID, NULL) == -1) {
+        shm_err = SHM_DESTROY_ERR;
     }
 
-    return 1;
+    return shm_err;
 }
