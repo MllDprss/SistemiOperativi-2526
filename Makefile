@@ -2,7 +2,7 @@ CC=gcc
 DB=gdb
 
 #-Wextra -Werror
-CFLAGS=-Wall -Wvla -Wextra -I$(INCLUDE_DIR) -D_GNU_SOURCE -DLOG_COLOR
+CFLAGS=-Wall -Wvla -Wextra -I$(INCLUDE_DIR) -D_GNU_SOURCE -DLOG_COLOR -lm
 DEBUG_FLAGS=-g$(DB) -DDEBUG -fsanitize=address
 RELEASE_FLAGS=-O2 -s -DNDEBUG
 

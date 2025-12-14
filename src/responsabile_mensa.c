@@ -32,12 +32,6 @@ typedef struct {
     Categoria caffe;
 } Menu;
 
-// Struct utilizzata per ordinare per priorità le tipologie di stazioni
-typedef struct {
-    char *name;
-    int priority;
-} PriorStazione;
-
 // Enum usata per gli errori di crea_sub_processo
 typedef enum {
     SP_SUCCESS = 0,
@@ -538,45 +532,49 @@ sperr_t crea_sub_processo(const char *process, char *const *argv) {
     return SP_SUCCESS;
 }
 
-// Compare utilizzata da qsort per ordinare le stazioni in base alla priorità
-// Ordine inverso (Numero più grande -> maggiore priorità)
-int compare_tipologie_stazioni(const void *a, const void *b) {
-    return ((const PriorStazione *)b)->priority - ((const PriorStazione *)a)->priority;
-}
-
 // Crea i processi di tipo operatore e gli assegna in base alla priorità delle stazioni di distribuzione
 int inizializza_operatori(void) {
     // Array contenente le tipologie delle stazioni insieme alla priorità
-    PriorStazione tipologie_stazioni[] = {
-        {"PRIMI", AVG_SRVC_PRIMI},
-        {"SECONDI", AVG_SRVC_SECONDI},
-        {"COFFEE", AVG_SRVC_COFFEE},
-        {"CASSA", AVG_SRVC_CASSA}
+    int avg_srvc_array[NUM_STAZIONI_DISTRIBUZIONE] = {
+        AVG_SRVC_PRIMI,
+        AVG_SRVC_SECONDI,
+        AVG_SRVC_COFFEE,
+        AVG_SRVC_CASSA
+    };
+    char *tipologie_stazioni[NUM_STAZIONI_DISTRIBUZIONE] = {
+        "PRIMI",
+        "SECONDI",
+        "COFFEE",
+        "CASSA"
     };
 
-    // Riordina le tipologie delle stazioni in base al tempo di servizio maggiore (qsort).
-    qsort(tipologie_stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(PriorStazione), compare_tipologie_stazioni);
+    int operatori_restanti = NOF_WORKERS - MIN_NOF_WORKERS;
+    int avg_srvc_tot = AVG_SRVC_PRIMI + AVG_SRVC_SECONDI + AVG_SRVC_COFFEE + AVG_SRVC_CASSA;
 
-    //Assegna gli operatori alle stazioni, considerando la priorità
-    int i = NOF_WORKERS;
-    int j = 0;
-    while(i > 0) {
-        char str_id_sem_ctrl_operatori[MAX_LINE_LEN];
-        sprintf(str_id_sem_ctrl_operatori, "%d", id_sem_ctrl_operatori);
+    // Assegna gli operatori in base alla priorità, tramite proporzione:
+    // avg_srvc_tot : AVG_SRVC_* = operatori_restanti : x ---> x = (AVG_SRVC_* x operatori_restanti) / avg_srvc_tot
+    for(int k = 0; k < MIN_NOF_WORKERS * 2; k++) {
+        int soglia = 1;
 
-        char *argv_operatore[ARG_COUNT_OPERATORE] = {"operatore", tipologie_stazioni[j].name, str_id_sem_ctrl_operatori};
-
-        sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore);
-        if(err == SP_EXECVE_ERR) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare operatore numero %d!", j + 1);
-            return 0;
-        } else if(err != SP_SUCCESS) {
-            return 0;
+        // Controllo se il numero di operatori minimo è già stato assegnato
+        if(k >= MIN_NOF_WORKERS) {
+            soglia = round((avg_srvc_array[k % NUM_STAZIONI_DISTRIBUZIONE] * operatori_restanti) / (float)avg_srvc_tot);
         }
 
-        i--;
-        // Controllo che k sia in [0, NUM_STAZIONI_DISTRIBUZIONE] (Per non leggere fuori dall'array delle tipologie)
-        j = (j == NUM_STAZIONI_DISTRIBUZIONE - 1) ? 0 : j + 1;
+        for(int j = 0; j < soglia; j++) {
+            char str_id_sem_ctrl_operatori[MAX_LINE_LEN];
+            sprintf(str_id_sem_ctrl_operatori, "%d", id_sem_ctrl_operatori);
+
+            char *argv_operatore[ARG_COUNT_OPERATORE] = {"operatore", tipologie_stazioni[k % NUM_STAZIONI_DISTRIBUZIONE], str_id_sem_ctrl_operatori};
+
+            sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore);
+            if(err == SP_EXECVE_ERR) {
+                LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare operatore!");
+                return 0;
+            } else if(err != SP_SUCCESS) {
+                return 0;
+            }
+        }
     }
 
     return 1;
