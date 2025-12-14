@@ -647,13 +647,13 @@ int inizializza_risorse_ipc(void) {
 
     // -- SEGMENTI DI MEMORIA CONDIVISA --
     // Creazione e attach del segmento di memoria per le statistiche
-    if(!shmem_create(1, sizeof(Statistiche), &shmem_stat)) {
+    if(shmem_create(1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria delle statistiche!");
         return 0;
     }
 
     //Creazione memoria condivisa menu
-    if(!shmem_create(1, sizeof(Menu), &shmem_menu)) {
+    if(shmem_create(1, sizeof(Menu), &shmem_menu) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria del menu!");
         exit(EXIT_FAILURE);
     }
@@ -680,7 +680,7 @@ void free_all_resources(void) {
     }
 
     if(shmem_stat.id != -1) {
-        if(!shmem_destroy(&shmem_stat)) {
+        if(shmem_destroy(&shmem_stat) != SHM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria delle statistiche!");
         } else {
             LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria delle statistiche distrutto!");
@@ -688,7 +688,7 @@ void free_all_resources(void) {
     }
 
     if(shmem_menu.id!= -1) {
-        if(!shmem_destroy(&shmem_menu)) {
+        if(shmem_destroy(&shmem_menu) != SHM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria del menu!");
         } else {
             LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria del menu distrutto!");
