@@ -1,3 +1,5 @@
+#include <math.h>
+
 #include <unistd.h>
 
 #include <utility.h>
@@ -259,6 +261,7 @@ int recupero_dati(FILE *file){
     return 1;
 }
 
+// Controlla che il valore dei parametri letti sia corretto
 int controllo_parametri(void) {
     // Controllo sulla durata della simulazione
     if(SIM_DURATION <= 0) {
@@ -760,7 +763,7 @@ int main(int argc, char *argv[]) {
     LOG_WARNING("RESPONSABILE MENSA", "Tutti gli operatori sono stati inizializzati correttamente!");
 
     // Creazione dei processi di tipo utente
-    if(inizializza_utenti() != 1) {
+    if(!inizializza_utenti()) {
         exit(EXIT_FAILURE);
     }
     // Controllo che tutti gli utenti siano stati inizializzati
