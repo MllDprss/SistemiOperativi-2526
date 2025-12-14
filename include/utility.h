@@ -103,6 +103,7 @@ void aggiornamento_statistiche(Statistiche *stat);
 void azzeramento_statistiche_giornaliere(Statistiche *stat);
 void stampa_statistiche(Statistiche *stat, FILE *file_stat);
 
+// --- CODE DI MESSAGGI ---
 struct mqueue_buf {
     long mtype;
     char mtext[MAX_LINE_LEN];
@@ -113,6 +114,7 @@ int mqueue_send(int id, struct mqueue_buf *msg);
 int mqueue_receive(int id, struct mqueue_buf *msg, long type);
 int mqueue_destroy(int id);
 
+// --- SEMAFORI ---
 // Union per i semafori
 union semun {
     int val;
@@ -136,9 +138,18 @@ int sem_lock(int id, int i);
 int sem_release(int id, int i);
 int sem_destroy(int id);
 
-int shmem_create(size_t size);
-void *shmem_attach(int id);
-int shmem_detach(void *addr);
-int shmem_destroy(int id);
+// --- SEGMENTI DI MEMORIA CONDIVISA ---
+// Segmento di memoria condivisa con semaforo di controllo
+typedef struct {
+    int id;
+    void *buffer;
+    size_t buf_size;
+    int id_sem_ctrl;
+} shmem_buf;
+
+int shmem_create(size_t n, size_t size, shmem_buf *shb);
+int shmem_write(void *data, size_t n, size_t size, shmem_buf *shb);
+int shmem_read(void *data, size_t n, size_t size, shmem_buf *shb);
+int shmem_destroy(shmem_buf *shb);
 
 #endif //__UTILITY_H__

@@ -269,30 +269,90 @@ int sem_destroy(int id){
     return (semctl(id, 0, IPC_RMID) != -1);
 }
 
-int shmem_create(size_t size) {
-    return shmget(IPC_PRIVATE, size, IPC_CREAT | 0666);
-}
-
-void *shmem_attach(int id) {
-    if(id == -1) {
-        return (void *)-1;
-    }
-
-    return shmat(id, NULL, 0);
-}
-
-int shmem_detach(void *addr) {
-    if(addr == (void *)-1) {
+int shmem_create(size_t n, size_t size, shmem_buf *shb) {
+    if(!shb || size == 0 || n == 0) {
         return 0;
     }
 
-    return (shmdt(addr) != -1);
-}
-
-int shmem_destroy(int id) {
-    if(id == -1) {
+    shb->id = shmget(IPC_PRIVATE, n * size, IPC_CREAT | 0666);
+    if(shb->id == -1) {
         return 0;
     }
 
-    return (shmctl(id, IPC_RMID, NULL) != -1);
+    shb->id_sem_ctrl = sem_create(1);
+    if(shb->id_sem_ctrl == -1) {
+        shmctl(shb->id, IPC_RMID, NULL);
+        return 0;
+    }
+
+    shb->buffer = shmat(shb->id, NULL, 0);
+    if(shb->buffer == (void *)-1) {
+        shmctl(shb->id, IPC_RMID, NULL);
+        sem_destroy(shb->id_sem_ctrl);
+        return 0;
+    }
+
+    shb->buf_size = n * size;
+
+    return 1;
+}
+
+int shmem_write(void *data, size_t n, size_t size, shmem_buf *shb) {
+    if(!shb || !data || n == 0 || size == 0) {
+        return 0;
+    }
+
+    if(n * size > shb->buf_size) {
+        return 0;
+    }
+
+    if(!sem_lock(shb->id_sem_ctrl, 0)) {
+        return 0;
+    }
+
+    memcpy(shb->buffer, data, n * size);
+
+    if(!sem_release(shb->id_sem_ctrl, 0)) {
+        return 0;
+    }
+
+    return 1;
+}
+
+int shmem_read(void *data, size_t n, size_t size, shmem_buf *shb) {
+    if(!shb || !data || n == 0 || size == 0) {
+        return 0;
+    }
+
+    if(n * size > shb->buf_size) {
+        return 0;
+    }
+
+    if(!sem_lock(shb->id_sem_ctrl, 0)) {
+        return 0;
+    }
+
+    memcpy(data, shb->buffer, n * size);
+
+    if(!sem_release(shb->id_sem_ctrl, 0)) {
+        return 0;
+    }
+
+    return 1;
+}
+
+int shmem_destroy(shmem_buf *shb) {
+    if(!shb) {
+        return 0;
+    }
+
+    if(!sem_destroy(shb->id_sem_ctrl)) {
+        return 0;
+    }
+
+    if(shmctl(shb->id, IPC_RMID, NULL) == -1) {
+        return 0;
+    }
+
+    return 1;
 }
