@@ -140,10 +140,10 @@ int sem_destroy(int id);
 // Segmento di memoria condivisa con semaforo di controllo
 typedef struct {
     int id;
-    void *buffer;
-    size_t buf_size;
-    int id_sem_ctrl;
-} shmem_buf;
+    void *segment;
+    size_t size;
+    int id_sem;
+} shmem_seg;
 
 // Enum per gli errori dei segmenti di memoria
 typedef enum {
@@ -153,6 +153,7 @@ typedef enum {
     SHM_SEM_CREATE_ERR,
     SHM_SEM_DESTROY_ERR,
     SHM_ATTACH_ERR,
+    SHM_DETACH_ERR,
     SHM_SIZE_ERR,
     SHM_LOCK_ERR,
     SHM_RELEASE_ERR,
@@ -161,9 +162,11 @@ typedef enum {
     SHM_GENERIC_ERR
 } shmerr_t;
 
-shmerr_t shmem_create(size_t n, size_t size, shmem_buf *shm);
-shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_buf *shm);
-shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_buf *shm);
-shmerr_t shmem_destroy(shmem_buf *shm);
+shmerr_t shmem_create(size_t n, size_t size, shmem_seg *shm);
+shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_seg *shm);
+shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm);
+shmerr_t shmem_destroy(shmem_seg *shm);
+int shmem_to_string(char *s, const shmem_seg *shm);
+int string_to_shmem(const char *s, shmem_seg *shm);
 
 #endif //__UTILITY_H__
