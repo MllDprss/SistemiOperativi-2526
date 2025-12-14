@@ -302,10 +302,6 @@ int shmem_attach(shmem_seg *shm) {
         return 0;
     }
 
-    if(shm->segment != (void *)-1) {
-        return 0;
-    }
-
     shm->segment = shmat(shm->id, NULL, 0);
     if(shm->segment == (void *)-1) {
         return 0;
@@ -364,10 +360,6 @@ shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm) {
 
 int shmem_detach(shmem_seg *shm) {
     if(!shm) {
-        return 0;
-    }
-
-    if(shm->segment == (void *)-1) {
         return 0;
     }
 
