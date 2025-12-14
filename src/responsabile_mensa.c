@@ -79,13 +79,9 @@ double PRICE_COFFEE = -1;
 int id_sem_ctrl_operatori = -1; // Controlla che tutti gli operatori siano stati inizializzati
 int id_sem_ctrl_utenti = -1; // Controlla che tutti gli utenti siano stati inizializzati
 
-// Id dei segmenti di memoria
-int id_shmem_stat = -1;
-int id_shmem_menu = -1;
-
-// Addr dei segmenti di memoria
-Statistiche *shmem_stat = (void *)-1;
-Menu *shmem_menu = (void *)-1;
+// Segmenti di memoria condivisa
+shmem_buf shmem_stat = {-1, (void *)-1, 0, -1};
+shmem_buf shmem_menu = {-1, (void *)-1, 0, -1};;
 
 // --- FUNZIONI ---
 // Apertura del file
@@ -612,7 +608,7 @@ int inizializza_giornata(void) {
 }
 
 // Inizializza tutte le risorse IPC necessarie (semafori, code di messaggi, segmenti di memoria condivisa)
-int inizializza_ipc(void) {
+int inizializza_risorse_ipc(void) {
     semerr_t sem_err;
 
     // -- SEMAFORI --
@@ -650,26 +646,14 @@ int inizializza_ipc(void) {
 
     // -- SEGMENTI DI MEMORIA CONDIVISA --
     // Creazione e attach del segmento di memoria per le statistiche
-    id_shmem_stat = shmem_create(sizeof(Statistiche));
-    if(id_shmem_stat == -1) {
+    if(!shmem_create(1, sizeof(Statistiche), &shmem_stat)) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria delle statistiche!");
-        return 0;
-    }
-    shmem_stat = (Statistiche *)shmem_attach(id_shmem_stat);
-    if(shmem_stat == (void *)-1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile collegarsi al segmento di memoria delle statistiche!");
         return 0;
     }
 
     //Creazione memoria condivisa menu
-    id_shmem_menu = shmem_create(sizeof(Menu));
-    if(id_shmem_menu == -1) {
+    if(!shmem_create(1, sizeof(Menu), &shmem_menu)) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria del menu!");
-        exit(EXIT_FAILURE);
-    }
-    shmem_menu = (Menu *)shmem_attach(id_shmem_menu);
-    if(shmem_menu == (void *)-1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile collegarsi al segmento di memoria del menu!");
         exit(EXIT_FAILURE);
     }
 
@@ -694,16 +678,16 @@ void free_all_resources(void) {
         }
     }
 
-    if(id_shmem_stat != -1) {
-        if(!shmem_destroy(id_shmem_stat)) {
+    if(shmem_stat.id != -1) {
+        if(!shmem_destroy(&shmem_stat)) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria delle statistiche!");
         } else {
             LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria delle statistiche distrutto!");
         }
     }
 
-    if(id_shmem_menu != -1) {
-        if(!shmem_destroy(id_shmem_menu)) {
+    if(shmem_menu.id!= -1) {
+        if(!shmem_destroy(&shmem_menu)) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria del menu!");
         } else {
             LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria del menu distrutto!");
@@ -757,7 +741,7 @@ int main(int argc, char *argv[]) {
     // ...
 
     // Inizializzazione delle risorse IPC
-    if(!inizializza_ipc()) {
+    if(!inizializza_risorse_ipc()) {
         exit(EXIT_FAILURE);
     }
     LOG_WARNING("RESPONSABILE MENSA", "Tutte le risorse IPC sono state inizializzate!");
