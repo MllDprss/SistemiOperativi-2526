@@ -712,25 +712,25 @@ int main(int argc, char *argv[]) {
     }
 
     // Lettura del file di configurazione
-    if(apertura_file(&file_config_dati, argv[1], "rt") != 1) {
+    if(!apertura_file(&file_config_dati, argv[1], "rt")) {
         exit(EXIT_FAILURE);
     }
-    if(recupero_dati(file_config_dati) != 1) {
+    if(!recupero_dati(file_config_dati)) {
         exit(EXIT_FAILURE);
     }
     if(!chiusura_file(file_config_dati)) {
         exit(EXIT_FAILURE);
     }
-    if(controllo_parametri() != 1) {
+    if(!controllo_parametri()) {
         exit(EXIT_FAILURE);
     }
     LOG_WARNING("RESPONSABILE MENSA", "File di configurazione aperto e parametri caricati correttamente!");
 
     // Lettura del menu
-    if(apertura_file(&file_menu, argv[2], "rt") != 1) {
+    if(!apertura_file(&file_menu, argv[2], "rt")) {
         exit(EXIT_FAILURE);
     }
-    if(leggi_menu(file_menu, &menu_del_giorno) != 1) {
+    if(!leggi_menu(file_menu, &menu_del_giorno)) {
         exit(EXIT_FAILURE);
     }
     if(!chiusura_file(file_menu)) {
@@ -748,7 +748,7 @@ int main(int argc, char *argv[]) {
     LOG_WARNING("RESPONSABILE MENSA", "Tutte le risorse IPC sono state inizializzate!");
 
     // Creazione dei processi di tipo operatore
-    if(inizializza_operatori() != 1) {
+    if(!inizializza_operatori()) {
         exit(EXIT_FAILURE);
     }
     // Controllo che tutti gli operatori siano stati inizializzati
