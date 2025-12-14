@@ -76,8 +76,8 @@ int id_sem_ctrl_operatori = -1; // Controlla che tutti gli operatori siano stati
 int id_sem_ctrl_utenti = -1; // Controlla che tutti gli utenti siano stati inizializzati
 
 // Segmenti di memoria condivisa
-shmem_buf shmem_stat = {-1, (void *)-1, 0, -1};
-shmem_buf shmem_menu = {-1, (void *)-1, 0, -1};;
+shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_menu = {-1, (void *)-1, 0, -1};;
 
 // --- FUNZIONI ---
 // Apertura del file
@@ -566,7 +566,7 @@ int inizializza_operatori(void) {
 
         for(int j = 0; j < soglia; j++) {
             char str_id_sem_ctrl_operatori[MAX_LINE_LEN];
-            sprintf(str_id_sem_ctrl_operatori, "%d", id_sem_ctrl_operatori);
+            snprintf(str_id_sem_ctrl_operatori, MAX_LINE_LEN, "%d", id_sem_ctrl_operatori);
 
             char *argv_operatore[ARG_COUNT_OPERATORE] = {"operatore", tipologie_stazioni[k % NUM_STAZIONI_DISTRIBUZIONE], str_id_sem_ctrl_operatori};
 
@@ -587,7 +587,7 @@ int inizializza_operatori(void) {
 int inizializza_utenti(void) {
     for(int k = 0; k < NOF_USERS; k++) {
         char str_id_sem_ctrl_utenti[MAX_LINE_LEN];
-        sprintf(str_id_sem_ctrl_utenti, "%d", id_sem_ctrl_utenti);
+        snprintf(str_id_sem_ctrl_utenti, MAX_LINE_LEN, "%d", id_sem_ctrl_utenti);
 
         char *argv_utente[ARG_COUNT_UTENTE] = {"utente", str_id_sem_ctrl_utenti};
 
