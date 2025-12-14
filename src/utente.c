@@ -1,7 +1,5 @@
 #include <utility.h>
 
-#define ARGC_COUNT 2
-
 int main(int argc, char *argv[]) {
     if(argc != ARG_COUNT_UTENTE) {
         LOG_ERROR("UTENTE", "Numero di argomenti errato! SINOSSI -> %s <sem_ctl_id>", argv[0]);
