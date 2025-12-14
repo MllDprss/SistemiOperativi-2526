@@ -279,21 +279,39 @@ shmerr_t shmem_create(size_t n, size_t size, shmem_seg *shm) {
         return SHM_CREATE_ERR;
     }
 
-    shm->segment = shmat(shm->id, NULL, 0);
-    if(shm->segment == (void *)-1) {
-        shmctl(shm->id, IPC_RMID, NULL);
-        return SHM_ATTACH_ERR;
-    }
-
     shm->id_sem = sem_create(1);
     if(shm->id_sem == -1) {
         shmctl(shm->id, IPC_RMID, NULL);
         return SHM_SEM_CREATE_ERR;
     }
 
+    if(sem_set_value(shm->id_sem, 0, 1) != SEM_SUCCESS) {
+        shmctl(shm->id, IPC_RMID, NULL);
+        sem_destroy(shm->id_sem);
+        return SHM_SEM_SET_VAL_ERR;
+    }
+
+    shm->segment = (void *)-1;
     shm->size = n * size;
 
     return SHM_SUCCESS;
+}
+
+int shmem_attach(shmem_seg *shm) {
+    if(!shm) {
+        return 0;
+    }
+
+    if(shm->segment != (void *)-1) {
+        return 0;
+    }
+
+    shm->segment = shmat(shm->id, NULL, 0);
+    if(shm->segment == (void *)-1) {
+        return 0;
+    }
+
+    return 1;
 }
 
 shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_seg *shm) {
@@ -344,6 +362,22 @@ shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm) {
     return SHM_SUCCESS;
 }
 
+int shmem_detach(shmem_seg *shm) {
+    if(!shm) {
+        return 0;
+    }
+
+    if(shm->segment == (void *)-1) {
+        return 0;
+    }
+
+    if(shmdt(shm->segment) == -1) {
+        return 0;
+    }
+
+    return 1;
+}
+
 shmerr_t shmem_destroy(shmem_seg *shm) {
     if(!shm) {
         return SHM_GENERIC_ERR;
@@ -352,10 +386,6 @@ shmerr_t shmem_destroy(shmem_seg *shm) {
     shmerr_t shm_err = SHM_SUCCESS;
     if(!sem_destroy(shm->id_sem)) {
         shm_err = SHM_SEM_DESTROY_ERR;
-    }
-
-    if(shmdt(shm->segment) == -1) {
-        shm_err = SHM_DETACH_ERR;
     }
 
     if(shmctl(shm->id, IPC_RMID, NULL) == -1) {
@@ -370,7 +400,7 @@ int shmem_to_string(char *s, size_t s_size, const shmem_seg *shm) {
         return 0;
     }
 
-    snprintf(s, s_size, "[%d %p %zu %d]", shm->id, shm->segment, shm->size, shm->id_sem);
+    snprintf(s, s_size, "[%d %zu %d]", shm->id, shm->size, shm->id_sem);
 
     return 1;
 }
@@ -380,7 +410,7 @@ int string_to_shmem(const char *s, shmem_seg *shm) {
         return 0;
     }
 
-    sscanf(s, "[%d %p %zu %d]", &(shm->id), &(shm->segment), &(shm->size), &(shm->id_sem));
+    sscanf(s, "[%d %zu %d]", &(shm->id), &(shm->size), &(shm->id_sem));
 
     return 1;
 }

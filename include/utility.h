@@ -151,9 +151,10 @@ typedef enum {
     SHM_CREATE_ERR,
     SHM_DESTROY_ERR,
     SHM_SEM_CREATE_ERR,
+    SHM_SEM_SET_VAL_ERR,
     SHM_SEM_DESTROY_ERR,
-    SHM_ATTACH_ERR,
-    SHM_DETACH_ERR,
+    //SHM_ATTACH_ERR,
+    //SHM_DETACH_ERR,
     SHM_SIZE_ERR,
     SHM_LOCK_ERR,
     SHM_RELEASE_ERR,
@@ -163,10 +164,12 @@ typedef enum {
 } shmerr_t;
 
 shmerr_t shmem_create(size_t n, size_t size, shmem_seg *shm);
+int shmem_attach(shmem_seg *shm);
 shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_seg *shm);
 shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm);
+int shmem_detach(shmem_seg *shm);
 shmerr_t shmem_destroy(shmem_seg *shm);
-int shmem_to_string(char *s, const shmem_seg *shm);
+int shmem_to_string(char *s, size_t s_size, const shmem_seg *shm);
 int string_to_shmem(const char *s, shmem_seg *shm);
 
 #endif //__UTILITY_H__
