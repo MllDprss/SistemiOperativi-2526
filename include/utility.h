@@ -16,6 +16,9 @@
 // Lunghezza massima di una linea nel file .conf
 #define MAX_LINE_LEN 256
 
+// Valore timeout (secondi) per sem_wait_zero()
+#define TIMEOUT_VALUE_SEM 5
+
 // Macro per numero di argomenti per ogni processo
 #define ARG_COUNT_RESPONSABILE_MENSA 3
 #define ARG_COUNT_OPERATORE 3
