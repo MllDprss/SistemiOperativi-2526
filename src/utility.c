@@ -1,5 +1,9 @@
 #include "utility.h"
 
+static void void_handler(int sig) {
+    (void)sig;
+}
+
 int string_to_int(const char *s, int *i) {
     char *endptr;
 
@@ -217,19 +221,21 @@ semerr_t sem_wait_zero(int id, int i, int timeout_s){
         .sem_flg = 0
     };
 
-    struct timespec timeout = {
-        .tv_sec = timeout_s,
-        .tv_nsec = 0
-    };
+    signal(SIGALRM, void_handler);
+    alarm(timeout_s);
 
-    if(semtimedop(id, &sops_attesa, 1, &timeout) == -1) {
-        if(errno == EAGAIN) {
+    if(semop(id, &sops_attesa, 1) == -1) {
+        alarm(0);
+
+        if(errno == EINTR) {
             return SEM_TIMEOUT_ERR;
         }
 
         return SEM_GENERIC_ERR;
     }
-    
+
+    alarm(0);
+
     return SEM_SUCCESS;
 }
 
@@ -403,6 +409,7 @@ int string_to_shmem(const char *s, shmem_seg *shm) {
     }
 
     sscanf(s, "[%d %zu %d]", &(shm->id), &(shm->size), &(shm->id_sem));
+    shm->segment = (void *)-1;
 
     return 1;
 }

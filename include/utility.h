@@ -6,6 +6,8 @@
 #include <string.h>
 
 #include <errno.h>
+#include <unistd.h>
+#include <signal.h>
 
 #include <sys/sem.h>
 #include <sys/shm.h>
