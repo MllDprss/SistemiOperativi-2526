@@ -69,6 +69,9 @@ double PRICE_SECONDI = -1;
 double PRICE_COFFEE = -1;
 
 // --- RISORSE IPC ---
+// Path del file per la generazione della chiave
+char *ftok_file_path;
+
 // Id dei semafori
 int id_sem_ctrl_operatori = -1; // Controlla che tutti gli operatori siano stati inizializzati
 int id_sem_ctrl_utenti = -1; // Controlla che tutti gli utenti siano stati inizializzati
@@ -563,10 +566,11 @@ int inizializza_operatori(void) {
         }
 
         for(int j = 0; j < soglia; j++) {
-            char str_id_sem_ctrl_operatori[MAX_LINE_LEN];
-            snprintf(str_id_sem_ctrl_operatori, MAX_LINE_LEN, "%d", id_sem_ctrl_operatori);
-
-            char *argv_operatore[ARG_COUNT_OPERATORE] = {"operatore", tipologie_stazioni[k % NUM_STAZIONI_DISTRIBUZIONE], str_id_sem_ctrl_operatori};
+            char *argv_operatore[ARG_COUNT_OPERATORE] = {
+                "operatore",
+                ftok_file_path,
+                tipologie_stazioni[k % NUM_STAZIONI_DISTRIBUZIONE]
+            };
 
             sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore);
             if(err == SP_EXECVE_ERR) {
@@ -584,10 +588,10 @@ int inizializza_operatori(void) {
 // Crea i processi di tipo utente
 int inizializza_utenti(void) {
     for(int k = 0; k < NOF_USERS; k++) {
-        char str_id_sem_ctrl_utenti[MAX_LINE_LEN];
-        snprintf(str_id_sem_ctrl_utenti, MAX_LINE_LEN, "%d", id_sem_ctrl_utenti);
-
-        char *argv_utente[ARG_COUNT_UTENTE] = {"utente", str_id_sem_ctrl_utenti};
+        char *argv_utente[ARG_COUNT_UTENTE] = {
+            "utente",
+            ftok_file_path
+        };
 
         sperr_t err = crea_sub_processo("./bin/utente", argv_utente);
         if(err == SP_EXECVE_ERR) {
@@ -612,7 +616,7 @@ int inizializza_risorse_ipc(void) {
 
     // -- SEMAFORI --
     // Creazione e inizializzazione del semaforo di controllo operatori
-    id_sem_ctrl_operatori = sem_create(1);
+    id_sem_ctrl_operatori = sem_create(1, ftok_file_path, ID_SEM_CTRL_OPERATORI);
     if(id_sem_ctrl_operatori == -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo di controllo operatori!");
         return 0;
@@ -628,7 +632,7 @@ int inizializza_risorse_ipc(void) {
     }
 
     // Creazione e inizializzazione del semaforo di controllo operatori
-    id_sem_ctrl_utenti = sem_create(1);
+    id_sem_ctrl_utenti = sem_create(1, ftok_file_path, ID_SEM_CTRL_UTENTI);
     if(id_sem_ctrl_utenti == -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo utenti!");
         return 0;
@@ -645,13 +649,13 @@ int inizializza_risorse_ipc(void) {
 
     // -- SEGMENTI DI MEMORIA CONDIVISA --
     // Creazione del segmento di memoria per le statistiche
-    if(shmem_create(1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+    if(shmem_create(1, sizeof(Statistiche), ftok_file_path, ID_SHMEM_STAT, &shmem_stat) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria delle statistiche!");
         return 0;
     }
 
     // Creazione del segmento di memoria per il menu
-    if(shmem_create(1, sizeof(Menu), &shmem_menu) != SHM_SUCCESS) {
+    if(shmem_create(1, sizeof(Menu), ftok_file_path, ID_SHMEM_MENU, &shmem_menu) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria del menu!");
         return 0;
     }
@@ -705,12 +709,14 @@ int main(int argc, char *argv[]) {
     atexit(free_all_resources);
 
     if(argc != ARG_COUNT_RESPONSABILE_MENSA) {
-        LOG_ERROR("RESPONSABILE MENSA", "Numero di argomenti errato! SINOSSI: %s <file_parametri> <file_menu>", argv[0]);
+        LOG_ERROR("RESPONSABILE MENSA", "Numero di argomenti errato! SINOSSI: %s <file_chiave> <file_parametri> <file_menu>", argv[0]);
         exit(EXIT_FAILURE);
     }
 
+    ftok_file_path = argv[1];
+
     // Lettura del file di configurazione
-    if(!apertura_file(&file_config_dati, argv[1], "rt")) {
+    if(!apertura_file(&file_config_dati, argv[2], "rt")) {
         exit(EXIT_FAILURE);
     }
     if(!recupero_dati(file_config_dati)) {
@@ -725,7 +731,7 @@ int main(int argc, char *argv[]) {
     LOG_WARNING("RESPONSABILE MENSA", "File di configurazione aperto e parametri caricati correttamente!");
 
     // Lettura del menu
-    if(!apertura_file(&file_menu, argv[2], "rt")) {
+    if(!apertura_file(&file_menu, argv[3], "rt")) {
         exit(EXIT_FAILURE);
     }
     if(!leggi_menu(file_menu, &menu_del_giorno)) {

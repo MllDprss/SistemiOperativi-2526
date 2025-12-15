@@ -13,6 +13,8 @@
 #include <sys/shm.h>
 #include <sys/msg.h>
 
+
+// --- MACRO GLOBALI ---
 // Lunghezza massima di una linea nel file .conf
 #define MAX_LINE_LEN 256
 
@@ -20,7 +22,7 @@
 #define TIMEOUT_VALUE_SEM 5
 
 // Macro per numero di argomenti per ogni processo
-#define ARG_COUNT_RESPONSABILE_MENSA 3
+#define ARG_COUNT_RESPONSABILE_MENSA 4
 #define ARG_COUNT_OPERATORE 3
 #define ARG_COUNT_UTENTE 2
 
@@ -45,6 +47,20 @@
 // Macro per verificare se due stringhe sono uguali
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
 
+// -- IDENTIFICATORI RISORSE IPC PER ftok() --
+#define ID_SEM_CTRL_OPERATORI 0x01
+#define ID_SEM_CTRL_UTENTI    0x02
+#define ID_SHMEM_STAT         0x03
+#define ID_SHMEM_MENU         0x04
+
+
+// --- UTILITÀ GENERALI ---
+// Funzioni per convertire stringhe in numeri interi/reali
+int string_to_int(const char *s, int *i);
+int string_to_real(const char *s, double *d);
+
+
+// --- UTILITÀ STATISTICHE ---
 // Struct delle statistiche
 typedef struct {
     // Utenti serviti e non serviti in totale
@@ -94,14 +110,12 @@ typedef struct {
     double incasso_day_avg;
 } Statistiche;
 
-// Funzioni per convertire stringhe in numeri interi/reali
-int string_to_int(const char *s, int *i);
-int string_to_real(const char *s, double *d);
-
+// Funzioni che operano sulle statistiche
 void inizializzazione_statistiche(Statistiche *stats);
 void aggiornamento_statistiche(Statistiche *stat);
 void azzeramento_statistiche_giornaliere(Statistiche *stat);
 void stampa_statistiche(Statistiche *stat, FILE *file_stat);
+
 
 // --- CODE DI MESSAGGI ---
 struct mqueue_buf {
@@ -109,10 +123,12 @@ struct mqueue_buf {
     char mtext[MAX_LINE_LEN];
 };
 
-int mqueue_create(void);
+int mqueue_create(const char *key_path, char key_id);
+int mqueue_get(const char *key_path, char key_id);
 int mqueue_send(int id, struct mqueue_buf *msg);
 int mqueue_receive(int id, struct mqueue_buf *msg, long type);
 int mqueue_destroy(int id);
+
 
 // --- SEMAFORI ---
 // Union per i semafori
@@ -131,12 +147,14 @@ typedef enum {
 } semerr_t;
 
 // Funzioni per la gestione semplificata dei semafori
-int sem_create(int n);
+int sem_create(int n, const char *key_path, char key_id);
+int sem_get(const char *key_path, char key_id);
 semerr_t sem_wait_zero(int id, int i, int timeout_s);
 semerr_t sem_set_value(int id, int i, int val);
 int sem_lock(int id, int i);
 int sem_release(int id, int i);
 int sem_destroy(int id);
+
 
 // --- SEGMENTI DI MEMORIA CONDIVISA ---
 // Segmento di memoria condivisa con semaforo di controllo
@@ -151,12 +169,14 @@ typedef struct {
 typedef enum {
     SHM_SUCCESS = 0,
     SHM_CREATE_ERR,
+    SHM_KEYGEN_ERR,
+    SHM_GET_INFO_ERR,
     SHM_DESTROY_ERR,
     SHM_SEM_CREATE_ERR,
     SHM_SEM_SET_VAL_ERR,
     SHM_SEM_DESTROY_ERR,
-    //SHM_ATTACH_ERR,
-    //SHM_DETACH_ERR,
+    SHM_ATTACH_ERR,
+    SHM_DETACH_ERR,
     SHM_SIZE_ERR,
     SHM_LOCK_ERR,
     SHM_RELEASE_ERR,
@@ -165,13 +185,10 @@ typedef enum {
     SHM_GENERIC_ERR
 } shmerr_t;
 
-shmerr_t shmem_create(size_t n, size_t size, shmem_seg *shm);
-int shmem_attach(shmem_seg *shm);
+shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, shmem_seg *shm);
+shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm);
 shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_seg *shm);
 shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm);
-int shmem_detach(shmem_seg *shm);
 shmerr_t shmem_destroy(shmem_seg *shm);
-int shmem_to_string(char *s, size_t s_size, const shmem_seg *shm);
-int string_to_shmem(const char *s, shmem_seg *shm);
 
 #endif //__UTILITY_H__
