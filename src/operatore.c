@@ -15,7 +15,7 @@ int main(int argc, char *argv[]) {
 
     sem_lock(sem_id, 0);
 
-    LOG("OPERATORE", "Sono assegnato a %s!", argv[1]);
+    LOG("OPERATORE", "Operatore correttamente assegnato a stazione %s!", argv[1]);
 
     return EXIT_SUCCESS;
 }
