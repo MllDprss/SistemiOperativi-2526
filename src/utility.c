@@ -207,11 +207,7 @@ int mqueue_destroy(int id) {
 }
 
 int sem_create(int n, const char *key_path, char key_id) {
-    if(n <= 0) {
-        return -1;
-    }
-
-    if(!key_path) {
+    if(n <= 0 || !key_path) {
         return -1;
     }
 
@@ -320,7 +316,7 @@ int sem_destroy(int id){
 }
 
 shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, shmem_seg *shm) {
-    if(!shm || size == 0 || n == 0 || !key_path) {
+    if(n == 0 || size == 0 || !key_path || !shm) {
         return SHM_GENERIC_ERR;
     }
 
@@ -364,7 +360,7 @@ shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, 
 }
 
 shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
-    if(!shm || !key_path) {
+    if(!key_path || !shm) {
         return SHM_GENERIC_ERR;
     }
 
@@ -404,7 +400,7 @@ shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
 }
 
 shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_seg *shm) {
-    if(!shm || !data || n == 0 || size == 0) {
+    if(!data || n == 0 || size == 0 || !shm) {
         return SHM_GENERIC_ERR;
     }
 
@@ -428,7 +424,7 @@ shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_seg *shm) {
 }
 
 shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm) {
-    if(!shm || !data || n == 0 || size == 0) {
+    if(!data || n == 0 || size == 0 || !shm) {
         return SHM_GENERIC_ERR;
     }
 
@@ -456,11 +452,11 @@ shmerr_t shmem_destroy(shmem_seg *shm) {
         return SHM_GENERIC_ERR;
     }
 
+    shmerr_t shm_err = SHM_SUCCESS;
     if(shmdt(shm->segment) == -1) {
-        return SHM_DETACH_ERR;
+        shm_err = SHM_DETACH_ERR;
     }
 
-    shmerr_t shm_err = SHM_SUCCESS;
     if(!sem_destroy(shm->id_sem)) {
         shm_err = SHM_SEM_DESTROY_ERR;
     }
