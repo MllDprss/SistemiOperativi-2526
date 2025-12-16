@@ -14,13 +14,22 @@ controllo l'accesso alla memoria condivisa, utilizzando `shmem_read` e
 `shmem_write` l'API tenta di effettuare una lock sul semaforo interno
 effettua la scrittura/lettura e poi libera la risorsa.
 
+## Evitare deadlock in `sem_wait_zero()`
+Prima usavamo `semtimedop()` che ha una funzione di timeout integrata, ma non era
+portabile al di fuori di GNU/Linux, abbiamo utilizzato la funzione `alarm()`
+con `signal(SIGALARM, void_handler)`.
+
+### Compilazione con ottimizzazioni (-O2)
+Prima non compilava, ora sì perchè non mettevo il terminatore NULL
+in argv
+
 ## Gestione dei Log
 Gestione dei log colorati per distinguere meglio i processi e gli errori.
 
 
 # TODO
 
-- [X] Creare mem condivise per statistiche, menù, singole stazioni.
+- [-] Creare mem condivise per statistiche, menù, singole stazioni.
 - [ ] Semaforo contatore per i tavoli?
 
 # DOMANDE
