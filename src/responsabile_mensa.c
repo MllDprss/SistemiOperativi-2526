@@ -566,10 +566,11 @@ int inizializza_operatori(void) {
         }
 
         for(int j = 0; j < soglia; j++) {
-            char *argv_operatore[ARG_COUNT_OPERATORE] = {
+            char *argv_operatore[ARG_COUNT_OPERATORE + 1] = {
                 "operatore",
                 ftok_file_path,
-                tipologie_stazioni[k % NUM_STAZIONI_DISTRIBUZIONE]
+                tipologie_stazioni[k % NUM_STAZIONI_DISTRIBUZIONE],
+                NULL
             };
 
             sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore);
@@ -588,9 +589,10 @@ int inizializza_operatori(void) {
 // Crea i processi di tipo utente
 int inizializza_utenti(void) {
     for(int k = 0; k < NOF_USERS; k++) {
-        char *argv_utente[ARG_COUNT_UTENTE] = {
+        char *argv_utente[ARG_COUNT_UTENTE + 1] = {
             "utente",
-            ftok_file_path
+            ftok_file_path,
+            NULL
         };
 
         sperr_t err = crea_sub_processo("./bin/utente", argv_utente);
