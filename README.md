@@ -19,7 +19,7 @@ Prima usavamo `semtimedop()` che ha una funzione di timeout integrata, ma non er
 portabile al di fuori di GNU/Linux, abbiamo utilizzato la funzione `alarm()`
 con `signal(SIGALARM, void_handler)`.
 
-### Compilazione con ottimizzazioni (-O2)
+## Compilazione con ottimizzazioni (-O2)
 Prima non compilava, ora sì perchè non mettevo il terminatore NULL
 in argv
 
@@ -29,7 +29,7 @@ Gestione dei log colorati per distinguere meglio i processi e gli errori.
 
 # TODO
 
-- [-] Creare mem condivise per statistiche, menù, singole stazioni.
+- [ ] Creare mem condivise per statistiche, menù, singole stazioni.
 - [ ] Semaforo contatore per i tavoli?
 
 # DOMANDE
