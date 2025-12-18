@@ -2,7 +2,7 @@ CC=gcc
 DB=gdb
 
 #-Wextra -Werror
-CFLAGS=-Wall -Wvla -Wextra -I$(INCLUDE_DIR) -D_GNU_SOURCE -DLOG_COLOR
+CFLAGS=-Wall -Wvla -Wextra -I$(INCLUDE_DIR) -D_GNU_SOURCE -DLOG_COLOR -lm
 DEBUG_FLAGS=-g$(DB) -DDEBUG -fsanitize=address
 RELEASE_FLAGS=-O2 -s -DNDEBUG
 
@@ -19,6 +19,7 @@ UTILITY=$(OBJ_DIR)/utility.o
 MAIN=$(BIN_DIR)/responsabile_mensa
 CONFIG_FILE=$(INPUT_FILE_DIR)/config_dati.conf
 MENU_FILE=$(INPUT_FILE_DIR)/menu.txt
+TOKEN_KEY_FILE=$(INPUT_FILE_DIR)/token.key
 
 PROCESSES=responsabile_mensa operatore utente
 
@@ -48,10 +49,10 @@ release: compile
 compile: $(addprefix $(BIN_DIR)/, $(PROCESSES))
 
 run:
-	$(MAIN) $(CONFIG_FILE) $(MENU_FILE)
+	$(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_FILE) $(MENU_FILE)
 
 $(DB):
-	$(DB) --args $(MAIN) $(CONFIG_FILE) $(MENU_FILE)
+	$(DB) --args $(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_FILE) $(MENU_FILE)
 
 clean:
 	rm -rf $(OBJ_DIR)/* $(BIN_DIR)/*
