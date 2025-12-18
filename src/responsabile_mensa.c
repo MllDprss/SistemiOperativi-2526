@@ -75,6 +75,10 @@ char *ftok_file_path;
 // Id dei semafori
 int id_sem_ctrl_operatori = -1; // Controlla che tutti gli operatori siano stati inizializzati
 int id_sem_ctrl_utenti = -1; // Controlla che tutti gli utenti siano stati inizializzati
+int id_sem_wk_seats_primi = -1;
+int id_sem_wk_seats_secondi = -1;
+int id_sem_wk_seats_coffe = -1;
+int id_sem_wk_seats_cassa = -1;
 
 // Segmenti di memoria condivisa
 shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
@@ -520,7 +524,8 @@ int leggi_menu(FILE *file_menu, Menu *menu) {
 
 // Effettua una fork() su operatore mensa e esegue, il processo specificato, con execve
 sperr_t crea_sub_processo(const char *process, char *const *argv) {
-    switch(fork()) {
+    pid_t pid = fork();
+    switch(pid) {
         case -1:
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile forkare il processo responsabile mensa!");
             return SP_FORK_ERR;
@@ -530,7 +535,7 @@ sperr_t crea_sub_processo(const char *process, char *const *argv) {
             return SP_EXECVE_ERR;
 
         default:
-            break;
+            waitpid(pid, NULL, WUNTRACED);
     }
 
     return SP_SUCCESS;
@@ -608,7 +613,16 @@ int inizializza_utenti(void) {
 }
 
 // Inizializza una giornata della simulazione
-int inizializza_giornata(void) {
+int inizializza_giornata(Menu *menu) {
+    for(int k = 0; k < menu->primi.num; k++) {
+        menu->primi.quant[k] = AVG_REFILL_PRIMI;
+    }
+    for(int k = 0; k < menu->secondi.num; k++) {
+        menu->secondi.quant[k] = AVG_REFILL_SECONDI;
+    }
+
+    shmem_write(menu, 1, sizeof(Menu), &shmem_menu);
+
     return 1;
 }
 
@@ -623,7 +637,6 @@ int inizializza_risorse_ipc(void) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo di controllo operatori!");
         return 0;
     }
-
     sem_err = sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS);
     if(sem_err == SEM_RANGE_ERR) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di operatori troppo elevato!");
@@ -639,13 +652,24 @@ int inizializza_risorse_ipc(void) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo utenti!");
         return 0;
     }
-
     sem_err = sem_set_value(id_sem_ctrl_utenti, 0, NOF_USERS);
     if(sem_err == SEM_RANGE_ERR) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di utenti troppo elevato!");
         return 0;
     } else if(sem_err != SEM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il semaforo controllo utenti!");
+        return 0;
+    }
+
+    // Creazione e inizializzazione dei semafori delle postazioni di lavoro
+    id_sem_wk_seats_primi = sem_create(NOF_WK_SEATS_PRIMI, ftok_file_path, ID_SEM_WK_SEATS_PRIMI);
+    if(id_sem_wk_seats_primi == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo postazioni primi!");
+        return 0;
+    }
+    sem_err = sem_set_all(id_sem_wk_seats_primi, NOF_WK_SEATS_PRIMI, 1);
+    if(sem_err != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il semaforo controllo postazioni primi!");
         return 0;
     }
 
@@ -683,6 +707,14 @@ void free_all_resources(void) {
         }
     }
 
+    if(id_sem_wk_seats_primi != -1) {
+        if(!sem_destroy(id_sem_wk_seats_primi)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo postazioni primi!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo di controllo postazioni primi distrutto!");
+        }
+    }
+
     if(shmem_stat.id != -1) {
         if(shmem_destroy(&shmem_stat) != SHM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria delle statistiche!");
@@ -709,6 +741,10 @@ int main(int argc, char *argv[]) {
     semerr_t sem_err;
 
     atexit(free_all_resources);
+
+    signal(SIGSTARTSIM, void_handler);
+    signal(SIGCONT, void_handler);
+    signal(SIGINT, exit);
 
     if(argc != ARG_COUNT_RESPONSABILE_MENSA) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di argomenti errato! SINOSSI: %s <file_chiave> <file_parametri> <file_menu>", argv[0]);
@@ -782,6 +818,14 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
     LOG_WARNING("RESPONSABILE MENSA", "Tutti gli utenti sono stati inizializzati correttamente!");
+
+    kill(0, SIGCONT);
+
+    LOG_WARNING("RESPONSABILE MENSA", "Inizio simulazione!");
+    inizializza_giornata(&menu_del_giorno);
+    kill(0, SIGSTARTSIM);
+
+    while(1) {}
 
     return EXIT_SUCCESS;
 }

@@ -1,6 +1,44 @@
 #include <utility.h>
 
+char *stazione_assegnata = NULL;
+char *ftok_file_path = NULL;
+
+void start_sim_handler(int sig) {
+    if(!equals(stazione_assegnata, "PRIMI")) {
+        LOG("OPERATORE", "Non sono assegnato alla stazione!");
+        exit(EXIT_SUCCESS);
+    }
+
+    int id_sem_wk_seats_primi = sem_get(ftok_file_path, ID_SEM_WK_SEATS_PRIMI);
+    if(id_sem_wk_seats_primi == -1) {
+        LOG_ERROR("OPERATORE", "Impossibile recuperare id semaforo controllo postazioni primi!");
+        exit(EXIT_FAILURE);
+    }
+
+    LOG("OPERATORE", "Cerco un posto disponibile nella stazione primi!");
+
+    int found = 0;
+    for(int k = 0; k < 2; k++) {
+        if(sem_lock(id_sem_wk_seats_primi, k)) {
+            found = 1;
+            break;
+        } else {
+            LOG("OPERATORE", "Postazione occupata, passo alla prossima!");
+        }
+    }
+
+    if(found) {
+        LOG("OPERATORE", "Ho preso posizione alla stazione primi!");
+    } else {
+        LOG("OPERATORE", "Tutte le postazioni sono occupate, mi metto in attesa!");
+    }
+
+    exit(EXIT_SUCCESS);
+}
+
 int main(int argc, char *argv[]) {
+    signal(SIGSTARTSIM, start_sim_handler);
+
     if(argc != ARG_COUNT_OPERATORE) {
         LOG_ERROR("OPERATORE", "Numero di argomenti errato! SINOSSI: %s <file_chiave> <stazione>", argv[0]);
         exit(EXIT_FAILURE);
@@ -14,7 +52,13 @@ int main(int argc, char *argv[]) {
 
     sem_lock(id_sem_ctrl_operatori, 0);
 
-    LOG("OPERATORE", "Operatore correttamente assegnato a stazione %s!", argv[2]);
+    ftok_file_path = argv[1];
+    stazione_assegnata = argv[2];
+
+    LOG("OPERATORE", "Operatore correttamente assegnato a stazione %s!", stazione_assegnata);
+
+    raise(SIGSTOP);
+    pause();
 
     return EXIT_SUCCESS;
 }

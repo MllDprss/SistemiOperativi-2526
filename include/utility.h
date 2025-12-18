@@ -7,8 +7,9 @@
 
 #include <errno.h>
 #include <unistd.h>
-#include <signal.h>
 
+#include <sys/signal.h>
+#include <sys/wait.h>
 #include <sys/sem.h>
 #include <sys/shm.h>
 #include <sys/msg.h>
@@ -40,21 +41,30 @@
 #endif // LOG_COLOR
 
 // Macro per il logging su console
-#define LOG(process, fmt, ...) printf(LOG_COLOR_GREEN ">>>%s: " fmt "\n" LOG_COLOR_END, process, ##__VA_ARGS__)
-#define LOG_WARNING(process, fmt, ...) printf(LOG_COLOR_YELLOW ">>>%s: " fmt "\n" LOG_COLOR_END, process, ##__VA_ARGS__)
-#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED ">>>%s: " fmt "\n" LOG_COLOR_END, process, ##__VA_ARGS__)
+#define LOG(process, fmt, ...) printf(LOG_COLOR_GREEN " [%d] >>>" process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_WARNING(process, fmt, ...) printf(LOG_COLOR_YELLOW " [%d] >>>" process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED " [%d] >>>" process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
 
 // Macro per verificare se due stringhe sono uguali
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
 
 // -- IDENTIFICATORI RISORSE IPC PER ftok() --
-#define ID_SEM_CTRL_OPERATORI 0x01
-#define ID_SEM_CTRL_UTENTI    0x02
-#define ID_SHMEM_STAT         0x03
-#define ID_SHMEM_MENU         0x04
+#define ID_SEM_CTRL_OPERATORI   0x01
+#define ID_SEM_CTRL_UTENTI      0x02
+#define ID_SEM_WK_SEATS_PRIMI   0x03
+#define ID_SEM_WK_SEATS_SECONDI 0x04
+#define ID_SEM_WK_SEATS_COFFEE  0x05
+#define ID_SEM_WK_SEATS_CASSA   0x06
+#define ID_SHMEM_STAT           0x07
+#define ID_SHMEM_MENU           0x08
+
+// -- SEGNALI PERSONALIZZATI --
+#define SIGSTARTSIM SIGUSR1
 
 
 // --- UTILITÀ GENERALI ---
+// Funzione di supporto ...
+void void_handler(int sig);
 // Funzioni per convertire stringhe in numeri interi/reali
 int string_to_int(const char *s, int *i);
 int string_to_real(const char *s, double *d);
@@ -143,6 +153,7 @@ typedef enum {
     SEM_SUCCESS = 0,
     SEM_TIMEOUT_ERR,
     SEM_RANGE_ERR,
+    SEM_MALLOC_ERR,
     SEM_GENERIC_ERR
 } semerr_t;
 
@@ -151,6 +162,7 @@ int sem_create(int n, const char *key_path, char key_id);
 int sem_get(const char *key_path, char key_id);
 semerr_t sem_wait_zero(int id, int i, int timeout_s);
 semerr_t sem_set_value(int id, int i, int val);
+semerr_t sem_set_all(int id, int num, int val);
 int sem_lock(int id, int i);
 int sem_release(int id, int i);
 int sem_destroy(int id);

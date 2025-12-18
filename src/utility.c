@@ -1,6 +1,6 @@
 #include "utility.h"
 
-static void void_handler(int sig) {
+void void_handler(int sig) {
     (void)sig;
 }
 
@@ -250,6 +250,37 @@ semerr_t sem_set_value(int id, int i, int val) {
     return SEM_SUCCESS;
 }
 
+semerr_t sem_set_all(int id, int num, int val) {
+    if(id == -1 || num <= 0 || val < 0) {
+        return SEM_GENERIC_ERR;
+    }
+
+    unsigned short *values = (unsigned short *)malloc(sizeof(unsigned short) * num);
+    if(!values) {
+        return SEM_MALLOC_ERR;
+    }
+
+    for(int k = 0; k < num; k++) {
+        values[k] = val;
+    }
+
+    union semun arg = {.array = values};
+
+    if(semctl(id, 0, SETALL, arg) == -1) {
+        free(values);
+
+        if(errno == ERANGE) {
+            return SEM_RANGE_ERR;
+        }
+
+        return SEM_GENERIC_ERR;
+    }
+
+    free(values);
+
+    return SEM_SUCCESS;
+}
+
 semerr_t sem_wait_zero(int id, int i, int timeout_s){
     if(id == -1 || i < 0 || timeout_s <= 0) {
         return SEM_GENERIC_ERR;
@@ -287,7 +318,7 @@ int sem_lock(int id, int i) {
     struct sembuf sops_decremento = {
         .sem_op = -1,
         .sem_num = i,
-        .sem_flg = 0
+        .sem_flg = IPC_NOWAIT
     };
 
     return (semop(id, &sops_decremento, 1) != -1);
