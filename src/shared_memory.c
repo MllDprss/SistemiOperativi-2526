@@ -8,7 +8,7 @@
 #include <sys/shm.h>
 #include <sys/sem.h>
 
-shmerr_t shmem_create(uint64_t n, uint64_t size, const char *key_path, char key_id, shmem_seg *shm) {
+shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, shmem_seg *shm) {
     if(n == 0 || size == 0 || !key_path || !shm) {
         return SHM_GENERIC_ERR;
     }
@@ -92,7 +92,7 @@ shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
     return SHM_SUCCESS;
 }
 
-shmerr_t shmem_write(void *data, uint64_t n, uint64_t size, shmem_seg *shm) {
+shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_seg *shm) {
     if(!data || n == 0 || size == 0 || !shm) {
         return SHM_GENERIC_ERR;
     }
@@ -116,7 +116,7 @@ shmerr_t shmem_write(void *data, uint64_t n, uint64_t size, shmem_seg *shm) {
     return SHM_SUCCESS;
 }
 
-shmerr_t shmem_read(void *data, uint64_t n, uint64_t size, shmem_seg *shm) {
+shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm) {
     if(!data || n == 0 || size == 0 || !shm) {
         return SHM_GENERIC_ERR;
     }
