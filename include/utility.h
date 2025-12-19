@@ -5,9 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <errno.h>
 #include <unistd.h>
-
 #include <sys/signal.h>
 #include <sys/wait.h>
 
