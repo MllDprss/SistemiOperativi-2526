@@ -48,11 +48,11 @@
 #define ID_SEM_CTRL_UTENTI      0x02
 #define ID_SEM_WK_SEATS_PRIMI   0x03
 #define ID_SEM_WK_SEATS_SECONDI 0x04
-#define ID_SEM_WK_SEATS_COFFEE  0x05
+#define ID_SEM_WK_SEATS_DESSERT 0x05
 #define ID_SEM_WK_SEATS_CASSA   0x06
 #define ID_SHMEM_PARAMS         0x07
 #define ID_SHMEM_STAT           0x08
-#define ID_SHMEM_MENU           0x09
+#define ID_SHMEM_STAZIONI       0x09
 
 // -- SEGNALI PERSONALIZZATI --
 #define SIGSTARTSIM SIGUSR1

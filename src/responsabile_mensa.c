@@ -6,17 +6,12 @@
 #include <ipc/semaphores.h>
 #include <ipc/shared_memory.h>
 
+
 // --- COSTANTI ---
 // Numero di parametri previsti nel file .conf
 #define PARAMETER_NUM 22
-// Numero di stazioni di distribuzione
-#define NUM_STAZIONI_DISTRIBUZIONE 4
 // Numero minimo di lavoratori per coprire tutte le postazioni
 #define MIN_NOF_WORKERS NUM_STAZIONI_DISTRIBUZIONE
-// Numero minimo di piatti per PRIMI-SECONDI
-#define MIN_DISHES_PRIMI_SECONDI 2
-// Numero minimo di piatti per DESSERT
-#define MIN_DISHES_DESSERT 1
 
 
 // --- ENUM ---
@@ -34,7 +29,7 @@ ParametriSim par;
 Stazione primi;
 Stazione secondi;
 Stazione dessert;
-Cassa cassa;
+Stazione cassa;
 
 
 // --- RISORSE IPC ---
@@ -48,6 +43,7 @@ int id_sem_ctrl_utenti = -1; // Controlla che tutti gli utenti siano stati inizi
 // Segmenti di memoria condivisa
 shmem_seg shmem_pars = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
 
 
 // --- FUNZIONI ---
@@ -594,6 +590,9 @@ int inizializza_giornata(void) {
 int inizializza_risorse_ipc(void) {
     semerr_t sem_err;
 
+    // -- CODE DI MESSAGGI --
+
+
     // -- SEMAFORI --
     // Creazione e inizializzazione del semaforo di controllo operatori
     id_sem_ctrl_operatori = sem_create(1, ftok_file_path, ID_SEM_CTRL_OPERATORI);
@@ -635,6 +634,35 @@ int inizializza_risorse_ipc(void) {
     // Creazione del segmento di memoria per le statistiche
     if(shmem_create(1, sizeof(Statistiche), ftok_file_path, ID_SHMEM_STAT, &shmem_stat) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria delle statistiche!");
+        return 0;
+    }
+
+    // Creazione del segmento di memoria per le stazioni
+    if(shmem_create(NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria delle stazioni!");
+        return 0;
+    }
+
+    // -- RISORSE SPECIFICHE --
+    // Semafori controllo servizio utenti nelle stazioni
+    primi.id_sem_srvc_utenti = sem_create(par.NOF_WK_SEATS_PRIMI, ftok_file_path, ID_SEM_WK_SEATS_PRIMI);
+    if(primi.id_sem_srvc_utenti == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo servizio utenti (stazione primi)!");
+        return 0;
+    }
+    secondi.id_sem_srvc_utenti = sem_create(par.NOF_WK_SEATS_SECONDI, ftok_file_path, ID_SEM_WK_SEATS_SECONDI);
+    if(secondi.id_sem_srvc_utenti == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo servizio utenti (stazione secondi)!");
+        return 0;
+    }
+    dessert.id_sem_srvc_utenti = sem_create(par.NOF_WK_SEATS_COFFEE, ftok_file_path, ID_SEM_WK_SEATS_DESSERT);
+    if(dessert.id_sem_srvc_utenti == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo servizio utenti (stazione dessert)!");
+        return 0;
+    }
+    cassa.id_sem_srvc_utenti = sem_create(par.NOF_WK_SEATS_CASSA, ftok_file_path, ID_SEM_WK_SEATS_CASSA);
+    if(primi.id_sem_srvc_utenti == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo servizio utenti (stazione cassa)!");
         return 0;
     }
 
@@ -686,6 +714,46 @@ void free_all_resources(void) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria delle statistiche!");
         } else {
             LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria delle statistiche distrutto!");
+        }
+    }
+
+    if(shmem_stazioni.id != -1) {
+        if(shmem_destroy(&shmem_stazioni) != SHM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria delle stazioni!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria delle stazioni distrutto!");
+        }
+    }
+
+    if(primi.id_mqueue_utenti != -1) {
+        if(!sem_destroy(primi.id_sem_srvc_utenti)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione primi)!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo servizio utenti (stazione primi) distrutto!");
+        }
+    }
+
+    if(secondi.id_mqueue_utenti != -1) {
+        if(!sem_destroy(secondi.id_sem_srvc_utenti)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione secondi)!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo servizio utenti (stazione secondi) distrutto!");
+        }
+    }
+
+    if(dessert.id_mqueue_utenti != -1) {
+        if(!sem_destroy(dessert.id_sem_srvc_utenti)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione dessert)!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo servizio utenti (stazione dessert) distrutto!");
+        }
+    }
+
+    if(cassa.id_mqueue_utenti != -1) {
+        if(!sem_destroy(cassa.id_sem_srvc_utenti)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione cassa)!");
+        } else {
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo servizio utenti (stazione cassa) distrutto!");
         }
     }
 }
