@@ -615,10 +615,10 @@ int inizializza_utenti(void) {
 // Inizializza una giornata della simulazione
 int inizializza_giornata(Menu *menu) {
     for(int k = 0; k < menu->primi.num; k++) {
-        menu->primi.quant[k] = AVG_REFILL_PRIMI;
+        menu->primi.quant[k] = AVG_REFILL_PRIMI; // genera_in_intervallo(AVG_REFILL_PRIMI, 20);
     }
     for(int k = 0; k < menu->secondi.num; k++) {
-        menu->secondi.quant[k] = AVG_REFILL_SECONDI;
+        menu->secondi.quant[k] = AVG_REFILL_SECONDI; // genera_in_intervallo(AVG_REFILL_PRIMI, 20);
     }
 
     shmem_write(menu, 1, sizeof(Menu), &shmem_menu);

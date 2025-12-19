@@ -41,9 +41,9 @@
 #endif // LOG_COLOR
 
 // Macro per il logging su console
-#define LOG(process, fmt, ...) printf(LOG_COLOR_GREEN " [%d] >>>" process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_WARNING(process, fmt, ...) printf(LOG_COLOR_YELLOW " [%d] >>>" process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED " [%d] >>>" process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG(process, fmt, ...) printf(LOG_COLOR_GREEN " [%d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_WARNING(process, fmt, ...) printf(LOG_COLOR_YELLOW " [%d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED " [%d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
 
 // Macro per verificare se due stringhe sono uguali
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
