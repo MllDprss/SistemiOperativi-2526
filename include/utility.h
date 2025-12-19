@@ -10,9 +10,6 @@
 
 #include <sys/signal.h>
 #include <sys/wait.h>
-#include <sys/sem.h>
-#include <sys/shm.h>
-#include <sys/msg.h>
 
 
 // --- MACRO GLOBALI ---
@@ -55,17 +52,45 @@
 #define ID_SEM_WK_SEATS_SECONDI 0x04
 #define ID_SEM_WK_SEATS_COFFEE  0x05
 #define ID_SEM_WK_SEATS_CASSA   0x06
-#define ID_SHMEM_STAT           0x07
-#define ID_SHMEM_MENU           0x08
+#define ID_SHMEM_PARAMS         0x07
+#define ID_SHMEM_STAT           0x08
+#define ID_SHMEM_MENU           0x09
 
 // -- SEGNALI PERSONALIZZATI --
 #define SIGSTARTSIM SIGUSR1
 
 
-// --- UTILITÀ GENERALI ---
-// Funzioni per convertire stringhe in numeri interi/reali
-int string_to_int(const char *s, int *i);
-int string_to_real(const char *s, double *d);
+// --- UTILITÀ PARAMETRI ---
+// Struct dei parametri
+typedef struct {
+    int SIM_DURATION;
+    int N_NANO_SECS;
+    int OVERLOAD_THRESHOLD;
+
+    int NOF_WORKERS;
+    int NOF_USERS;
+    int NOF_WK_SEATS_PRIMI;
+    int NOF_WK_SEATS_SECONDI;
+    int NOF_WK_SEATS_COFFEE;
+    int NOF_WK_SEATS_CASSA;
+    int NOF_TABLE_SEATS;
+    int NOF_PAUSE;
+
+    int AVG_SRVC_PRIMI;
+    int AVG_SRVC_SECONDI;
+    int AVG_SRVC_COFFEE;
+    int AVG_SRVC_CASSA;
+
+    int AVG_REFILL_PRIMI;
+    int MAX_PORZIONI_PRIMI;
+
+    int AVG_REFILL_SECONDI;
+    int MAX_PORZIONI_SECONDI;
+
+    double PRICE_PRIMI;
+    double PRICE_SECONDI;
+    double PRICE_COFFEE;
+} ParametriSim;
 
 
 // --- UTILITÀ STATISTICHE ---
@@ -125,80 +150,12 @@ void azzeramento_statistiche_giornaliere(Statistiche *stat);
 void stampa_statistiche(Statistiche *stat, FILE *file_stat);
 
 
-// --- CODE DI MESSAGGI ---
-struct mqueue_buf {
-    long mtype;
-    char mtext[MAX_LINE_LEN];
-};
+// --- UTILITÀ GENERALI ---
+// Funzioni per convertire stringhe in numeri interi/reali
+int string_to_int(const char *s, int *i);
+int string_to_real(const char *s, double *d);
 
-int mqueue_create(const char *key_path, char key_id);
-int mqueue_get(const char *key_path, char key_id);
-int mqueue_send(int id, struct mqueue_buf *msg);
-int mqueue_receive(int id, struct mqueue_buf *msg, long type);
-int mqueue_destroy(int id);
-
-
-// --- SEMAFORI ---
-// Union per i semafori
-union semun {
-    int val;
-    struct semid_ds *buf;
-    unsigned short *array;
-};
-
-// Enum per errori di sem_wait_zero()
-typedef enum {
-    SEM_SUCCESS = 0,
-    SEM_TIMEOUT_ERR,
-    SEM_RANGE_ERR,
-    SEM_MALLOC_ERR,
-    SEM_GENERIC_ERR
-} semerr_t;
-
-// Funzioni per la gestione semplificata dei semafori
-int sem_create(int n, const char *key_path, char key_id);
-int sem_get(const char *key_path, char key_id);
-semerr_t sem_wait_zero(int id, int i, int timeout_s);
-semerr_t sem_set_value(int id, int i, int val);
-semerr_t sem_set_all(int id, int num, int val);
-int sem_lock(int id, int i);
-int sem_release(int id, int i);
-int sem_destroy(int id);
-
-
-// --- SEGMENTI DI MEMORIA CONDIVISA ---
-// Segmento di memoria condivisa con semaforo di controllo
-typedef struct {
-    int id;
-    void *segment;
-    size_t size;
-    int id_sem;
-} shmem_seg;
-
-// Enum per gli errori dei segmenti di memoria
-typedef enum {
-    SHM_SUCCESS = 0,
-    SHM_CREATE_ERR,
-    SHM_KEYGEN_ERR,
-    SHM_GET_INFO_ERR,
-    SHM_DESTROY_ERR,
-    SHM_SEM_CREATE_ERR,
-    SHM_SEM_SET_VAL_ERR,
-    SHM_SEM_DESTROY_ERR,
-    SHM_ATTACH_ERR,
-    SHM_DETACH_ERR,
-    SHM_SIZE_ERR,
-    SHM_LOCK_ERR,
-    SHM_RELEASE_ERR,
-    SHM_WRITE_ERR,
-    SHM_READ_ERR,
-    SHM_GENERIC_ERR
-} shmerr_t;
-
-shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, shmem_seg *shm);
-shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm);
-shmerr_t shmem_write(void *data, size_t n, size_t size, shmem_seg *shm);
-shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm);
-shmerr_t shmem_destroy(shmem_seg *shm);
+// Funzione per generare un numero casuale nell'intervallo (%) del valore specificato
+int genera_valore_intervallo(int val, int percent);
 
 #endif //__UTILITY_H__

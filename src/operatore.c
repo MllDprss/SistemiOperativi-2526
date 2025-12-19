@@ -1,9 +1,17 @@
 #include <utility.h>
 
+#include <ipc/semaphores.h>
+#include <ipc/shared_memory.h>
+
 char *stazione_assegnata = NULL;
 char *ftok_file_path = NULL;
 
+ParametriSim par;
+shmem_seg shmem_pars = {-1, (void *)-1, 0, -1};
+
 void start_sim_handler(int sig) {
+    (void)sig;
+
     if(!equals(stazione_assegnata, "PRIMI")) {
         LOG("OPERATORE", "Non sono assegnato alla stazione!");
         exit(EXIT_SUCCESS);
@@ -17,8 +25,11 @@ void start_sim_handler(int sig) {
 
     LOG("OPERATORE", "Cerco un posto disponibile nella stazione primi!");
 
+    shmem_get(ftok_file_path, ID_SHMEM_PARAMS, &shmem_pars);
+    shmem_read(&par, 1, sizeof(ParametriSim), &shmem_pars);
+
     int found = 0;
-    for(int k = 0; k < 2; k++) {
+    for(int k = 0; k < par.NOF_WK_SEATS_PRIMI; k++) {
         if(sem_lock(id_sem_wk_seats_primi, k)) {
             found = 1;
             break;

@@ -1,5 +1,7 @@
 #include <utility.h>
 
+#include <ipc/semaphores.h>
+
 void start_sim_handler(int sig) {
     LOG("UTENTE", "Ho ricevuto il segnale %d!", sig);
     exit(EXIT_SUCCESS);

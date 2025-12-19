@@ -1,5 +1,7 @@
 # RELAZIONE (BRUTTA BRUTTA)
 
+## Dessert = dolci / caffè
+
 ## Miglioramento della comunicazione delle risorse IPC
 Prima passavamo gli id dei semafori, memorie, code direttamente agli argomenti dei processi
 ma risulta complicato se ci dimentichiamo/vogliamo togliere qualche IPC. abbiamo sostituito 
