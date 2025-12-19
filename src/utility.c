@@ -1,6 +1,6 @@
 #include "utility.h"
 
-void void_handler(int sig) {
+static void void_handler(int sig) {
     (void)sig;
 }
 

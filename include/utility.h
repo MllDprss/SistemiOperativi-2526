@@ -63,8 +63,6 @@
 
 
 // --- UTILITÀ GENERALI ---
-// Funzione di supporto ...
-void void_handler(int sig);
 // Funzioni per convertire stringhe in numeri interi/reali
 int string_to_int(const char *s, int *i);
 int string_to_real(const char *s, double *d);

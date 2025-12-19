@@ -689,6 +689,20 @@ int inizializza_risorse_ipc(void) {
     return 1;
 }
 
+// Funzione che intercetta i segnali
+void handle_signal(int sig) {
+    switch(sig) {
+        case SIGINT:
+            LOG_ERROR("RESPONSABILE MENSA", "Intercettato SIGINT. Rilascio delle risorse IPC!");
+            break;
+
+        case SIGTERM:
+            LOG_ERROR("RESPONSABILE MENSA", "Intercettato SIGTERM. Rilascio risorse IPC!");
+    }
+
+    exit(EXIT_FAILURE);
+}
+
 // Funzione che libera tutte le risorse: heap, IPC, file, ...
 void free_all_resources(void) {
     if(id_sem_ctrl_operatori != -1) {
@@ -742,9 +756,10 @@ int main(int argc, char *argv[]) {
 
     atexit(free_all_resources);
 
-    signal(SIGSTARTSIM, void_handler);
-    signal(SIGCONT, void_handler);
-    signal(SIGINT, exit);
+    signal(SIGSTARTSIM, SIG_IGN);
+    signal(SIGCONT, SIG_IGN);
+    signal(SIGINT, handle_signal);
+    signal(SIGTERM, handle_signal);
 
     if(argc != ARG_COUNT_RESPONSABILE_MENSA) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di argomenti errato! SINOSSI: %s <file_chiave> <file_parametri> <file_menu>", argv[0]);
