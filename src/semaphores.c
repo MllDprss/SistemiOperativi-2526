@@ -1,0 +1,152 @@
+#include <ipc/semaphores.h>
+
+#include <stdlib.h>
+#include <errno.h>
+
+#include <unistd.h>
+#include <sys/signal.h>
+#include <sys/sem.h>
+
+static void void_handler(int sig) {
+    (void)sig;
+}
+
+int sem_create(int n, const char *key_path, char key_id) {
+    if(n <= 0 || !key_path) {
+        return -1;
+    }
+
+    key_t key = ftok(key_path, key_id);
+    if(key == -1) {
+        return -1;
+    }
+
+    return semget(key, n, IPC_CREAT | IPC_EXCL | 0660);
+}
+
+int sem_get(const char *key_path, char key_id) {
+    if(!key_path) {
+        return -1;
+    }
+
+    key_t key = ftok(key_path, key_id);
+    if(key == -1) {
+        return -1;
+    }
+
+    return semget(key, 1, 0660);
+}
+
+semerr_t sem_set_value(int id, int i, int val) {
+    if(id == -1 || i < 0 || val < 0) {
+        return SEM_GENERIC_ERR;
+    }
+
+    union semun arg = {.val = val};
+
+    if(semctl(id, i, SETVAL, arg) == -1) {
+        if(errno == ERANGE) {
+            return SEM_RANGE_ERR;
+        }
+
+        return SEM_GENERIC_ERR;
+    }
+
+    return SEM_SUCCESS;
+}
+
+semerr_t sem_set_all(int id, int num, int val) {
+    if(id == -1 || num <= 0 || val < 0) {
+        return SEM_GENERIC_ERR;
+    }
+
+    unsigned short *values = (unsigned short *)malloc(sizeof(unsigned short) * num);
+    if(!values) {
+        return SEM_MALLOC_ERR;
+    }
+
+    for(int k = 0; k < num; k++) {
+        values[k] = val;
+    }
+
+    union semun arg = {.array = values};
+
+    if(semctl(id, 0, SETALL, arg) == -1) {
+        free(values);
+
+        if(errno == ERANGE) {
+            return SEM_RANGE_ERR;
+        }
+
+        return SEM_GENERIC_ERR;
+    }
+
+    free(values);
+
+    return SEM_SUCCESS;
+}
+
+semerr_t sem_wait_zero(int id, int i, int timeout_s){
+    if(id == -1 || i < 0 || timeout_s <= 0) {
+        return SEM_GENERIC_ERR;
+    }
+
+    struct sembuf sops_attesa = {
+        .sem_num = i,
+        .sem_op = 0,
+        .sem_flg = 0
+    };
+
+    signal(SIGALRM, void_handler);
+    alarm(timeout_s);
+
+    if(semop(id, &sops_attesa, 1) == -1) {
+        alarm(0);
+
+        if(errno == EINTR) {
+            return SEM_TIMEOUT_ERR;
+        }
+
+        return SEM_GENERIC_ERR;
+    }
+
+    alarm(0);
+
+    return SEM_SUCCESS;
+}
+
+int sem_lock(int id, int i) {
+    if(id == -1 || i < 0) {
+        return 0;
+    }
+
+    struct sembuf sops_decremento = {
+        .sem_op = -1,
+        .sem_num = i,
+        .sem_flg = IPC_NOWAIT
+    };
+
+    return (semop(id, &sops_decremento, 1) != -1);
+}
+
+int sem_release(int id, int i){
+    if(id == -1 || i < 0) {
+        return 0;
+    }
+
+    struct sembuf sops_incremento = {
+        .sem_op = 1,
+        .sem_num = i,
+        .sem_flg = 0
+    };
+
+    return (semop(id, &sops_incremento, 1) != -1);
+}
+
+int sem_destroy(int id){
+    if(id == -1) {
+        return 0;
+    }
+
+    return (semctl(id, 0, IPC_RMID) != -1);
+}
