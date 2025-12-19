@@ -26,10 +26,10 @@ typedef enum {
 // --- GLOBALI ---
 ParametriSim par;
 
-Stazione primi;
-Stazione secondi;
-Stazione dessert;
-Stazione cassa;
+Stazione primi = {.id_sem_srvc_utenti = -1};
+Stazione secondi = {.id_sem_srvc_utenti = -1};
+Stazione dessert = {.id_sem_srvc_utenti = -1};
+Stazione cassa = {.id_sem_srvc_utenti = -1};
 
 
 // --- RISORSE IPC ---
@@ -725,7 +725,7 @@ void free_all_resources(void) {
         }
     }
 
-    if(primi.id_mqueue_utenti != -1) {
+    if(primi.id_sem_srvc_utenti != -1) {
         if(!sem_destroy(primi.id_sem_srvc_utenti)) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione primi)!");
         } else {
@@ -733,7 +733,7 @@ void free_all_resources(void) {
         }
     }
 
-    if(secondi.id_mqueue_utenti != -1) {
+    if(secondi.id_sem_srvc_utenti != -1) {
         if(!sem_destroy(secondi.id_sem_srvc_utenti)) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione secondi)!");
         } else {
@@ -741,7 +741,7 @@ void free_all_resources(void) {
         }
     }
 
-    if(dessert.id_mqueue_utenti != -1) {
+    if(dessert.id_sem_srvc_utenti != -1) {
         if(!sem_destroy(dessert.id_sem_srvc_utenti)) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione dessert)!");
         } else {
@@ -749,7 +749,7 @@ void free_all_resources(void) {
         }
     }
 
-    if(cassa.id_mqueue_utenti != -1) {
+    if(cassa.id_sem_srvc_utenti != -1) {
         if(!sem_destroy(cassa.id_sem_srvc_utenti)) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione cassa)!");
         } else {
