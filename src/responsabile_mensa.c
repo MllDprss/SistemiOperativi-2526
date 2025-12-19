@@ -24,12 +24,40 @@ typedef enum {
 
 
 // --- GLOBALI ---
-ParametriSim par;
+int SIM_DURATION = -1;
+int N_NANO_SECS = -1;
+int OVERLOAD_THRESHOLD = -1;
 
-Stazione primi = {.id_sem_srvc_utenti = -1};
-Stazione secondi = {.id_sem_srvc_utenti = -1};
-Stazione dessert = {.id_sem_srvc_utenti = -1};
-Stazione cassa = {.id_sem_srvc_utenti = -1};
+int NOF_WORKERS = -1;
+int NOF_USERS = -1;
+int NOF_WK_SEATS_PRIMI = -1;
+int NOF_WK_SEATS_SECONDI = -1;
+int NOF_WK_SEATS_COFFEE = -1;
+int NOF_WK_SEATS_CASSA = -1;
+int NOF_TABLE_SEATS = -1;
+int NOF_PAUSE = -1;
+
+int AVG_SRVC_PRIMI = -1;
+int AVG_SRVC_SECONDI = -1;
+int AVG_SRVC_COFFEE = -1;
+int AVG_SRVC_CASSA = -1;
+
+int AVG_REFILL_PRIMI = -1;
+int MAX_PORZIONI_PRIMI = -1;
+
+int AVG_REFILL_SECONDI = -1;
+int MAX_PORZIONI_SECONDI = -1;
+
+double PRICE_PRIMI = -1;
+double PRICE_SECONDI = -1;
+double PRICE_COFFEE = -1;
+
+Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE] = {
+    {.id_sem_wk_seats = -1},
+    {.id_sem_wk_seats = -1},
+    {.id_sem_wk_seats = -1},
+    {.id_sem_wk_seats = -1}
+};
 
 
 // --- RISORSE IPC ---
@@ -41,7 +69,6 @@ int id_sem_ctrl_operatori = -1; // Controlla che tutti gli operatori siano stati
 int id_sem_ctrl_utenti = -1; // Controlla che tutti gli utenti siano stati inizializzati
 
 // Segmenti di memoria condivisa
-shmem_seg shmem_pars = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
 
@@ -126,91 +153,91 @@ int recupero_dati(FILE *file){
 
         // Filtraggio parametri ed impostazione dei valori
         if(equals(parameter, "SIM_DURATION")) {
-            if(!set_parametro_int(&par.SIM_DURATION, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&SIM_DURATION, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "N_NANO_SECS")) {
-            if(!set_parametro_int(&par.N_NANO_SECS, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&N_NANO_SECS, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "OVERLOAD_THRESHOLD")) {
-            if(!set_parametro_int(&par.OVERLOAD_THRESHOLD, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&OVERLOAD_THRESHOLD, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "NOF_WORKERS")) {
-            if(!set_parametro_int(&par.NOF_WORKERS, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WORKERS, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "NOF_USERS")) {
-            if(!set_parametro_int(&par.NOF_USERS, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_USERS, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "NOF_WK_SEATS_PRIMI")) {
-            if(!set_parametro_int(&par.NOF_WK_SEATS_PRIMI, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WK_SEATS_PRIMI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "NOF_WK_SEATS_SECONDI")) {
-            if(!set_parametro_int(&par.NOF_WK_SEATS_SECONDI, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WK_SEATS_SECONDI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "NOF_WK_SEATS_COFFEE")) {
-            if(!set_parametro_int(&par.NOF_WK_SEATS_COFFEE, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WK_SEATS_COFFEE, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "NOF_WK_SEATS_CASSA")) {
-            if(!set_parametro_int(&par.NOF_WK_SEATS_CASSA, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_WK_SEATS_CASSA, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "NOF_TABLE_SEATS")) {
-            if(!set_parametro_int(&par.NOF_TABLE_SEATS, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_TABLE_SEATS, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "NOF_PAUSE")) {
-            if(!set_parametro_int(&par.NOF_PAUSE, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&NOF_PAUSE, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "AVG_SRVC_PRIMI")) {
-            if(!set_parametro_int(&par.AVG_SRVC_PRIMI, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_SRVC_PRIMI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "AVG_SRVC_SECONDI")) {
-            if(!set_parametro_int(&par.AVG_SRVC_SECONDI, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_SRVC_SECONDI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "AVG_SRVC_COFFEE")) {
-            if(!set_parametro_int(&par.AVG_SRVC_COFFEE, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_SRVC_COFFEE, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "AVG_SRVC_CASSA")) {
-            if(!set_parametro_int(&par.AVG_SRVC_CASSA, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_SRVC_CASSA, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "AVG_REFILL_PRIMI")) {
-            if(!set_parametro_int(&par.AVG_REFILL_PRIMI, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_REFILL_PRIMI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "MAX_PORZIONI_PRIMI")) {
-            if(!set_parametro_int(&par.MAX_PORZIONI_PRIMI, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&MAX_PORZIONI_PRIMI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "AVG_REFILL_SECONDI")) {
-            if(!set_parametro_int(&par.AVG_REFILL_SECONDI, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&AVG_REFILL_SECONDI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "MAX_PORZIONI_SECONDI")) {
-            if(!set_parametro_int(&par.MAX_PORZIONI_SECONDI, (int)value, parameter, &parameter_count)) {
+            if(!set_parametro_int(&MAX_PORZIONI_SECONDI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "PRICE_PRIMI")) {
-            if(!set_parametro_double(&par.PRICE_PRIMI, value, parameter, &parameter_count)) {
+            if(!set_parametro_double(&PRICE_PRIMI, value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "PRICE_SECONDI")) {
-            if(!set_parametro_double(&par.PRICE_SECONDI, value, parameter, &parameter_count)) {
+            if(!set_parametro_double(&PRICE_SECONDI, value, parameter, &parameter_count)) {
                 return 0;
             }
         } else if(equals(parameter, "PRICE_COFFEE")) {
-            if(!set_parametro_double(&par.PRICE_COFFEE, value, parameter, &parameter_count)) {
+            if(!set_parametro_double(&PRICE_COFFEE, value, parameter, &parameter_count)) {
                 return 0;
             }
         } else {
@@ -231,113 +258,113 @@ int recupero_dati(FILE *file){
 // Controlla che il valore dei parametri letti sia corretto
 int controllo_parametri(void) {
     // Controllo sulla durata della simulazione
-    if(par.SIM_DURATION <= 0) {
+    if(SIM_DURATION <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di giorni della simulazioni insufficiente!");
         return 0;
     }
 
     // Controllo sul numero di durata (ns) dei minuti
-    if(par.N_NANO_SECS <= 0) {
+    if(N_NANO_SECS <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore, in nanosecondi, della durata di un minuto insufficiente!");
         return 0;
     }
 
     // Controllo sul valore di soglia degli utenti in attesa
-    if(par.OVERLOAD_THRESHOLD < 0) {
+    if(OVERLOAD_THRESHOLD < 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore della soglia di sovraccarico non valido!");
         return 0;
     }
 
     //Controllo sul numero minimo di lavoratori
-    if(par.NOF_WORKERS < MIN_NOF_WORKERS) {
+    if(NOF_WORKERS < MIN_NOF_WORKERS) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di operatori insufficiente per coprire tutte le postazioni!");
         return 0;
     }
 
     //Controllo sul numero minimo di utenti
-    if(par.NOF_USERS <= 0) {
+    if(NOF_USERS <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di utenti insufficiente!");
         return 0;
     }
 
     // Controllo sul numero di posti di lavoro per gli operatori
-    if(par.NOF_WK_SEATS_PRIMI <= 0) {
+    if(NOF_WK_SEATS_PRIMI <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di posti nella stazione primi insufficiente!");
         return 0;
     }
-    if(par.NOF_WK_SEATS_SECONDI <= 0) {
+    if(NOF_WK_SEATS_SECONDI <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di posti nella stazione secondi insufficiente!");
         return 0;
     }
-    if(par.NOF_WK_SEATS_COFFEE <= 0) {
+    if(NOF_WK_SEATS_COFFEE <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di posti nella stazione dessert insufficiente!");
         return 0;
     }
-    if(par.NOF_WK_SEATS_CASSA <= 0) {
+    if(NOF_WK_SEATS_CASSA <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di posti nella stazione cassa insufficiente!");
         return 0;
     }
 
     // Controllo valore numero di tavoli
-    if(par.NOF_TABLE_SEATS <= 0) {
+    if(NOF_TABLE_SEATS <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di tavoli insufficiente!");
         return 0;
     }
 
     // Controllo del valore di pause giornaliere
-    if(par.NOF_PAUSE <= 0) {
+    if(NOF_PAUSE <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di pause giornaliere insufficiente!");
         return 0;
     }
 
     // Controllo dei valori medi per tipologia servizio
-    if(par.AVG_SRVC_PRIMI <= 0) {
+    if(AVG_SRVC_PRIMI <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore, in minuti, tempo medio erogazione primi insufficiente!");
         return 0;
     }
-    if(par.AVG_SRVC_SECONDI <= 0) {
+    if(AVG_SRVC_SECONDI <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore, in minuti, tempo medio erogazione secondi insufficiente!");
         return 0;
     }
-    if(par.AVG_SRVC_COFFEE <= 0) {
+    if(AVG_SRVC_COFFEE <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore, in minuti, tempo medio erogazione dessert insufficiente!");
         return 0;
     }
-    if(par.AVG_SRVC_CASSA <= 0) {
+    if(AVG_SRVC_CASSA <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore, in minuti, tempo medio erogazione cassa insufficiente!");
         return 0;
     }
 
     // Controllo valori di rifornimento periodico e numero massimo rifornimento giornaliero PRIMI
-    if(par.MAX_PORZIONI_PRIMI <= 0) {
+    if(MAX_PORZIONI_PRIMI <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore massimo rifornimento giornaliero primi insufficiente!");
         return 0;
     }
-    if(par.AVG_REFILL_PRIMI <= 0 || par.AVG_REFILL_PRIMI > par.MAX_PORZIONI_PRIMI) {
+    if(AVG_REFILL_PRIMI <= 0 || AVG_REFILL_PRIMI > MAX_PORZIONI_PRIMI) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore rifornimento periodico primi non valido!");
         return 0;
     }
 
     // Controllo valori di rifornimento periodico e numero massimo rifornimento giornaliero SECONDI
-    if(par.MAX_PORZIONI_SECONDI < 0) {
+    if(MAX_PORZIONI_SECONDI < 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore massimo rifornimento giornaliero secondi insufficiente!");
         return 0;
     }
-    if(par.AVG_REFILL_SECONDI <= 0 || par.AVG_REFILL_SECONDI > par.MAX_PORZIONI_SECONDI) {
+    if(AVG_REFILL_SECONDI <= 0 || AVG_REFILL_SECONDI > MAX_PORZIONI_SECONDI) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore rifornimento periodico secondi non valido!");
         return 0;
     }
 
     // Controllo valori dei prezzi
-    if(par.PRICE_PRIMI <= 0) {
+    if(PRICE_PRIMI <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore del prezzo primi insufficiente!");
         return 0;
     }
-    if(par.PRICE_SECONDI <= 0) {
+    if(PRICE_SECONDI <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore del prezzo secondi insufficiente!");
         return 0;
     }
-    if(par.PRICE_COFFEE <= 0) {
+    if(PRICE_COFFEE <= 0) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore del prezzo dessert insufficiente!");
         return 0;
     }
@@ -351,10 +378,10 @@ int leggi_menu(FILE *file_menu) {
     // -1: nessuna, 0: primi, 1: secondi, 2: dolci, 3: caffè
     int categoria_corrente = -1;
 
-    primi.num_piatti = 0;
-    secondi.num_piatti = 0;
-    dessert.num_dolci = 0;
-    dessert.num_caffe = 0;
+    stazioni[PRIMI].num_piatti = 0;
+    stazioni[SECONDI].num_piatti = 0;
+    stazioni[DESSERT].num_dolci = 0;
+    stazioni[DESSERT].num_caffe = 0;
 
     while(fgets(line, MAX_LINE_LEN, file_menu)) {
         // Rimozione \n alla fine della linea
@@ -406,47 +433,47 @@ int leggi_menu(FILE *file_menu) {
         } else {
             switch(categoria_corrente) {
                 case 0:
-                    if(primi.num_piatti >= MAX_DISHES) {
+                    if(stazioni[PRIMI].num_piatti >= MAX_DISHES) {
                         LOG_ERROR("RESPONSABILE MENSA", "Numero massimo di primi raggiunto!");
                         return 0;
                     }
 
-                    strcpy(primi.piatti[primi.num_piatti], line);
-                    primi.quant[primi.num_piatti] = 0;
-                    primi.num_piatti++;
+                    strcpy(stazioni[PRIMI].piatti[stazioni[PRIMI].num_piatti], line);
+                    stazioni[PRIMI].quant[stazioni[PRIMI].num_piatti] = 0;
+                    stazioni[PRIMI].num_piatti++;
                     break;
 
                 case 1:
-                    if(secondi.num_piatti >= MAX_DISHES) {
+                    if(stazioni[SECONDI].num_piatti >= MAX_DISHES) {
                         LOG_ERROR("RESPONSABILE MENSA", "Numero massimo di secondi raggiunto!");
                         return 0;
                     }
 
-                    strcpy(secondi.piatti[secondi.num_piatti], line);
-                    secondi.quant[secondi.num_piatti] = 0;
-                    secondi.num_piatti++;
+                    strcpy(stazioni[SECONDI].piatti[stazioni[SECONDI].num_piatti], line);
+                    stazioni[SECONDI].quant[stazioni[SECONDI].num_piatti] = 0;
+                    stazioni[SECONDI].num_piatti++;
                     break;
 
                 case 2:
-                    if(dessert.num_dolci >= MAX_DOLCI) {
+                    if(stazioni[DESSERT].num_dolci >= MAX_DOLCI) {
                         LOG_ERROR("RESPONSABILE MENSA", "Numero massimo di dolci raggiunto!");
                         return 0;
                     }
 
-                    strcpy(dessert.dolci[dessert.num_dolci], line);
-                    dessert.quant_dolci[dessert.num_dolci] = -1;
-                    dessert.num_dolci++;
+                    strcpy(stazioni[DESSERT].dolci[stazioni[DESSERT].num_dolci], line);
+                    stazioni[DESSERT].quant_dolci[stazioni[DESSERT].num_dolci] = -1;
+                    stazioni[DESSERT].num_dolci++;
                     break;
 
                 case 3:
-                    if(dessert.num_caffe >= MAX_DISHES) {
+                    if(stazioni[DESSERT].num_caffe >= MAX_DISHES) {
                         LOG_ERROR("RESPONSABILE MENSA", "Numero massimo di caffe' raggiunto!");
                         return 0;
                     }
 
-                    strcpy(dessert.caffe[dessert.num_caffe], line);
-                    dessert.quant_caffe[dessert.num_caffe] = -1;
-                    dessert.num_caffe++;
+                    strcpy(stazioni[DESSERT].caffe[stazioni[DESSERT].num_caffe], line);
+                    stazioni[DESSERT].quant_caffe[stazioni[DESSERT].num_caffe] = -1;
+                    stazioni[DESSERT].num_caffe++;
                     break;
 
                 // Piatti senza categoria
@@ -464,19 +491,19 @@ int leggi_menu(FILE *file_menu) {
     }
 
     // Controllo numero minimo di piatti per categoria
-    if(primi.num_piatti < MIN_DISHES_PRIMI_SECONDI) {
+    if(stazioni[PRIMI].num_piatti < MIN_DISHES_PRIMI_SECONDI) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero primi insufficiente!");
         return 0;
     }
-    if(secondi.num_piatti < MIN_DISHES_PRIMI_SECONDI) {
+    if(stazioni[SECONDI].num_piatti < MIN_DISHES_PRIMI_SECONDI) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero secondi insufficiente!");
         return 0;
     }
-    if(dessert.num_dolci < MIN_DISHES_DESSERT) {
+    if(stazioni[DESSERT].num_dolci < MIN_DISHES_DESSERT) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero dolci insufficiente!");
         return 0;
     }
-    if(dessert.num_caffe < MIN_DISHES_DESSERT) {
+    if(stazioni[DESSERT].num_caffe < MIN_DISHES_DESSERT) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero caffe' insufficiente!");
         return 0;
     }
@@ -507,20 +534,14 @@ sperr_t crea_sub_processo(const char *process, char *const *argv) {
 int inizializza_operatori(void) {
     // Array contenente le tipologie delle stazioni insieme alla priorità
     int avg_srvc_array[NUM_STAZIONI_DISTRIBUZIONE] = {
-        par.AVG_SRVC_PRIMI,
-        par.AVG_SRVC_SECONDI,
-        par.AVG_SRVC_COFFEE,
-        par.AVG_SRVC_CASSA
-    };
-    char *tipologie_stazioni[NUM_STAZIONI_DISTRIBUZIONE] = {
-        "PRIMI",
-        "SECONDI",
-        "DESSERT",
-        "CASSA"
+        AVG_SRVC_PRIMI,
+        AVG_SRVC_SECONDI,
+        AVG_SRVC_COFFEE,
+        AVG_SRVC_CASSA
     };
 
-    int operatori_restanti = par.NOF_WORKERS - MIN_NOF_WORKERS;
-    int avg_srvc_tot = par.AVG_SRVC_PRIMI + par.AVG_SRVC_SECONDI + par.AVG_SRVC_COFFEE + par.AVG_SRVC_CASSA;
+    int operatori_restanti = NOF_WORKERS - MIN_NOF_WORKERS;
+    int avg_srvc_tot = AVG_SRVC_PRIMI + AVG_SRVC_SECONDI + AVG_SRVC_COFFEE + AVG_SRVC_CASSA;
 
     // Assegna gli operatori in base alla priorità, tramite proporzione:
     // avg_srvc_tot : AVG_SRVC_* = operatori_restanti : x ---> x = (AVG_SRVC_* x operatori_restanti) / avg_srvc_tot
@@ -533,10 +554,13 @@ int inizializza_operatori(void) {
         }
 
         for(int j = 0; j < soglia; j++) {
+            char tipologia_stazione[MAX_LINE_LEN];
+            snprintf(tipologia_stazione, MAX_LINE_LEN, "%d", (TipoStazione)(k % NUM_STAZIONI_DISTRIBUZIONE));
+
             char *argv_operatore[ARG_COUNT_OPERATORE + 1] = {
                 "operatore",
                 ftok_file_path,
-                tipologie_stazioni[k % NUM_STAZIONI_DISTRIBUZIONE],
+                tipologia_stazione,
                 NULL
             };
 
@@ -555,7 +579,7 @@ int inizializza_operatori(void) {
 
 // Crea i processi di tipo utente
 int inizializza_utenti(void) {
-    for(int k = 0; k < par.NOF_USERS; k++) {
+    for(int k = 0; k < NOF_USERS; k++) {
         char *argv_utente[ARG_COUNT_UTENTE + 1] = {
             "utente",
             ftok_file_path,
@@ -576,12 +600,82 @@ int inizializza_utenti(void) {
 
 // Inizializza una giornata della simulazione
 int inizializza_giornata(void) {
-    for(int k = 0; k < primi.num_piatti; k++) {
-        primi.quant[k] = par.AVG_REFILL_PRIMI; // genera_in_intervallo(AVG_REFILL_PRIMI, 20);
+    for(int k = 0; k < stazioni[PRIMI].num_piatti; k++) {
+        stazioni[PRIMI].quant[k] = AVG_REFILL_PRIMI; // genera_in_intervallo(AVG_REFILL_PRIMI, 20);
     }
-    for(int k = 0; k < secondi.num_piatti; k++) {
-        secondi.quant[k] = par.AVG_REFILL_SECONDI; // genera_in_intervallo(AVG_REFILL_PRIMI, 20);
+    for(int k = 0; k < stazioni[SECONDI].num_piatti; k++) {
+        stazioni[SECONDI].quant[k] = AVG_REFILL_SECONDI; // genera_in_intervallo(AVG_REFILL_PRIMI, 20);
     }
+
+    return 1;
+}
+
+int inizializza_memoria_stazioni(void) {
+    // Semafori controllo posti di lavoro nelle stazioni
+    stazioni[PRIMI].tipo = PRIMI;
+    stazioni[PRIMI].tempo_medio_servizio = AVG_SRVC_PRIMI;
+    stazioni[PRIMI].posti_lavoro_totali = NOF_WK_SEATS_PRIMI;
+    stazioni[PRIMI].max_porzioni = MAX_PORZIONI_PRIMI;
+    stazioni[PRIMI].id_sem_wk_seats = sem_create(NOF_WK_SEATS_PRIMI, ftok_file_path, ID_SEM_WK_SEATS_PRIMI);
+    if(stazioni[PRIMI].id_sem_wk_seats == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione primi)!");
+        return 0;
+    }
+    if(sem_set_all(stazioni[PRIMI].id_sem_wk_seats, NOF_WK_SEATS_PRIMI, 1) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione primi)!");
+        return 0;
+    }
+
+    stazioni[SECONDI].tipo = SECONDI;
+    stazioni[SECONDI].tempo_medio_servizio = AVG_SRVC_SECONDI;
+    stazioni[SECONDI].posti_lavoro_totali = NOF_WK_SEATS_SECONDI;
+    stazioni[SECONDI].max_porzioni = MAX_PORZIONI_SECONDI;
+    stazioni[SECONDI].id_sem_wk_seats = sem_create(NOF_WK_SEATS_SECONDI, ftok_file_path, ID_SEM_WK_SEATS_SECONDI);
+    if(stazioni[SECONDI].id_sem_wk_seats == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione secondi)!");
+        return 0;
+    }
+    if(sem_set_all(stazioni[SECONDI].id_sem_wk_seats, NOF_WK_SEATS_SECONDI, 1) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione secondi)!");
+        return 0;
+    }
+
+    stazioni[DESSERT].tipo = DESSERT;
+    stazioni[DESSERT].tempo_medio_servizio = AVG_SRVC_COFFEE;
+    stazioni[DESSERT].posti_lavoro_totali = NOF_WK_SEATS_COFFEE;
+    stazioni[DESSERT].max_porzioni = -1;
+    stazioni[DESSERT].id_sem_wk_seats = sem_create(NOF_WK_SEATS_COFFEE, ftok_file_path, ID_SEM_WK_SEATS_DESSERT);
+    if(stazioni[DESSERT].id_sem_wk_seats == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione dessert)!");
+        return 0;
+    }
+    if(sem_set_all(stazioni[DESSERT].id_sem_wk_seats, NOF_WK_SEATS_COFFEE, 1) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione dessert)!");
+        return 0;
+    }
+
+    stazioni[CASSA].tipo = CASSA;
+    stazioni[CASSA].tempo_medio_servizio = AVG_SRVC_CASSA;
+    stazioni[CASSA].posti_lavoro_totali = NOF_WK_SEATS_CASSA;
+    stazioni[CASSA].prezzo_primi = PRICE_PRIMI;
+    stazioni[CASSA].prezzo_secondi = PRICE_SECONDI;
+    stazioni[CASSA].prezzo_dessert = PRICE_COFFEE;
+    stazioni[CASSA].id_sem_wk_seats = sem_create(NOF_WK_SEATS_CASSA, ftok_file_path, ID_SEM_WK_SEATS_CASSA);
+    if(stazioni[CASSA].id_sem_wk_seats == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione cassa)!");
+        return 0;
+    }
+    if(sem_set_all(stazioni[CASSA].id_sem_wk_seats, NOF_WK_SEATS_CASSA, 1) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione cassa)!");
+        return 0;
+    }
+
+    // Creazione e inizializzazione del segmento di memoria per le stazioni
+    if(shmem_create(NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria delle stazioni!");
+        return 0;
+    }
+    shmem_write(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
 
     return 1;
 }
@@ -600,7 +694,7 @@ int inizializza_risorse_ipc(void) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo di controllo operatori!");
         return 0;
     }
-    sem_err = sem_set_value(id_sem_ctrl_operatori, 0, par.NOF_WORKERS);
+    sem_err = sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS);
     if(sem_err == SEM_RANGE_ERR) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di operatori troppo elevato!");
         return 0;
@@ -615,7 +709,7 @@ int inizializza_risorse_ipc(void) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo utenti!");
         return 0;
     }
-    sem_err = sem_set_value(id_sem_ctrl_utenti, 0, par.NOF_USERS);
+    sem_err = sem_set_value(id_sem_ctrl_utenti, 0, NOF_USERS);
     if(sem_err == SEM_RANGE_ERR) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di utenti troppo elevato!");
         return 0;
@@ -625,48 +719,14 @@ int inizializza_risorse_ipc(void) {
     }
 
     // -- SEGMENTI DI MEMORIA CONDIVISA --
-    // Creazione del segmento di memoria per i parametri
-    if(shmem_create(1, sizeof(ParametriSim), ftok_file_path, ID_SHMEM_PARAMS, &shmem_pars) != SHM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria dei parametri!");
-        return 0;
-    }
-
     // Creazione del segmento di memoria per le statistiche
     if(shmem_create(1, sizeof(Statistiche), ftok_file_path, ID_SHMEM_STAT, &shmem_stat) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria delle statistiche!");
         return 0;
     }
 
-    // Creazione del segmento di memoria per le stazioni
-    if(shmem_create(NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni) != SHM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria delle stazioni!");
-        return 0;
-    }
-
-    // -- RISORSE SPECIFICHE --
-    // Semafori controllo servizio utenti nelle stazioni
-    primi.id_sem_srvc_utenti = sem_create(par.NOF_WK_SEATS_PRIMI, ftok_file_path, ID_SEM_WK_SEATS_PRIMI);
-    if(primi.id_sem_srvc_utenti == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo servizio utenti (stazione primi)!");
-        return 0;
-    }
-    secondi.id_sem_srvc_utenti = sem_create(par.NOF_WK_SEATS_SECONDI, ftok_file_path, ID_SEM_WK_SEATS_SECONDI);
-    if(secondi.id_sem_srvc_utenti == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo servizio utenti (stazione secondi)!");
-        return 0;
-    }
-    dessert.id_sem_srvc_utenti = sem_create(par.NOF_WK_SEATS_COFFEE, ftok_file_path, ID_SEM_WK_SEATS_DESSERT);
-    if(dessert.id_sem_srvc_utenti == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo servizio utenti (stazione dessert)!");
-        return 0;
-    }
-    cassa.id_sem_srvc_utenti = sem_create(par.NOF_WK_SEATS_CASSA, ftok_file_path, ID_SEM_WK_SEATS_CASSA);
-    if(primi.id_sem_srvc_utenti == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo servizio utenti (stazione cassa)!");
-        return 0;
-    }
-
-    return 1;
+    // Creazione e inizializzazione del segmento di memoria per le stazioni
+    return inizializza_memoria_stazioni();
 }
 
 // Funzione che intercetta i segnali
@@ -686,7 +746,7 @@ void handle_signal(int sig) {
 // Funzione che libera tutte le risorse: heap, IPC, file, ...
 void free_all_resources(void) {
     if(id_sem_ctrl_operatori != -1) {
-        if(!sem_destroy(id_sem_ctrl_operatori)) {
+        if(sem_destroy(id_sem_ctrl_operatori) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo di controllo operatori!");
         } else {
             LOG_WARNING("RESPONSABILE MENSA", "Semaforo di controllo operatori distrutto!");
@@ -694,18 +754,10 @@ void free_all_resources(void) {
     }
 
     if(id_sem_ctrl_utenti != -1) {
-        if(!sem_destroy(id_sem_ctrl_utenti)) {
+        if(sem_destroy(id_sem_ctrl_utenti) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo di controllo utenti!");
         } else {
             LOG_WARNING("RESPONSABILE MENSA", "Semaforo di controllo utenti distrutto!");
-        }
-    }
-
-    if(shmem_pars.id != -1) {
-        if(shmem_destroy(&shmem_pars) != SHM_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria dei parametri!");
-        } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria di parametri!");
         }
     }
 
@@ -725,35 +777,35 @@ void free_all_resources(void) {
         }
     }
 
-    if(primi.id_sem_srvc_utenti != -1) {
-        if(!sem_destroy(primi.id_sem_srvc_utenti)) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione primi)!");
+    if(stazioni[PRIMI].id_sem_wk_seats != -1) {
+        if(sem_destroy(stazioni[PRIMI].id_sem_wk_seats) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di lavoro (stazione primi)!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo servizio utenti (stazione primi) distrutto!");
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo posti di lavoro (stazione primi) distrutto!");
         }
     }
 
-    if(secondi.id_sem_srvc_utenti != -1) {
-        if(!sem_destroy(secondi.id_sem_srvc_utenti)) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione secondi)!");
+    if(stazioni[SECONDI].id_sem_wk_seats != -1) {
+        if(sem_destroy(stazioni[SECONDI].id_sem_wk_seats) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di lavoro (stazione secondi)!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo servizio utenti (stazione secondi) distrutto!");
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo posti di lavoro (stazione secondi) distrutto!");
         }
     }
 
-    if(dessert.id_sem_srvc_utenti != -1) {
-        if(!sem_destroy(dessert.id_sem_srvc_utenti)) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione dessert)!");
+    if(stazioni[DESSERT].id_sem_wk_seats != -1) {
+        if(sem_destroy(stazioni[DESSERT].id_sem_wk_seats) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di lavoro (stazione dessert)!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo servizio utenti (stazione dessert) distrutto!");
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo posti di lavoro (stazione dessert) distrutto!");
         }
     }
 
-    if(cassa.id_sem_srvc_utenti != -1) {
-        if(!sem_destroy(cassa.id_sem_srvc_utenti)) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo servizio utenti (stazione cassa)!");
+    if(stazioni[CASSA].id_sem_wk_seats != -1) {
+        if(sem_destroy(stazioni[CASSA].id_sem_wk_seats) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di lavoro (stazione cassa)!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo servizio utenti (stazione cassa) distrutto!");
+            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo posti di lavoro (stazione cassa) distrutto!");
         }
     }
 }
@@ -773,10 +825,6 @@ int main(int argc, char *argv[]) {
     signal(SIGCONT, SIG_IGN);
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
-
-    // -- RESET DEI DATI PRELIMINARI --
-    memset(&par, -1, sizeof(ParametriSim));
-    par.PRICE_PRIMI = par.PRICE_SECONDI = par.PRICE_COFFEE = -1;
 
     // -- CONTROLLI/RICEZIONE ARGOMENTI RIGA DI COMANDO --
     if(argc != ARG_COUNT_RESPONSABILE_MENSA) {
@@ -817,16 +865,12 @@ int main(int argc, char *argv[]) {
     // Lettura delle statistiche
     // ...
 
-    // -- INIZIALIZZAZIONE IPC --
+    // -- INIZIALIZZAZIONE RISORSE --
     // Inizializzazione delle risorse IPC
     if(!inizializza_risorse_ipc()) {
         exit(EXIT_FAILURE);
     }
     LOG_WARNING("RESPONSABILE MENSA", "Tutte le risorse IPC sono state inizializzate!");
-
-    // Impostazione in memoria condivisa dei parametri
-    shmem_write(&par, 1, sizeof(ParametriSim), &shmem_pars);
-    LOG_WARNING("RESPONSABILE MENSA", "Parametri della simulazioni scritti in memoria condivisa!");
 
     // -- CREAZIONE DEI PROCESSI --
     // Creazione dei processi di tipo operatore

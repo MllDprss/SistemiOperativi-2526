@@ -58,39 +58,6 @@
 #define SIGSTARTSIM SIGUSR1
 
 
-// --- UTILITÀ PARAMETRI ---
-// Struct dei parametri
-typedef struct {
-    int SIM_DURATION;
-    int N_NANO_SECS;
-    int OVERLOAD_THRESHOLD;
-
-    int NOF_WORKERS;
-    int NOF_USERS;
-    int NOF_WK_SEATS_PRIMI;
-    int NOF_WK_SEATS_SECONDI;
-    int NOF_WK_SEATS_COFFEE;
-    int NOF_WK_SEATS_CASSA;
-    int NOF_TABLE_SEATS;
-    int NOF_PAUSE;
-
-    int AVG_SRVC_PRIMI;
-    int AVG_SRVC_SECONDI;
-    int AVG_SRVC_COFFEE;
-    int AVG_SRVC_CASSA;
-
-    int AVG_REFILL_PRIMI;
-    int MAX_PORZIONI_PRIMI;
-
-    int AVG_REFILL_SECONDI;
-    int MAX_PORZIONI_SECONDI;
-
-    double PRICE_PRIMI;
-    double PRICE_SECONDI;
-    double PRICE_COFFEE;
-} ParametriSim;
-
-
 // --- UTILITÀ STATISTICHE ---
 // Struct delle statistiche
 typedef struct {

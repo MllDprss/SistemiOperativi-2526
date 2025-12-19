@@ -115,9 +115,27 @@ semerr_t sem_wait_zero(int id, int i, int timeout_s){
     return SEM_SUCCESS;
 }
 
-int sem_lock(int id, int i) {
+semerr_t sem_lock(int id, int i) {
     if(id == -1 || i < 0) {
-        return 0;
+        return SEM_GENERIC_ERR;
+    }
+
+    struct sembuf sops_decremento = {
+        .sem_op = -1,
+        .sem_num = i,
+        .sem_flg = 0
+    };
+
+    if(semop(id, &sops_decremento, 1) == -1) {
+        return SEM_GENERIC_ERR;
+    }
+
+    return SEM_SUCCESS;
+}
+
+semerr_t sem_lock_nowait(int id, int i) {
+    if(id == -1 || i < 0) {
+        return SEM_GENERIC_ERR;
     }
 
     struct sembuf sops_decremento = {
@@ -126,12 +144,16 @@ int sem_lock(int id, int i) {
         .sem_flg = IPC_NOWAIT
     };
 
-    return (semop(id, &sops_decremento, 1) != -1);
+    if(semop(id, &sops_decremento, 1) == -1) {
+        return SEM_GENERIC_ERR;
+    }
+
+    return SEM_SUCCESS;
 }
 
-int sem_release(int id, int i){
+semerr_t sem_release(int id, int i){
     if(id == -1 || i < 0) {
-        return 0;
+        return SEM_GENERIC_ERR;
     }
 
     struct sembuf sops_incremento = {
@@ -140,13 +162,21 @@ int sem_release(int id, int i){
         .sem_flg = 0
     };
 
-    return (semop(id, &sops_incremento, 1) != -1);
-}
-
-int sem_destroy(int id){
-    if(id == -1) {
-        return 0;
+    if(semop(id, &sops_incremento, 1) == -1) {
+        return SEM_GENERIC_ERR;
     }
 
-    return (semctl(id, 0, IPC_RMID) != -1);
+    return SEM_SUCCESS;
+}
+
+semerr_t sem_destroy(int id){
+    if(id == -1) {
+        return SEM_GENERIC_ERR;
+    }
+
+    if(semctl(id, 0, IPC_RMID) == -1) {
+        return SEM_GENERIC_ERR;
+    }
+
+    return SEM_SUCCESS;
 }

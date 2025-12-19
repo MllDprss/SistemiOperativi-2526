@@ -8,7 +8,7 @@ union semun {
     unsigned short *array;
 };
 
-// Enum per errori di sem_wait_zero()
+// Enum per errori dei semafori
 typedef enum {
     SEM_SUCCESS = 0,
     SEM_TIMEOUT_ERR,
@@ -23,8 +23,9 @@ int sem_get(const char *key_path, char key_id);
 semerr_t sem_wait_zero(int id, int i, int timeout_s);
 semerr_t sem_set_value(int id, int i, int val);
 semerr_t sem_set_all(int id, int num, int val);
-int sem_lock(int id, int i);
-int sem_release(int id, int i);
-int sem_destroy(int id);
+semerr_t sem_lock(int id, int i);
+semerr_t sem_lock_nowait(int id, int i);
+semerr_t sem_release(int id, int i);
+semerr_t sem_destroy(int id);
 
 #endif // __SEMAPHORES_H__

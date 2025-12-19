@@ -20,8 +20,18 @@
 #define MIN_DISHES_DESSERT 1
 
 typedef enum {
-    PRIMI, SECONDI, DESSERT, CASSA
+    NESSUNA = -1, PRIMI = 0, SECONDI = 1, DESSERT = 2, CASSA = 3
 } TipoStazione;
+
+#define STAZIONE_TO_STR(s) ( \
+    (s) == PRIMI ? "PRIMI" : ( \
+        (s) == SECONDI ? "SECONDI" : ( \
+            (s) == DESSERT ? "DESSERT" : ( \
+                (s) == CASSA ? "CASSA" : "NESSUNA" \
+            ) \
+        ) \
+    ) \
+)
 
 typedef struct {
     TipoStazione tipo;

@@ -2,13 +2,13 @@
 
 #include <ipc/semaphores.h>
 
-void start_sim_handler(int sig) {
-    LOG("UTENTE", "Ho ricevuto il segnale %d!", sig);
-    exit(EXIT_SUCCESS);
-}
+//void start_sim_handler(int sig) {
+//    LOG("UTENTE", "Ho ricevuto il segnale %d!", sig);
+//    exit(EXIT_SUCCESS);
+//}
 
 int main(int argc, char *argv[]) {
-    signal(SIGSTARTSIM, start_sim_handler);
+    //signal(SIGSTARTSIM, start_sim_handler);
 
     if(argc != ARG_COUNT_UTENTE) {
         LOG_ERROR("UTENTE", "Numero di argomenti errato! SINOSSI -> %s <file_chiave>", argv[0]);
@@ -23,10 +23,10 @@ int main(int argc, char *argv[]) {
 
     sem_lock(id_sem_ctrl_utenti, 0);
 
-    LOG("UTENTE", "Utente inizializzato!");
+    //LOG("UTENTE", "Utente inizializzato!");
 
-    raise(SIGSTOP);
-    pause();
+    //raise(SIGSTOP);
+    //pause();
 
     return EXIT_SUCCESS;
 }
