@@ -3,8 +3,7 @@ DB=gdb
 
 ARCH=64
 
-#-Wextra -Werror
-CFLAGS=-m$(ARCH) -Wall -Wvla -Wextra -I$(INCLUDE_DIR) -DLOG_COLOR
+CFLAGS=-m$(ARCH) -Wall -Wvla -Wextra -Werror -I$(INCLUDE_DIR) -D_GNU_SOURCE -DLOG_COLOR
 DEBUG_FLAGS=-g$(DB) -DDEBUG -fsanitize=address
 RELEASE_FLAGS=-O2 -DNDEBUG
 

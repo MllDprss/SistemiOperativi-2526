@@ -618,6 +618,8 @@ int inizializza_giornata(void) {
         stazioni[SECONDI].quant[k] = AVG_REFILL_SECONDI; // genera_in_intervallo(AVG_REFILL_PRIMI, 20);
     }
 
+    shmem_write(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
+
     return 1;
 }
 
@@ -983,6 +985,10 @@ int main(int argc, char *argv[]) {
         if(clock / 60 == 10 && clock % 60 == 0) {
             LOG_RSP("(%02d:%02d) Arrivano i clienti!", clock / 60, clock % 60);
             kill(-pgid_figli, SIG_OPEN);
+        }
+
+        if(clock % 10 == 0) {
+            inizializza_giornata();
         }
 
         if(clock / 60 == 15 && clock % 60 == 0) {

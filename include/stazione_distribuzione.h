@@ -1,5 +1,3 @@
-#define _GNU_SOURCE
-
 #ifndef __STAZIONE_DISTRIBUZIONE_H__
 #define __STAZIONE_DISTRIBUZIONE_H__
 

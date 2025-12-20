@@ -1,6 +1,12 @@
+#include <time.h>
+
 #include <utility.h>
+#include <stazione_distribuzione.h>
 
 #include <ipc/semaphores.h>
+
+Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
+shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
 
 volatile int fase = 1;
 volatile int simulazione_terminata = 0;
@@ -12,6 +18,37 @@ void handle_signal(int sig) {
     }
 
     fase = sig;
+}
+
+void scegli_piatti() {
+    shmem_read(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
+
+    int *prior_primi = (int *)malloc(sizeof(int) * stazioni[PRIMI].num_piatti);
+    for(int k = 0; k < stazioni[PRIMI].num_piatti; k++) {
+        prior_primi[k] = rand();
+    }
+
+    int num_primi = rand() % stazioni[PRIMI].num_piatti + 1;
+
+    LOG_USR("Ho scelto %d primi piatti!", num_primi);
+
+    int *primi = (int *)malloc(sizeof(int) * num_primi);
+    for(int k = 0; k < num_primi; k++) {
+        primi[k] = rand() % stazioni[PRIMI].num_piatti;
+
+        LOG_USR("Ordino un piatto di %s!", stazioni[PRIMI].piatti[primi[k]]);
+
+        if(stazioni[PRIMI].quant[primi[k]] > 0) {
+            stazioni[PRIMI].quant[primi[k]]--;
+            shmem_write(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
+            LOG_USR("Ho preso un piatto di %s!", stazioni[PRIMI].piatti[primi[k]]);
+        } else {
+            LOG_USR("Non ci sono più piatti di %s!", stazioni[PRIMI].piatti[primi[k]]);
+        }
+    }
+
+    free(primi);
+    free(prior_primi);
 }
 
 int main(int argc, char *argv[]) {
@@ -46,6 +83,9 @@ int main(int argc, char *argv[]) {
 
     raise(SIGSTOP);
 
+    srand(time(NULL) ^ getpid());
+    shmem_get(argv[1], ID_SHMEM_STAZIONI, &shmem_stazioni);
+
     while(1) {
         pause();
 
@@ -58,7 +98,7 @@ int main(int argc, char *argv[]) {
             continue;
         }
 
-        LOG_USR("HO FAME!!!");
+        scegli_piatti();
     }
 
     LOG_USR("Addio");

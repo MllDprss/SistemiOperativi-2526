@@ -1,5 +1,3 @@
-#define _GNU_SOURCE
-
 #ifndef __UTILITY_H__
 #define __UTILITY_H__
 
@@ -8,7 +6,7 @@
 #include <string.h>
 
 #include <unistd.h>
-#include <sys/signal.h>
+#include <signal.h>
 #include <sys/wait.h>
 
 

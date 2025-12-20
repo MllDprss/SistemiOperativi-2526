@@ -1,5 +1,3 @@
-#define _GNU_SOURCE
-
 #ifndef __SEMAPHORES_H__
 #define __SEMAPHORES_H__
 
