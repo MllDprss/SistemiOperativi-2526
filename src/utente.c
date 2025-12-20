@@ -21,7 +21,7 @@ int main(int argc, char *argv[]) {
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
 
-    sigaction(SIG_START_DAY, &sa, NULL);
+    sigaction(SIG_END_SIM, &sa, NULL);
     sigaction(SIG_OPEN, &sa, NULL);
     sigaction(SIG_CLOSE, &sa, NULL);
 
