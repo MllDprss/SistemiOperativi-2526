@@ -15,11 +15,19 @@ void handle_signal(int sig) {
 }
 
 int main(int argc, char *argv[]) {
-    signal(SIG_START_DAY, SIG_IGN);
-    signal(SIG_END_DAY, SIG_IGN);
-    signal(SIG_OPEN, handle_signal);
-    signal(SIG_CLOSE, handle_signal);
-    signal(SIG_END_SIM, handle_signal);
+    struct sigaction sa;
+
+    sa.sa_handler = handle_signal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+
+    sigaction(SIG_START_DAY, &sa, NULL);
+    sigaction(SIG_OPEN, &sa, NULL);
+    sigaction(SIG_CLOSE, &sa, NULL);
+
+    sa.sa_handler = SIG_IGN;
+    sigaction(SIG_START_DAY, &sa, NULL);
+    sigaction(SIG_END_DAY, &sa, NULL);
 
     if(argc != ARG_COUNT_UTENTE) {
         LOG_ERROR("UTENTE", "Numero di argomenti errato! SINOSSI -> %s <file_chiave>", argv[0]);

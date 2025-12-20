@@ -97,22 +97,28 @@ semerr_t sem_wait_zero(int id, int i, int timeout_s){
         .sem_flg = 0
     };
 
-    signal(SIGALRM, void_handler);
-    alarm(timeout_s);
+    struct sigaction sa, old_sa;
 
+    sa.sa_handler = void_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+
+    sigaction(SIGALRM, &sa, &old_sa);
+    unsigned int old_alarm = alarm(timeout_s);
+
+    semerr_t error = SEM_SUCCESS;
     if(semop(id, &sops_attesa, 1) == -1) {
-        alarm(0);
-
-        if(errno == EINTR) {
-            return SEM_TIMEOUT_ERR;
-        }
-
-        return SEM_GENERIC_ERR;
+        error = (errno == EINTR) ? SEM_TIMEOUT_ERR : SEM_GENERIC_ERR;
     }
 
     alarm(0);
+    sigaction(SIGALRM, &old_sa, NULL);
 
-    return SEM_SUCCESS;
+    if(old_alarm > 0) {
+        alarm(old_alarm);
+    }
+
+    return error;
 }
 
 semerr_t sem_lock(int id, int i) {

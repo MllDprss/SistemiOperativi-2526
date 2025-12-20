@@ -23,11 +23,19 @@ void handle_signal(int sig) {
 }
 
 int main(int argc, char *argv[]) {
-    signal(SIG_START_DAY, handle_signal);
-    signal(SIG_END_DAY, handle_signal);
-    signal(SIG_OPEN, SIG_IGN);
-    signal(SIG_CLOSE, SIG_IGN);
-    signal(SIG_END_SIM, handle_signal);
+    struct sigaction sa;
+
+    sa.sa_handler = handle_signal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+
+    sigaction(SIG_START_DAY, &sa, NULL);
+    sigaction(SIG_END_DAY, &sa, NULL);
+    sigaction(SIG_END_SIM, &sa, NULL);
+
+    sa.sa_handler = SIG_IGN;
+    sigaction(SIG_OPEN, &sa, NULL);
+    sigaction(SIG_CLOSE, &sa, NULL);
 
     if(argc != ARG_COUNT_OPERATORE) {
         LOG_ERROR("OPERATORE", "Numero di argomenti errato! SINOSSI: %s <file_chiave> <stazione>", argv[0]);

@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+
 #ifndef __UTILITY_H__
 #define __UTILITY_H__
 

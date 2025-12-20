@@ -862,15 +862,23 @@ int main(int argc, char *argv[]) {
     // -- INIZIALIZZAZIONI PRELIMINARI --
     atexit(free_all_resources);
 
-    signal(SIGINT, handle_signal);
-    signal(SIGTERM, handle_signal);
-    signal(SIGTSTP, handle_signal);
-    signal(SIGQUIT, handle_signal);
-    signal(SIGHUP, handle_signal);
-    signal(SIGSEGV, handle_signal);
-    signal(SIGBUS, handle_signal);
-    signal(SIGABRT, handle_signal);
-    signal(SIGPIPE, SIG_IGN);
+    struct sigaction sa;
+
+    sa.sa_handler = handle_signal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+
+    sigaction(SIGINT, &sa, NULL);
+    sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGTSTP, &sa, NULL);
+    sigaction(SIGQUIT, &sa, NULL);
+    sigaction(SIGHUP, &sa, NULL);
+    sigaction(SIGSEGV, &sa, NULL);
+    sigaction(SIGBUS, &sa, NULL);
+    sigaction(SIGABRT, &sa, NULL);
+
+    sa.sa_handler = SIG_IGN;
+    sigaction(SIGPIPE, &sa, NULL);
 
     // -- CONTROLLI/RICEZIONE ARGOMENTI RIGA DI COMANDO --
     if(argc != ARG_COUNT_RESPONSABILE_MENSA) {
@@ -957,7 +965,7 @@ int main(int argc, char *argv[]) {
 
     struct timespec delay = {
         .tv_sec  = N_NANO_SECS / 1e9,
-        .tv_nsec = 50000000//N_NANO_SECS % (long)1e9
+        .tv_nsec = N_NANO_SECS % (long)1e9
     };
     int clock = 0;
     int day = 1;
