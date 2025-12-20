@@ -2,13 +2,24 @@
 
 #include <ipc/semaphores.h>
 
-//void start_sim_handler(int sig) {
-//    LOG("UTENTE", "Ho ricevuto il segnale %d!", sig);
-//    exit(EXIT_SUCCESS);
-//}
+volatile int fase = 1;
+volatile int simulazione_terminata = 0;
+
+void handle_signal(int sig) {
+    if(sig == SIG_END_SIM) {
+        simulazione_terminata = 1;
+        return;
+    }
+
+    fase = sig;
+}
 
 int main(int argc, char *argv[]) {
-    //signal(SIGSTARTSIM, start_sim_handler);
+    signal(SIG_START_DAY, SIG_IGN);
+    signal(SIG_END_DAY, SIG_IGN);
+    signal(SIG_OPEN, handle_signal);
+    signal(SIG_CLOSE, handle_signal);
+    signal(SIG_END_SIM, handle_signal);
 
     if(argc != ARG_COUNT_UTENTE) {
         LOG_ERROR("UTENTE", "Numero di argomenti errato! SINOSSI -> %s <file_chiave>", argv[0]);
@@ -23,10 +34,26 @@ int main(int argc, char *argv[]) {
 
     sem_lock(id_sem_ctrl_utenti, 0);
 
-    //LOG("UTENTE", "Utente inizializzato!");
+    LOG_USR("Utente inizializzato!");
 
-    //raise(SIGSTOP);
-    //pause();
+    raise(SIGSTOP);
+
+    while(1) {
+        pause();
+
+        if(simulazione_terminata) {
+            break;
+        }
+
+        if(fase == SIG_CLOSE) {
+            LOG_USR("Sono sazio!");
+            continue;
+        }
+
+        LOG_USR("HO FAME!!!");
+    }
+
+    LOG_USR("Addio");
 
     return EXIT_SUCCESS;
 }

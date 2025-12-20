@@ -24,21 +24,26 @@
 
 // Macro per i colori dei log
 #ifdef LOG_COLOR
-#define LOG_COLOR_END "\033[0m"
-#define LOG_COLOR_GREEN "\033[0;32m"
+#define LOG_COLOR_END    "\033[0m"
+#define LOG_COLOR_GREEN  "\033[0;32m"
 #define LOG_COLOR_YELLOW "\033[0;33m"
-#define LOG_COLOR_RED "\033[0;31m"
+#define LOG_COLOR_RED    "\033[0;31m"
+#define LOG_COLOR_CYAN   "\033[0;36m"
 #else
-#define LOG_COLOR_END ""
-#define LOG_COLOR_GREEN ""
+#define LOG_COLOR_END    ""
+#define LOG_COLOR_GREEN  ""
 #define LOG_COLOR_YELLOW ""
-#define LOG_COLOR_RED ""
+#define LOG_COLOR_RED    ""
+#define LOG_COLOR_CYAN   ""
 #endif // LOG_COLOR
 
 // Macro per il logging su console
-#define LOG(process, fmt, ...) printf(LOG_COLOR_GREEN " [%d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_WARNING(process, fmt, ...) printf(LOG_COLOR_YELLOW " [%d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED " [%d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG(process, fmt, ...)        printf(                      "[%d] " process ": " fmt "\n",               getpid(), ##__VA_ARGS__)
+#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED "[%d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+
+#define LOG_RSP(fmt, ...) printf(LOG_COLOR_YELLOW "[%d] RESPONSABILE MENSA: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_OPR(fmt, ...) printf(LOG_COLOR_GREEN  "[%d] OPERATORE: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_USR(fmt, ...) printf(LOG_COLOR_CYAN   "[%d] UTENTE: "             fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
 
 // Macro per verificare se due stringhe sono uguali
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
@@ -55,7 +60,11 @@
 #define ID_SHMEM_STAZIONI       0x09
 
 // -- SEGNALI PERSONALIZZATI --
-#define SIGSTARTSIM SIGUSR1
+#define SIG_START_DAY (SIGRTMIN + 0x00)
+#define SIG_END_DAY   (SIGRTMIN + 0x01)
+#define SIG_OPEN      (SIGRTMIN + 0x02)
+#define SIG_CLOSE     (SIGRTMIN + 0x03)
+#define SIG_END_SIM   (SIGRTMIN + 0x04)
 
 
 // --- UTILITÀ STATISTICHE ---

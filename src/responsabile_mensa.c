@@ -1,4 +1,6 @@
 #include <math.h>
+#include <stdint.h>
+#include <time.h>
 
 #include <utility.h>
 #include <stazione_distribuzione.h>
@@ -58,6 +60,8 @@ Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE] = {
     {.id_sem_wk_seats = -1},
     {.id_sem_wk_seats = -1}
 };
+
+pid_t pgid_figli = 0;
 
 
 // --- RISORSE IPC ---
@@ -520,10 +524,17 @@ sperr_t crea_sub_processo(const char *process, char *const *argv) {
             return SP_FORK_ERR;
 
         case 0:
+            setpgid(pid, pgid_figli);
             execve(process, argv, NULL);
             return SP_EXECVE_ERR;
 
         default:
+            setpgid(pid, pgid_figli);
+
+            if(pgid_figli == 0) {
+                pgid_figli = pid;
+            }
+
             waitpid(pid, NULL, WUNTRACED);
     }
 
@@ -731,15 +742,45 @@ int inizializza_risorse_ipc(void) {
 
 // Funzione che intercetta i segnali
 void handle_signal(int sig) {
+    if(sig == SIGTSTP) {
+        LOG_ERROR("RESPONSABILE MENSA", "Non mi e' consentito andare in pausa!");
+        return;
+    }
+
+    char *str_sig = NULL;
+
     switch(sig) {
         case SIGINT:
-            LOG_ERROR("RESPONSABILE MENSA", "Intercettato SIGINT. Rilascio delle risorse IPC!");
+            str_sig = "SIGINT";
             break;
 
         case SIGTERM:
-            LOG_ERROR("RESPONSABILE MENSA", "Intercettato SIGTERM. Rilascio risorse IPC!");
+            str_sig = "SIGTERM";
+            break;
+
+        case SIGQUIT:
+            str_sig = "SIGQUIT";
+            break;
+
+        case SIGHUP:
+            str_sig = "SIGHUP";
+            break;
+
+        case SIGSEGV:
+            str_sig = "SIGSEGV";
+            break;
+
+        case SIGBUS:
+            str_sig = "SIGBUS";
+            break;
+
+        case SIGABRT:
+            str_sig = "SIGABRT";
+            break;
     }
 
+    LOG_ERROR("RESPONSABILE MENSA", "Intercettato %s. Terminazione simulazione e rilascio risorse IPC!", str_sig);
+    kill(-pgid_figli, SIGKILL);
     exit(EXIT_FAILURE);
 }
 
@@ -749,7 +790,7 @@ void free_all_resources(void) {
         if(sem_destroy(id_sem_ctrl_operatori) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo di controllo operatori!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo di controllo operatori distrutto!");
+            LOG_RSP("Semaforo di controllo operatori distrutto!");
         }
     }
 
@@ -757,7 +798,7 @@ void free_all_resources(void) {
         if(sem_destroy(id_sem_ctrl_utenti) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo di controllo utenti!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo di controllo utenti distrutto!");
+            LOG_RSP("Semaforo di controllo utenti distrutto!");
         }
     }
 
@@ -765,7 +806,7 @@ void free_all_resources(void) {
         if(shmem_destroy(&shmem_stat) != SHM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria delle statistiche!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria delle statistiche distrutto!");
+            LOG_RSP("Segmento di memoria delle statistiche distrutto!");
         }
     }
 
@@ -773,7 +814,7 @@ void free_all_resources(void) {
         if(shmem_destroy(&shmem_stazioni) != SHM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria delle stazioni!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Segmento di memoria delle stazioni distrutto!");
+            LOG_RSP("Segmento di memoria delle stazioni distrutto!");
         }
     }
 
@@ -781,7 +822,7 @@ void free_all_resources(void) {
         if(sem_destroy(stazioni[PRIMI].id_sem_wk_seats) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di lavoro (stazione primi)!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo posti di lavoro (stazione primi) distrutto!");
+            LOG_RSP("Semaforo controllo posti di lavoro (stazione primi) distrutto!");
         }
     }
 
@@ -789,7 +830,7 @@ void free_all_resources(void) {
         if(sem_destroy(stazioni[SECONDI].id_sem_wk_seats) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di lavoro (stazione secondi)!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo posti di lavoro (stazione secondi) distrutto!");
+            LOG_RSP("Semaforo controllo posti di lavoro (stazione secondi) distrutto!");
         }
     }
 
@@ -797,7 +838,7 @@ void free_all_resources(void) {
         if(sem_destroy(stazioni[DESSERT].id_sem_wk_seats) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di lavoro (stazione dessert)!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo posti di lavoro (stazione dessert) distrutto!");
+            LOG_RSP("Semaforo controllo posti di lavoro (stazione dessert) distrutto!");
         }
     }
 
@@ -805,7 +846,7 @@ void free_all_resources(void) {
         if(sem_destroy(stazioni[CASSA].id_sem_wk_seats) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di lavoro (stazione cassa)!");
         } else {
-            LOG_WARNING("RESPONSABILE MENSA", "Semaforo controllo posti di lavoro (stazione cassa) distrutto!");
+            LOG_RSP("Semaforo controllo posti di lavoro (stazione cassa) distrutto!");
         }
     }
 }
@@ -821,10 +862,15 @@ int main(int argc, char *argv[]) {
     // -- INIZIALIZZAZIONI PRELIMINARI --
     atexit(free_all_resources);
 
-    signal(SIGSTARTSIM, SIG_IGN);
-    signal(SIGCONT, SIG_IGN);
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
+    signal(SIGTSTP, handle_signal);
+    signal(SIGQUIT, handle_signal);
+    signal(SIGHUP, handle_signal);
+    signal(SIGSEGV, handle_signal);
+    signal(SIGBUS, handle_signal);
+    signal(SIGABRT, handle_signal);
+    signal(SIGPIPE, SIG_IGN);
 
     // -- CONTROLLI/RICEZIONE ARGOMENTI RIGA DI COMANDO --
     if(argc != ARG_COUNT_RESPONSABILE_MENSA) {
@@ -848,7 +894,7 @@ int main(int argc, char *argv[]) {
     if(!controllo_parametri()) {
         exit(EXIT_FAILURE);
     }
-    LOG_WARNING("RESPONSABILE MENSA", "File di configurazione aperto e parametri caricati correttamente!");
+    LOG_RSP("File di configurazione aperto e parametri caricati correttamente!");
 
     // Lettura del menu
     if(!apertura_file(&file_menu, argv[3], "rt")) {
@@ -860,7 +906,7 @@ int main(int argc, char *argv[]) {
     if(!chiusura_file(file_menu)) {
         exit(EXIT_FAILURE);
     }
-    LOG_WARNING("RESPONSABILE MENSA", "File contenente il menu aperto e caricato correttamente!");
+    LOG_RSP("File contenente il menu aperto e caricato correttamente!");
 
     // Lettura delle statistiche
     // ...
@@ -870,7 +916,7 @@ int main(int argc, char *argv[]) {
     if(!inizializza_risorse_ipc()) {
         exit(EXIT_FAILURE);
     }
-    LOG_WARNING("RESPONSABILE MENSA", "Tutte le risorse IPC sono state inizializzate!");
+    LOG_RSP("Tutte le risorse IPC sono state inizializzate!");
 
     // -- CREAZIONE DEI PROCESSI --
     // Creazione dei processi di tipo operatore
@@ -886,7 +932,7 @@ int main(int argc, char *argv[]) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo operatori!");
         exit(EXIT_FAILURE);
     }
-    LOG_WARNING("RESPONSABILE MENSA", "Tutti gli operatori sono stati inizializzati correttamente!");
+    LOG_RSP("Tutti gli operatori sono stati inizializzati correttamente!");
 
     // Creazione dei processi di tipo utente
     if(!inizializza_utenti()) {
@@ -901,16 +947,59 @@ int main(int argc, char *argv[]) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo utenti!");
         exit(EXIT_FAILURE);
     }
-    LOG_WARNING("RESPONSABILE MENSA", "Tutti gli utenti sono stati inizializzati correttamente!");
+    LOG_RSP("Tutti gli utenti sono stati inizializzati correttamente!");
 
     // -- INIZIO SIMULAZIONE --
-    kill(0, SIGCONT);
+    kill(-pgid_figli, SIGCONT);
 
-    LOG_WARNING("RESPONSABILE MENSA", "Inizio simulazione!");
+    LOG_RSP("Inizio simulazione!");
     inizializza_giornata();
-    kill(0, SIGSTARTSIM);
 
-    while(1) {}
+    struct timespec delay = {
+        .tv_sec  = N_NANO_SECS / 1e9,
+        .tv_nsec = 50000000//N_NANO_SECS % (long)1e9
+    };
+    int clock = 0;
+    int day = 1;
+
+    do {
+        if(clock == 0) {
+            LOG_RSP("(%02d:%02d) Nuovo giorno!", clock / 60, clock % 60);
+        }
+
+        if(clock / 60 == 7 && clock % 60 == 0) {
+            LOG_RSP("(%02d:%02d) Tutti gli operatori si rechino al lavoro!", clock / 60, clock % 60);
+            kill(-pgid_figli, SIG_START_DAY);
+        }
+
+        if(clock / 60 == 10 && clock % 60 == 0) {
+            LOG_RSP("(%02d:%02d) Arrivano i clienti!", clock / 60, clock % 60);
+            kill(-pgid_figli, SIG_OPEN);
+        }
+
+        if(clock / 60 == 15 && clock % 60 == 0) {
+            LOG_RSP("(%02d:%02d) I clienti vanno via!", clock / 60, clock % 60);
+            kill(-pgid_figli, SIG_CLOSE);
+        }
+
+        if(clock / 60 == 18 && clock % 60 == 0) {
+            LOG_RSP("(%02d:%02d) Gli operatori lascino le postazioni!", clock / 60, clock % 60);
+            kill(-pgid_figli, SIG_END_DAY);
+        }
+
+        clock++;
+
+        if(clock / 60 >= 24) {
+            day++;
+            clock = 0;
+        }
+
+        nanosleep(&delay, NULL);
+    } while(day <= SIM_DURATION);
+
+    LOG_RSP("Fine simulazione!");
+
+    kill(-pgid_figli, SIG_END_SIM);
 
     return EXIT_SUCCESS;
 }
