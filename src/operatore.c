@@ -1,6 +1,7 @@
 #include <utility.h>
 #include <stazione_distribuzione.h>
 
+#include <ipc/message_queue.h>
 #include <ipc/semaphores.h>
 #include <ipc/shared_memory.h>
 
@@ -18,7 +19,7 @@ void handle_signal(int sig) {
 
     shmem_read((void *)&sim_status, 1, sizeof(int), &shmem_sstatus);
 }
-
+#include <time.h>
 int main(int argc, char *argv[]) {
     struct sigaction sa;
 
@@ -26,7 +27,7 @@ int main(int argc, char *argv[]) {
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
 
-    sigaction(SIGUSR1, &sa, NULL);
+    sigaction(SIG_EVENTO_MENSA, &sa, NULL);
 
     if(argc != ARG_COUNT_OPERATORE) {
         LOG_ERROR("OPERATORE", "Numero di argomenti errato! SINOSSI: %s <file_chiave> <stazione>", argv[0]);
@@ -45,16 +46,71 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    sem_lock(id_sem_ctrl_operatori, 0);
+    if(sem_lock(id_sem_ctrl_operatori, 0) != SEM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile decrementare il semaforo controllo OPERATORI!");
+        exit(EXIT_FAILURE);
+    }
 
-    LOG_OPR("Operatore correttamente assegnato a stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+    LOG_OPR("Sono stato correttamente assegnato alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
 
-    shmem_get(ftok_file_path, ID_SHMEM_SSTATUS, &shmem_sstatus);
-    shmem_get(ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni);
+    if(shmem_get(ftok_file_path, ID_SHMEM_SSTATUS, &shmem_sstatus) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile ottenere il segmento di memoria dello stato della simulazione!");
+        exit(EXIT_FAILURE);
+    }
+    if(shmem_get(ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile ottenere il segmento di memoria delle stazioni!");
+        exit(EXIT_FAILURE);
+    }
+    if(shmem_read(stazioni, 4, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile leggere dal segmento di memoria delle stazioni!");
+        exit(EXIT_FAILURE);
+    }
 
     raise(SIGSTOP);
 
+    srand(time(NULL) + getpid());
+    if(rand() % 10 == 4) {
+        LOG_ERROR("TEST", "Simulazione crash di un OPERATORE!");
+        kill(getppid(), SIG_FIGLIO_INT);
+        exit(EXIT_FAILURE);
+    }
+
     int assegnato = 0;
+
+    int id_sem_wk_seats = stazioni[stazione_assegnata].id_sem_wk_seats;
+    char ftok_sem_id = -1;
+    char ftok_mqueue_id = -1;
+    int nof_seats = stazioni[stazione_assegnata].posti_lavoro_totali;
+
+    switch(stazione_assegnata) {
+        case PRIMI:
+            ftok_sem_id = ID_SEM_WK_SEATS_PRIMI;
+            ftok_mqueue_id = ID_MQUEUE_UTENTI_PRIMI;
+            break;
+
+        case SECONDI:
+            ftok_sem_id = ID_SEM_WK_SEATS_SECONDI;
+            break;
+
+        case DESSERT:
+            ftok_sem_id = ID_SEM_WK_SEATS_DESSERT;
+            break;
+
+        case CASSA:
+            ftok_sem_id = ID_SEM_WK_SEATS_CASSA;
+            break;
+
+        case NESSUNA:
+            break;
+    }
+
+    id_sem_wk_seats = sem_get(ftok_file_path, ftok_sem_id);
+    if(id_sem_wk_seats == -1) {
+        LOG_ERROR("OPERATORE", "Impossibile recuperare id semaforo controllo postazioni (stazione %s)!", STAZIONE_TO_STR(stazione_assegnata));
+        exit(EXIT_FAILURE);
+    }
+
+    int id_coda_utenti = mqueue_get(ftok_file_path, ftok_mqueue_id);
 
     for(;;) {
         pause();
@@ -63,71 +119,71 @@ int main(int argc, char *argv[]) {
             break;
         }
 
-        shmem_read(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
-
-        int id_sem_wk_seats = stazioni[stazione_assegnata].id_sem_wk_seats;
-        char ftok_id = -1;
-        int nof_seats = stazioni[stazione_assegnata].posti_lavoro_totali;
-
-        switch(stazione_assegnata) {
-            case PRIMI:
-                ftok_id = ID_SEM_WK_SEATS_PRIMI;
-                break;
-
-            case SECONDI:
-                ftok_id = ID_SEM_WK_SEATS_SECONDI;
-                break;
-
-            case DESSERT:
-                ftok_id = ID_SEM_WK_SEATS_DESSERT;
-                break;
-
-            case CASSA:
-                ftok_id = ID_SEM_WK_SEATS_CASSA;
-                break;
-
-            case NESSUNA:
-                break;
+        if(shmem_read(stazioni, 4, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+            LOG_ERROR("OPERATORE", "Impossibile leggere dal segmento di memoria delle stazioni!");
+            exit(EXIT_FAILURE);
         }
 
-        if(sim_status == SSTATUS_END_DAY) {
-            if(assegnato > 0) {
-                LOG_OPR("Ho lasciato la postazione alla stazione %s", STAZIONE_TO_STR(stazione_assegnata));
-                sem_release(id_sem_wk_seats, assegnato - 1);
-            } else {
-                LOG_OPR("Me ne torno a casa!");
-            }
+        switch(sim_status) {
+            case SSTATUS_START_DAY:
+                LOG_OPR("Cerco un posto disponibile nella stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
 
-            assegnato = 0;
-        } else if(sim_status == SSTATUS_START_DAY) {
-            id_sem_wk_seats = sem_get(ftok_file_path, ftok_id);
-            if(id_sem_wk_seats == -1) {
-            LOG_ERROR("OPERATORE", "Impossibile recuperare id semaforo controllo postazioni (stazione %s)!", STAZIONE_TO_STR(stazione_assegnata));
-                exit(EXIT_FAILURE);
-            }
-
-            LOG_OPR("Cerco un posto disponibile nella stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-
-            for(int k = 0; k < nof_seats; k++) {
-                if(sem_lock_nowait(id_sem_wk_seats, k) == SEM_SUCCESS) {
-                    assegnato = k + 1;
-                    break;
-                } else {
-                    LOG_OPR("Postazione occupata, passo alla prossima!");
+                for(int k = 0; k < nof_seats; k++) {
+                    if(sem_lock_nowait(id_sem_wk_seats, k) == SEM_SUCCESS) {
+                        assegnato = k + 1;
+                        break;
+                    } else {
+                        LOG_OPR("Postazione occupata, passo alla prossima!");
+                    }
                 }
-            }
 
-            if(assegnato > 0) {
-                LOG_OPR("Ho preso posizione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-            } else {
-                LOG_OPR("Tutte le postazioni sono occupate, mi metto in attesa!");
-            }
+                if(assegnato > 0) {
+                    LOG_OPR("Ho preso posizione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+                } else {
+                    LOG_OPR("Tutte le postazioni sono occupate, mi metto in attesa!");
+                }
+                break;
+
+            case SSTATUS_END_DAY:
+                if(assegnato > 0) {
+                    LOG_OPR("Ho lasciato la postazione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+                    if(sem_release(id_sem_wk_seats, assegnato - 1) != SEM_SUCCESS) {
+                        LOG_ERROR("OPERATORE", "Impossibile incrementare il semaforo controllo postazioni (stazione %s)!", STAZIONE_TO_STR(stazione_assegnata));
+                        exit(EXIT_FAILURE);
+                    }
+                } else {
+                    LOG_OPR("Me ne torno a casa!");
+                }
+
+                assegnato = 0;
+                break;
+
+            case SSTATUS_OPEN:
+                if(!assegnato) {
+                    break;
+                }
+
+                if(id_coda_utenti == -1) {
+                    break;
+                }
+
+                while(sim_status == SSTATUS_OPEN) {
+                    LOG_OPR("Attendo che arrivi un UTENTE alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+                    pid_t pid_servito;
+                    mqueue_receive(id_coda_utenti, MQUEUE_TYPE_STANDARD_USER, &pid_servito);
+
+                    LOG_OPR("Si è presentato l'utente %d!", pid_servito);
+                    kill(pid_servito, SIGCONT);
+                }
         }
     }
 
-    sem_lock(id_sem_ctrl_operatori, 0);
+    if(sem_lock(id_sem_ctrl_operatori, 0) != SEM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile decrementare il semaforo controllo OPERATORI!");
+        exit(EXIT_FAILURE);
+    }
 
-    LOG_OPR("Addio!");
+    LOG_OPR("Sono stato terminato correttamente!");
 
     return EXIT_SUCCESS;
 }

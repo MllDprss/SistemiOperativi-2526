@@ -38,30 +38,36 @@
 #endif // LOG_COLOR
 
 // Macro per il logging su console
-#define LOG(process, fmt, ...)        printf(                      "[%d] " process ": " fmt "\n",               getpid(), ##__VA_ARGS__)
-#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED "[%d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG(process, fmt, ...)        printf(                      "[%5d] " process ": " fmt "\n",               getpid(), ##__VA_ARGS__)
+#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED "[%5d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
 
-#define LOG_RSP(fmt, ...) printf(LOG_COLOR_YELLOW "[%d] RESPONSABILE MENSA: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_OPR(fmt, ...) printf(LOG_COLOR_GREEN  "[%d] OPERATORE: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_USR(fmt, ...) printf(LOG_COLOR_CYAN   "[%d] UTENTE: "             fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_RSP(fmt, ...) printf(LOG_COLOR_YELLOW "[%5d] RESPONSABILE MENSA: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_OPR(fmt, ...) printf(LOG_COLOR_GREEN  "[%5d] OPERATORE: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_USR(fmt, ...) printf(LOG_COLOR_CYAN   "[%5d] UTENTE: "             fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
 
 // Macro per verificare se due stringhe sono uguali
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
 
+// -- TIPI DI MESSAGGI PER LE CODE --
+#define MQUEUE_TYPE_STANDARD_USER 1
+
 // -- IDENTIFICATORI RISORSE IPC PER ftok() --
-#define ID_SEM_CTRL_OPERATORI   0x01
-#define ID_SEM_CTRL_UTENTI      0x02
-#define ID_SEM_WK_SEATS_PRIMI   0x03
-#define ID_SEM_WK_SEATS_SECONDI 0x04
-#define ID_SEM_WK_SEATS_DESSERT 0x05
-#define ID_SEM_WK_SEATS_CASSA   0x06
+#define ID_MQUEUE_UTENTI_PRIMI   0x01
+#define ID_MQUEUE_UTENTI_SECONDI 0x02
+#define ID_MQUEUE_UTENTI_DESSERT 0x03
+#define ID_MQUEUE_UTENTI_CASSA   0x04
 
-#define ID_SHMEM_PARAMS         0x10
-#define ID_SHMEM_STAT           0x11
-#define ID_SHMEM_STAZIONI       0x12
-#define ID_SHMEM_SSTATUS        0x13
+#define ID_SEM_CTRL_OPERATORI    0x11
+#define ID_SEM_CTRL_UTENTI       0x12
+#define ID_SEM_WK_SEATS_PRIMI    0x13
+#define ID_SEM_WK_SEATS_SECONDI  0x14
+#define ID_SEM_WK_SEATS_DESSERT  0x15
+#define ID_SEM_WK_SEATS_CASSA    0x16
 
-#define ID_MQUEUE_UTENTI_PRIMI  0x20
+#define ID_SHMEM_PARAMS          0x21
+#define ID_SHMEM_STAT            0x22
+#define ID_SHMEM_STAZIONI        0x23
+#define ID_SHMEM_SSTATUS         0x24
 
 // -- STATI DELLA SIMULAZIONE PERSONALIZZATI --
 #define SSTATUS_START_DAY 0x00
@@ -69,6 +75,10 @@
 #define SSTATUS_OPEN      0x02
 #define SSTATUS_CLOSE     0x03
 #define SSTATUS_END_SIM   0x04
+
+// -- SEGNALI PERSONALIZZATI --
+#define SIG_EVENTO_MENSA SIGUSR1
+#define SIG_FIGLIO_INT   SIGUSR2
 
 
 // --- UTILITÀ STATISTICHE ---

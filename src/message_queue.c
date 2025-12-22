@@ -30,20 +30,33 @@ int mqueue_get(const char *key_path, char key_id) {
     return msgget(key, 0660);
 }
 
-int mqueue_send(int id, struct mqueue_buf *msg) {
-    if(id == -1 || !msg) {
+int mqueue_send(int id, long type, pid_t pid) {
+    if(id == -1 || type <= 0) {
         return 0;
     }
 
-    return (msgsnd(id, msg, sizeof(msg->mtext), 0) != -1);
+    struct mqueue_buf msg = {
+        .mtype = type,
+        .mpid = pid
+    };
+
+    return (msgsnd(id, &msg, sizeof(msg.mpid), 0) != -1);
 }
 
-int mqueue_receive(int id, struct mqueue_buf *msg, long type) {
-    if(id == -1 || !msg || type <= 0) {
+int mqueue_receive(int id, long type, pid_t *pid) {
+    if(id == -1 || type <= 0 || !pid) {
         return 0;
     }
 
-    return (msgrcv(id, msg, sizeof(msg->mtext), type, 0) != -1);
+    struct mqueue_buf msg;
+
+    if(msgrcv(id, &msg, sizeof(msg.mpid), type, 0) == -1) {
+        return 0;
+    }
+
+    *pid = msg.mpid;
+
+    return 1;
 }
 
 int mqueue_destroy(int id) {

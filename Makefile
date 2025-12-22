@@ -52,5 +52,15 @@ run:
 $(DB):
 	$(DB) --args $(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_FILE) $(MENU_FILE)
 
+status:
+	ipcs
+	ps aux | grep operatore
+	ps aux | grep utente
+	ps aux | grep responsabile_mensa
+
 clean:
 	rm -rf $(OBJ_DIR)/* $(BIN_DIR)/*
+	ipcrm --all
+	-killall operatore
+	-killall utente
+	-killall responsabile_mensa

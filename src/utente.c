@@ -59,7 +59,7 @@ int main(int argc, char *argv[]) {
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
 
-    sigaction(SIGUSR1, &sa, NULL);
+    sigaction(SIG_EVENTO_MENSA, &sa, NULL);
 
     if(argc != ARG_COUNT_UTENTE) {
         LOG_ERROR("UTENTE", "Numero di argomenti errato! SINOSSI -> %s <file_chiave>", argv[0]);
@@ -96,7 +96,8 @@ int main(int argc, char *argv[]) {
             continue;
         } else if(stato_simulazione == SSTATUS_OPEN) {
             LOG_USR("Mi metto in coda alla stazione dei PRIMI!");
-            //mqueue_send(id_coda_primi, )
+            mqueue_send(id_coda_primi, MQUEUE_TYPE_STANDARD_USER, getpid());
+            raise(SIGSTOP);
 
             scegli_piatti();
         }
