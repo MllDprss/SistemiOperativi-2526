@@ -4,7 +4,7 @@
 #include <errno.h>
 
 #include <unistd.h>
-#include <sys/signal.h>
+#include <signal.h>
 #include <sys/sem.h>
 
 static void void_handler(int sig) {

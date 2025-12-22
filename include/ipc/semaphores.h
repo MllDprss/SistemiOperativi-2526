@@ -1,12 +1,14 @@
 #ifndef __SEMAPHORES_H__
 #define __SEMAPHORES_H__
 
+#ifndef __APPLE__
 // Union per i semafori
 union semun {
     int val;
     struct semid_ds *buf;
     unsigned short *array;
 };
+#endif // __APPLE__
 
 // Enum per errori dei semafori
 typedef enum {
