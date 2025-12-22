@@ -617,12 +617,12 @@ int inizializza_utenti(void) {
 }
 
 // Inizializza una giornata della simulazione
-int inizializza_giornata(void) {
+int refill_stazioni_primi_secondi(void) {
     for(int k = 0; k < stazioni[PRIMI].num_piatti; k++) {
-        stazioni[PRIMI].quant[k] = AVG_REFILL_PRIMI; // genera_in_intervallo(AVG_REFILL_PRIMI, 20);
+        stazioni[PRIMI].quant[k] = genera_valore_intervallo(AVG_REFILL_PRIMI, 20);
     }
     for(int k = 0; k < stazioni[SECONDI].num_piatti; k++) {
-        stazioni[SECONDI].quant[k] = AVG_REFILL_SECONDI; // genera_in_intervallo(AVG_REFILL_PRIMI, 20);
+        stazioni[SECONDI].quant[k] = genera_valore_intervallo(AVG_REFILL_SECONDI, 20);
     }
 
     shmem_write(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
@@ -1028,7 +1028,8 @@ int main(int argc, char *argv[]) {
         }
 
         if(clock / 60 >= 10 && clock / 60 < 15 && clock % 10 == 0) {
-            inizializza_giornata();
+            refill_stazioni_primi_secondi();
+            //LOG_RSP("(%02d:%02d) Effettuato refill nelle stazioni PRIMI e SECONDI!" , clock / 60, clock % 60);
         }
 
         if(clock / 60 == 15 && clock % 60 == 0) {
