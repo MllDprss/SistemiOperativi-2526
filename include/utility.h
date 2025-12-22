@@ -55,11 +55,13 @@
 #define ID_SEM_WK_SEATS_SECONDI 0x04
 #define ID_SEM_WK_SEATS_DESSERT 0x05
 #define ID_SEM_WK_SEATS_CASSA   0x06
-#define ID_SHMEM_PARAMS         0x07
-#define ID_SHMEM_STAT           0x08
-#define ID_SHMEM_STAZIONI       0x09
-#define ID_MQUEUE_UTENTI_PRIMI  0x0A
-#define ID_SHMEM_SSTATE         0x0B
+
+#define ID_SHMEM_PARAMS         0x10
+#define ID_SHMEM_STAT           0x11
+#define ID_SHMEM_STAZIONI       0x12
+#define ID_SHMEM_SSTATUS        0x13
+
+#define ID_MQUEUE_UTENTI_PRIMI  0x20
 
 // -- STATI DELLA SIMULAZIONE PERSONALIZZATI --
 #define SSTATUS_START_DAY 0x00

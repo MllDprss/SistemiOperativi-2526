@@ -49,7 +49,7 @@ int main(int argc, char *argv[]) {
 
     LOG_OPR("Operatore correttamente assegnato a stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
 
-    shmem_get(ftok_file_path, ID_SHMEM_SSTATE, &shmem_sstatus);
+    shmem_get(ftok_file_path, ID_SHMEM_SSTATUS, &shmem_sstatus);
     shmem_get(ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni);
 
     raise(SIGSTOP);

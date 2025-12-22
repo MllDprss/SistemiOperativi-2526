@@ -62,7 +62,8 @@ Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE] = {
     {.id_sem_wk_seats = -1}
 };
 
-pid_t pgid_figli = 0;
+pid_t pgid_operatori = 0;
+pid_t pgid_utenti = 0;
 
 
 // --- RISORSE IPC ---
@@ -518,7 +519,7 @@ int leggi_menu(FILE *file_menu) {
 }
 
 // Effettua una fork() su operatore mensa e esegue, il processo specificato, con execve
-sperr_t crea_sub_processo(const char *process, char *const *argv) {
+sperr_t crea_sub_processo(const char *process, char *const *argv, pid_t *pgid) {
     pid_t pid = fork();
     switch(pid) {
         case -1:
@@ -526,15 +527,15 @@ sperr_t crea_sub_processo(const char *process, char *const *argv) {
             return SP_FORK_ERR;
 
         case 0:
-            setpgid(pid, pgid_figli);
+            setpgid(pid, *pgid);
             execve(process, argv, NULL);
             return SP_EXECVE_ERR;
 
         default:
-            setpgid(pid, pgid_figli);
+            setpgid(pid, *pgid);
 
-            if(pgid_figli == 0) {
-                pgid_figli = pid;
+            if(*pgid == 0) {
+                *pgid = pid;
             }
 
             waitpid(pid, NULL, WUNTRACED);
@@ -544,7 +545,7 @@ sperr_t crea_sub_processo(const char *process, char *const *argv) {
 }
 
 // Crea i processi di tipo operatore e gli assegna in base alla priorità delle stazioni di distribuzione
-int inizializza_operatori(void) {
+int inizializza_operatori() {
     // Array contenente le tipologie delle stazioni insieme alla priorità
     int avg_srvc_array[NUM_STAZIONI_DISTRIBUZIONE] = {
         AVG_SRVC_PRIMI,
@@ -577,7 +578,7 @@ int inizializza_operatori(void) {
                 NULL
             };
 
-            sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore);
+            sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore, &pgid_operatori);
             if(err == SP_EXECVE_ERR) {
                 LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare operatore!");
                 return 0;
@@ -599,7 +600,7 @@ int inizializza_utenti(void) {
             NULL
         };
 
-        sperr_t err = crea_sub_processo("./bin/utente", argv_utente);
+        sperr_t err = crea_sub_processo("./bin/utente", argv_utente, &pgid_utenti);
         if(err == SP_EXECVE_ERR) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare utente numero %d!", k + 1);
             return 0;
@@ -745,7 +746,7 @@ int inizializza_risorse_ipc(void) {
     }
 
     // Creazione del segmento di memoria dello stato della simulazione
-    if(shmem_create(1, sizeof(int), ftok_file_path, ID_SHMEM_SSTATE, &shmem_sstatus) != SHM_SUCCESS) {
+    if(shmem_create(1, sizeof(int), ftok_file_path, ID_SHMEM_SSTATUS, &shmem_sstatus) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibili creare il segmento di memoria dello stato della simulazione!");
         return 0;
     }
@@ -794,7 +795,8 @@ void handle_signal(int sig) {
     }
 
     LOG_ERROR("RESPONSABILE MENSA", "Intercettato %s. Terminazione simulazione e rilascio risorse IPC!", str_sig);
-    kill(-pgid_figli, SIGKILL);
+    kill(-pgid_operatori, SIGKILL);
+    kill(-pgid_utenti, SIGKILL);
     exit(EXIT_FAILURE);
 }
 
@@ -988,7 +990,8 @@ int main(int argc, char *argv[]) {
     LOG_RSP("Tutti gli utenti sono stati inizializzati correttamente!");
 
     // -- INIZIO SIMULAZIONE --
-    kill(-pgid_figli, SIGCONT);
+    kill(-pgid_operatori, SIGCONT);
+    kill(-pgid_utenti, SIGCONT);
 
     LOG_RSP("Inizio simulazione!");
     inizializza_giornata();
@@ -1008,13 +1011,13 @@ int main(int argc, char *argv[]) {
         if(clock / 60 == 7 && clock % 60 == 0) {
             LOG_RSP("(%02d:%02d) Tutti gli operatori si rechino al lavoro!", clock / 60, clock % 60);
             shmem_write(&(int){SSTATUS_START_DAY}, 1, sizeof(int), &shmem_sstatus);
-            kill(-pgid_figli, SIGUSR1);
+            kill(-pgid_operatori, SIGUSR1);
         }
 
         if(clock / 60 == 10 && clock % 60 == 0) {
             LOG_RSP("(%02d:%02d) Arrivano i clienti!", clock / 60, clock % 60);
             shmem_write(&(int){SSTATUS_OPEN}, 1, sizeof(int), &shmem_sstatus);
-            kill(-pgid_figli, SIGUSR1);
+            kill(-pgid_utenti, SIGUSR1);
         }
 
         /*if(clock % 10 == 0) {
@@ -1024,13 +1027,13 @@ int main(int argc, char *argv[]) {
         if(clock / 60 == 15 && clock % 60 == 0) {
             LOG_RSP("(%02d:%02d) I clienti vanno via!", clock / 60, clock % 60);
             shmem_write(&(int){SSTATUS_CLOSE}, 1, sizeof(int), &shmem_sstatus);
-            kill(-pgid_figli, SIGUSR1);
+            kill(-pgid_utenti, SIGUSR1);
         }
 
         if(clock / 60 == 18 && clock % 60 == 0) {
             LOG_RSP("(%02d:%02d) Gli operatori lascino le postazioni!", clock / 60, clock % 60);
             shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
-            kill(-pgid_figli, SIGUSR1);
+            kill(-pgid_operatori, SIGUSR1);
         }
 
         clock++;
@@ -1046,12 +1049,18 @@ int main(int argc, char *argv[]) {
     LOG_RSP("Fine simulazione!");
 
     sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS);
+    sem_set_value(id_sem_ctrl_utenti, 0, NOF_USERS);
 
     shmem_write(&(int){SSTATUS_END_SIM}, 1, sizeof(int), &shmem_sstatus);
-    kill(-pgid_figli, SIGUSR1);
+    kill(-pgid_operatori, SIGUSR1);
 
     sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM);
     LOG_RSP("Tutti gli operatori sono stati terminati!");
+
+    kill(-pgid_utenti, SIGUSR1);
+
+    sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM);
+    LOG_RSP("Tutti gli utenti sono stati terminati!");
 
     return EXIT_SUCCESS;
 }

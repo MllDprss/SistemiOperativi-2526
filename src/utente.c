@@ -9,14 +9,16 @@
 
 Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
 
 int id_coda_primi = -1;
 
-volatile int fase = 1;
-volatile int simulazione_terminata = 0;
+volatile int stato_simulazione = -1;
 
 void handle_signal(int sig) {
     (void)sig;
+
+    shmem_read((void *)&stato_simulazione, 1, sizeof(int), &shmem_sstatus);
 }
 
 void scegli_piatti() {
@@ -72,9 +74,9 @@ int main(int argc, char *argv[]) {
 
     sem_lock(id_sem_ctrl_utenti, 0);
 
-    LOG_USR("Utente inizializzato!");
+    shmem_get(argv[1], ID_SHMEM_SSTATUS, &shmem_sstatus);
 
-    exit(0);
+    LOG_USR("Utente inizializzato!");
 
     raise(SIGSTOP);
 
@@ -82,23 +84,25 @@ int main(int argc, char *argv[]) {
     shmem_get(argv[1], ID_SHMEM_STAZIONI, &shmem_stazioni);
     id_coda_primi = mqueue_get(argv[1], ID_MQUEUE_UTENTI_PRIMI);
 
-    while(1) {
+    for(;;) {
         pause();
 
-        if(simulazione_terminata) {
+        if(stato_simulazione == SSTATUS_END_SIM) {
             break;
         }
 
-        if(fase == SSTATUS_CLOSE) {
+        if(stato_simulazione == SSTATUS_CLOSE) {
             LOG_USR("Sono sazio!");
             continue;
+        } else if(stato_simulazione == SSTATUS_OPEN) {
+            LOG_USR("Mi metto in coda alla stazione dei PRIMI!");
+            //mqueue_send(id_coda_primi, )
+
+            scegli_piatti();
         }
-
-        LOG_USR("Mi metto in coda alla stazione dei PRIMI!");
-        //mqueue_send(id_coda_primi, )
-
-        scegli_piatti();
     }
+
+    sem_lock(id_sem_ctrl_utenti, 0);
 
     LOG_USR("Addio");
 
