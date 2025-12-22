@@ -3,8 +3,6 @@
 
 #include <utility.h>
 
-#include <ipc/shared_memory.h>
-
 // Numero massimo di piatti per tipologia nel menu
 #define MAX_DISHES 32
 // Numero massimo di dolci per tipologia

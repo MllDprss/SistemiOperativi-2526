@@ -3,10 +3,14 @@
 #include <utility.h>
 #include <stazione_distribuzione.h>
 
+#include <ipc/message_queue.h>
 #include <ipc/semaphores.h>
+#include <ipc/shared_memory.h>
 
 Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
+
+int id_coda_primi = -1;
 
 volatile int fase = 1;
 volatile int simulazione_terminata = 0;
@@ -85,6 +89,7 @@ int main(int argc, char *argv[]) {
 
     srand(time(NULL) ^ getpid());
     shmem_get(argv[1], ID_SHMEM_STAZIONI, &shmem_stazioni);
+    id_coda_primi = mqueue_get(argv[1], ID_MQUEUE_UTENTI_PRIMI);
 
     while(1) {
         pause();
@@ -97,6 +102,9 @@ int main(int argc, char *argv[]) {
             LOG_USR("Sono sazio!");
             continue;
         }
+
+        LOG_USR("Mi metto in coda alla stazione dei PRIMI!");
+        //mqueue_send(id_coda_primi, )
 
         scegli_piatti();
     }

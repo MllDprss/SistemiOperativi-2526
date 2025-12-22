@@ -58,6 +58,7 @@
 #define ID_SHMEM_PARAMS         0x07
 #define ID_SHMEM_STAT           0x08
 #define ID_SHMEM_STAZIONI       0x09
+#define ID_MQUEUE_UTENTI_PRIMI  0x0A
 
 // -- SEGNALI PERSONALIZZATI --
 #define SIG_START_DAY (SIGRTMIN + 0x00)

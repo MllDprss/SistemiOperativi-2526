@@ -5,6 +5,7 @@
 #include <utility.h>
 #include <stazione_distribuzione.h>
 
+#include <ipc/message_queue.h>
 #include <ipc/semaphores.h>
 #include <ipc/shared_memory.h>
 
@@ -624,6 +625,13 @@ int inizializza_giornata(void) {
 }
 
 int inizializza_memoria_stazioni(void) {
+    // Coda di messaggi per gli utenti
+    stazioni[PRIMI].id_mqueue_utenti = mqueue_create(ftok_file_path, ID_MQUEUE_UTENTI_PRIMI);
+    if(stazioni[PRIMI].id_mqueue_utenti == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare la coda di messaggi per gli utenti (stazione PRIMI)!");
+        return 0;
+    }
+
     // Semafori controllo posti di lavoro nelle stazioni
     stazioni[PRIMI].tipo = PRIMI;
     stazioni[PRIMI].tempo_medio_servizio = AVG_SRVC_PRIMI;
@@ -696,9 +704,6 @@ int inizializza_memoria_stazioni(void) {
 // Inizializza tutte le risorse IPC necessarie (semafori, code di messaggi, segmenti di memoria condivisa)
 int inizializza_risorse_ipc(void) {
     semerr_t sem_err;
-
-    // -- CODE DI MESSAGGI --
-
 
     // -- SEMAFORI --
     // Creazione e inizializzazione del semaforo di controllo operatori
@@ -788,6 +793,14 @@ void handle_signal(int sig) {
 
 // Funzione che libera tutte le risorse: heap, IPC, file, ...
 void free_all_resources(void) {
+    if(stazioni[PRIMI].id_mqueue_utenti != -1) {
+        if(!mqueue_destroy(stazioni[PRIMI].id_mqueue_utenti)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere la coda degli utenti (stazione PRIMI)!");
+        } else {
+            LOG_RSP("Coda degli utenti della stazione PRIMI distrutta!");
+        }
+    }
+
     if(id_sem_ctrl_operatori != -1) {
         if(sem_destroy(id_sem_ctrl_operatori) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo di controllo operatori!");
