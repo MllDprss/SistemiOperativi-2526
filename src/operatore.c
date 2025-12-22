@@ -9,17 +9,14 @@ char *ftok_file_path = NULL;
 
 Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
 
-volatile int fase = 1;
-volatile int simulazione_terminata = 0;
+volatile int sim_status = -1;
 
 void handle_signal(int sig) {
-    if(sig == SIG_END_SIM) {
-        simulazione_terminata = 1;
-        return;
-    }
+    (void)sig;
 
-    fase = sig;
+    shmem_read((void *)&sim_status, 1, sizeof(int), &shmem_sstatus);
 }
 
 int main(int argc, char *argv[]) {
@@ -29,13 +26,7 @@ int main(int argc, char *argv[]) {
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
 
-    sigaction(SIG_START_DAY, &sa, NULL);
-    sigaction(SIG_END_DAY, &sa, NULL);
-    sigaction(SIG_END_SIM, &sa, NULL);
-
-    sa.sa_handler = SIG_IGN;
-    sigaction(SIG_OPEN, &sa, NULL);
-    sigaction(SIG_CLOSE, &sa, NULL);
+    sigaction(SIGUSR1, &sa, NULL);
 
     if(argc != ARG_COUNT_OPERATORE) {
         LOG_ERROR("OPERATORE", "Numero di argomenti errato! SINOSSI: %s <file_chiave> <stazione>", argv[0]);
@@ -58,18 +49,20 @@ int main(int argc, char *argv[]) {
 
     LOG_OPR("Operatore correttamente assegnato a stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
 
+    shmem_get(ftok_file_path, ID_SHMEM_SSTATE, &shmem_sstatus);
+    shmem_get(ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni);
+
     raise(SIGSTOP);
 
     int assegnato = 0;
 
-    while(1) {
+    for(;;) {
         pause();
 
-        if(simulazione_terminata) {
+        if(sim_status == SSTATUS_END_SIM) {
             break;
         }
 
-        shmem_get(ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni);
         shmem_read(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
 
         int id_sem_wk_seats = stazioni[stazione_assegnata].id_sem_wk_seats;
@@ -97,7 +90,7 @@ int main(int argc, char *argv[]) {
                 break;
         }
 
-        if(fase == SIG_END_DAY) {
+        if(sim_status == SSTATUS_END_DAY) {
             if(assegnato > 0) {
                 LOG_OPR("Ho lasciato la postazione alla stazione %s", STAZIONE_TO_STR(stazione_assegnata));
                 sem_release(id_sem_wk_seats, assegnato - 1);
@@ -106,30 +99,29 @@ int main(int argc, char *argv[]) {
             }
 
             assegnato = 0;
-            continue;
-        }
-
-        id_sem_wk_seats = sem_get(ftok_file_path, ftok_id);
-        if(id_sem_wk_seats == -1) {
+        } else if(sim_status == SSTATUS_START_DAY) {
+            id_sem_wk_seats = sem_get(ftok_file_path, ftok_id);
+            if(id_sem_wk_seats == -1) {
             LOG_ERROR("OPERATORE", "Impossibile recuperare id semaforo controllo postazioni (stazione %s)!", STAZIONE_TO_STR(stazione_assegnata));
-            exit(EXIT_FAILURE);
-        }
-
-        LOG_OPR("Cerco un posto disponibile nella stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-
-        for(int k = 0; k < nof_seats; k++) {
-            if(sem_lock_nowait(id_sem_wk_seats, k) == SEM_SUCCESS) {
-                assegnato = k + 1;
-                break;
-            } else {
-                LOG_OPR("Postazione occupata, passo alla prossima!");
+                exit(EXIT_FAILURE);
             }
-        }
 
-        if(assegnato > 0) {
-            LOG_OPR("Ho preso posizione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-        } else {
-            LOG_OPR("Tutte le postazioni sono occupate, mi metto in attesa!");
+            LOG_OPR("Cerco un posto disponibile nella stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+
+            for(int k = 0; k < nof_seats; k++) {
+                if(sem_lock_nowait(id_sem_wk_seats, k) == SEM_SUCCESS) {
+                    assegnato = k + 1;
+                    break;
+                } else {
+                    LOG_OPR("Postazione occupata, passo alla prossima!");
+                }
+            }
+
+            if(assegnato > 0) {
+                LOG_OPR("Ho preso posizione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+            } else {
+                LOG_OPR("Tutte le postazioni sono occupate, mi metto in attesa!");
+            }
         }
     }
 

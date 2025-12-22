@@ -16,12 +16,7 @@ volatile int fase = 1;
 volatile int simulazione_terminata = 0;
 
 void handle_signal(int sig) {
-    if(sig == SIG_END_SIM) {
-        simulazione_terminata = 1;
-        return;
-    }
-
-    fase = sig;
+    (void)sig;
 }
 
 void scegli_piatti() {
@@ -62,13 +57,7 @@ int main(int argc, char *argv[]) {
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
 
-    sigaction(SIG_END_SIM, &sa, NULL);
-    sigaction(SIG_OPEN, &sa, NULL);
-    sigaction(SIG_CLOSE, &sa, NULL);
-
-    sa.sa_handler = SIG_IGN;
-    sigaction(SIG_START_DAY, &sa, NULL);
-    sigaction(SIG_END_DAY, &sa, NULL);
+    sigaction(SIGUSR1, &sa, NULL);
 
     if(argc != ARG_COUNT_UTENTE) {
         LOG_ERROR("UTENTE", "Numero di argomenti errato! SINOSSI -> %s <file_chiave>", argv[0]);
@@ -85,6 +74,8 @@ int main(int argc, char *argv[]) {
 
     LOG_USR("Utente inizializzato!");
 
+    exit(0);
+
     raise(SIGSTOP);
 
     srand(time(NULL) ^ getpid());
@@ -98,7 +89,7 @@ int main(int argc, char *argv[]) {
             break;
         }
 
-        if(fase == SIG_CLOSE) {
+        if(fase == SSTATUS_CLOSE) {
             LOG_USR("Sono sazio!");
             continue;
         }

@@ -76,6 +76,7 @@ int id_sem_ctrl_utenti = -1; // Controlla che tutti gli utenti siano stati inizi
 // Segmenti di memoria condivisa
 shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
 
 
 // --- FUNZIONI ---
@@ -743,6 +744,12 @@ int inizializza_risorse_ipc(void) {
         return 0;
     }
 
+    // Creazione del segmento di memoria dello stato della simulazione
+    if(shmem_create(1, sizeof(int), ftok_file_path, ID_SHMEM_SSTATE, &shmem_sstatus) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibili creare il segmento di memoria dello stato della simulazione!");
+        return 0;
+    }
+
     // Creazione e inizializzazione del segmento di memoria per le stazioni
     return inizializza_memoria_stazioni();
 }
@@ -830,6 +837,14 @@ void free_all_resources(void) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria delle stazioni!");
         } else {
             LOG_RSP("Segmento di memoria delle stazioni distrutto!");
+        }
+    }
+
+    if(shmem_sstatus.id != -1) {
+        if(shmem_destroy(&shmem_sstatus) != SHM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria dello stato della simulazione!");
+        } else {
+            LOG_RSP("Segmento di memoria dello stato della simulazione distrutto!");
         }
     }
 
@@ -992,26 +1007,30 @@ int main(int argc, char *argv[]) {
 
         if(clock / 60 == 7 && clock % 60 == 0) {
             LOG_RSP("(%02d:%02d) Tutti gli operatori si rechino al lavoro!", clock / 60, clock % 60);
-            kill(-pgid_figli, SIG_START_DAY);
+            shmem_write(&(int){SSTATUS_START_DAY}, 1, sizeof(int), &shmem_sstatus);
+            kill(-pgid_figli, SIGUSR1);
         }
 
         if(clock / 60 == 10 && clock % 60 == 0) {
             LOG_RSP("(%02d:%02d) Arrivano i clienti!", clock / 60, clock % 60);
-            kill(-pgid_figli, SIG_OPEN);
+            shmem_write(&(int){SSTATUS_OPEN}, 1, sizeof(int), &shmem_sstatus);
+            kill(-pgid_figli, SIGUSR1);
         }
 
-        if(clock % 10 == 0) {
+        /*if(clock % 10 == 0) {
             inizializza_giornata();
-        }
+        }*/
 
         if(clock / 60 == 15 && clock % 60 == 0) {
             LOG_RSP("(%02d:%02d) I clienti vanno via!", clock / 60, clock % 60);
-            kill(-pgid_figli, SIG_CLOSE);
+            shmem_write(&(int){SSTATUS_CLOSE}, 1, sizeof(int), &shmem_sstatus);
+            kill(-pgid_figli, SIGUSR1);
         }
 
         if(clock / 60 == 18 && clock % 60 == 0) {
             LOG_RSP("(%02d:%02d) Gli operatori lascino le postazioni!", clock / 60, clock % 60);
-            kill(-pgid_figli, SIG_END_DAY);
+            shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
+            kill(-pgid_figli, SIGUSR1);
         }
 
         clock++;
@@ -1026,7 +1045,8 @@ int main(int argc, char *argv[]) {
 
     LOG_RSP("Fine simulazione!");
 
-    kill(-pgid_figli, SIG_END_SIM);
+    shmem_write(&(int){SSTATUS_END_SIM}, 1, sizeof(int), &shmem_sstatus);
+    kill(-pgid_figli, SIGUSR1);
 
     return EXIT_SUCCESS;
 }
