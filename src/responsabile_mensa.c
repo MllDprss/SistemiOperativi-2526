@@ -1045,8 +1045,13 @@ int main(int argc, char *argv[]) {
 
     LOG_RSP("Fine simulazione!");
 
+    sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS);
+
     shmem_write(&(int){SSTATUS_END_SIM}, 1, sizeof(int), &shmem_sstatus);
     kill(-pgid_figli, SIGUSR1);
+
+    sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM);
+    LOG_RSP("Tutti gli operatori sono stati terminati!");
 
     return EXIT_SUCCESS;
 }

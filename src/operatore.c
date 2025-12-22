@@ -125,6 +125,8 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    sem_lock(id_sem_ctrl_operatori, 0);
+
     LOG_OPR("Addio!");
 
     return EXIT_SUCCESS;
