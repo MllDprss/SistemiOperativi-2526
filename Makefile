@@ -60,7 +60,7 @@ status:
 
 clean:
 	rm -rf $(OBJ_DIR)/* $(BIN_DIR)/*
-	ipcrm --all
+	-ipcrm --all
 	-killall operatore
 	-killall utente
 	-killall responsabile_mensa

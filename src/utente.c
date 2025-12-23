@@ -91,15 +91,21 @@ int main(int argc, char *argv[]) {
             break;
         }
 
-        if(stato_simulazione == SSTATUS_CLOSE) {
+        if(stato_simulazione == SSTATUS_END_DAY) {
             LOG_USR("Sono sazio!");
             continue;
         } else if(stato_simulazione == SSTATUS_OPEN) {
             LOG_USR("Mi metto in coda alla stazione dei PRIMI!");
-            mqueue_send(id_coda_primi, MQUEUE_TYPE_STANDARD_USER, getpid());
+
+            mqueue_send(id_coda_primi, MQUEUE_TYPE_STD_USER_ARRIVED, getpid());
             raise(SIGSTOP);
 
+            int tmp_sem = -1;
+            mqueue_receive(id_coda_primi, getpid(), &tmp_sem);
+
             scegli_piatti();
+
+            sem_release(stazioni[PRIMI].id_sem_srvc_utenti, tmp_sem);
         }
     }
 

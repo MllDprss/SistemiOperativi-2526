@@ -57,10 +57,10 @@ double PRICE_COFFEE = -1;
 
 // Array delle stazioni di distribuzione
 Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE] = {
-    {.id_sem_wk_seats = -1, .id_mqueue_utenti = -1},
-    {.id_sem_wk_seats = -1, .id_mqueue_utenti = -1},
-    {.id_sem_wk_seats = -1, .id_mqueue_utenti = -1},
-    {.id_sem_wk_seats = -1, .id_mqueue_utenti = -1}
+    {.id_sem_seats_operatori = -1, .id_mqueue_utenti = -1},
+    {.id_sem_seats_operatori = -1, .id_mqueue_utenti = -1},
+    {.id_sem_seats_operatori = -1, .id_mqueue_utenti = -1},
+    {.id_sem_seats_operatori = -1, .id_mqueue_utenti = -1}
 };
 
 // Process group id dei processi figli
@@ -746,64 +746,68 @@ int inizializza_risorse_ipc(void) {
         return 0;
     }
 
-    // Creazione e inizializzazione dei semaforo controllo postazioni stazione PRIMI
-    stazioni[PRIMI].id_sem_wk_seats = sem_create(NOF_WK_SEATS_PRIMI, ftok_file_path, ID_SEM_WK_SEATS_PRIMI);
-    if(stazioni[PRIMI].id_sem_wk_seats == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione PRIMI)!");
-        return 0;
-    }
-    sem_err = sem_set_all(stazioni[PRIMI].id_sem_wk_seats, NOF_WK_SEATS_PRIMI, 1);
-    if(sem_err == SEM_RANGE_ERR) {
-        LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di lavoro alla stazione PRIMI troppo elevato!");
-        return 0;
-    } else if(sem_err != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione PRIMI)!");
-        return 0;
-    }
+    // Creazione e inizializzazione dei semaforo controllo postazioni di lavoro/servizio delle stazioni
+    for(TipoStazione k = PRIMI; k <= CASSA; k++) {
+        int id_sem_ftok_operatori = -1;
+        int id_sem_ftok_utenti = -1;
+        int num_sem = 0;
 
-    // Creazione e inizializzazione dei semaforo controllo postazioni stazione SECONDI
-    stazioni[SECONDI].id_sem_wk_seats = sem_create(NOF_WK_SEATS_SECONDI, ftok_file_path, ID_SEM_WK_SEATS_SECONDI);
-    if(stazioni[SECONDI].id_sem_wk_seats == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione SECONDI)!");
-        return 0;
-    }
-    sem_err = sem_set_all(stazioni[SECONDI].id_sem_wk_seats, NOF_WK_SEATS_SECONDI, 1);
-    if(sem_err == SEM_RANGE_ERR) {
-        LOG_ERROR("RESPONSABILE MENSA", "Numero di posto di lavoro alla stazione SECONDI troppo elevato!");
-        return 0;
-    } else if(sem_err != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione SECONDI)!");
-        return 0;
-    }
+        switch(k) {
+            case PRIMI:
+                id_sem_ftok_operatori = ID_SEM_SEATS_OPERATORI_PRIMI;
+                id_sem_ftok_utenti = ID_SEM_SRVC_UTENTI_PRIMI;
+                num_sem = NOF_WK_SEATS_PRIMI;
+                break;
 
-    // Creazione e inizializzazione dei semaforo controllo postazioni stazione DESSERT
-    stazioni[DESSERT].id_sem_wk_seats = sem_create(NOF_WK_SEATS_COFFEE, ftok_file_path, ID_SEM_WK_SEATS_DESSERT);
-    if(stazioni[DESSERT].id_sem_wk_seats == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione DESSERT)!");
-        return 0;
-    }
-    sem_err = sem_set_all(stazioni[DESSERT].id_sem_wk_seats, NOF_WK_SEATS_COFFEE, 1);
-    if(sem_err == SEM_RANGE_ERR) {
-        LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di lavoro alla stazione DESSERT troppo elevato!");
-        return 0;
-    } else if(sem_err != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione DESSERT)!");
-        return 0;
-    }
+            case SECONDI:
+                id_sem_ftok_operatori = ID_SEM_SEATS_OPERATORI_SECONDI;
+                id_sem_ftok_utenti = ID_SEM_SRVC_UTENTI_SECONDI;
+                num_sem = NOF_WK_SEATS_SECONDI;
+                break;
 
-    // Creazione e inizializzazione dei semaforo controllo postazioni stazione CASSA
-    stazioni[CASSA].id_sem_wk_seats = sem_create(NOF_WK_SEATS_CASSA, ftok_file_path, ID_SEM_WK_SEATS_CASSA);
-    if(stazioni[CASSA].id_sem_wk_seats == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione CASSA)!");
-        return 0;
-    }
-    sem_err = sem_set_all(stazioni[CASSA].id_sem_wk_seats, NOF_WK_SEATS_CASSA, 1);
-    if(sem_err == SEM_RANGE_ERR) {
-        LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di lavoro alla stazione CASSA troppo elevato!");
-        return 0;
-    } else if(sem_err != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione CASSA)!");
-        return 0;
+            case DESSERT:
+                id_sem_ftok_operatori = ID_SEM_SEATS_OPERATORI_DESSERT;
+                id_sem_ftok_utenti = ID_SEM_SRVC_UTENTI_DESSERT;
+                num_sem = NOF_WK_SEATS_COFFEE;
+                break;
+
+            case CASSA:
+                id_sem_ftok_operatori = ID_SEM_SEATS_OPERATORI_CASSA;
+                id_sem_ftok_utenti = ID_SEM_SRVC_UTENTI_CASSA;
+                num_sem = NOF_WK_SEATS_CASSA;
+                break;
+
+            default:
+                break;
+        }
+
+        stazioni[k].id_sem_seats_operatori = sem_create(num_sem, ftok_file_path, id_sem_ftok_operatori);
+        if(stazioni[k].id_sem_seats_operatori == -1) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione %s)!", STAZIONE_TO_STR(k));
+            return 0;
+        }
+        sem_err = sem_set_all(stazioni[k].id_sem_seats_operatori, num_sem, 1);
+        if(sem_err == SEM_RANGE_ERR) {
+            LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di lavoro alla stazione %s troppo elevato!", STAZIONE_TO_STR(k));
+            return 0;
+        } else if(sem_err != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione %s)!", STAZIONE_TO_STR(k));
+            return 0;
+        }
+
+        stazioni[k].id_sem_srvc_utenti = sem_create(num_sem, ftok_file_path, id_sem_ftok_utenti);
+        if(stazioni[k].id_sem_srvc_utenti == -1) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di servizio (stazione %s)!", STAZIONE_TO_STR(k));
+            return 0;
+        }
+        sem_err = sem_set_all(stazioni[k].id_sem_srvc_utenti, num_sem, 0);
+        if(sem_err == SEM_RANGE_ERR) {
+            LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di servizio alla stazione %s troppo elevato!", STAZIONE_TO_STR(k));
+            return 0;
+        } else if(sem_err != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di servizio (stazione %s)!", STAZIONE_TO_STR(k));
+            return 0;
+        }
     }
 
     // -- SEGMENTI DI MEMORIA CONDIVISA --
@@ -855,9 +859,15 @@ void free_all_resources(void) {
     }
 
     for(TipoStazione k = PRIMI; k <= CASSA; k++) {
-        if(stazioni[k].id_sem_wk_seats != -1) {
-            if(sem_destroy(stazioni[k].id_sem_wk_seats) != SEM_SUCCESS) {
+        if(stazioni[k].id_sem_seats_operatori != -1) {
+            if(sem_destroy(stazioni[k].id_sem_seats_operatori) != SEM_SUCCESS) {
                 LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di lavoro (stazione %s)!", STAZIONE_TO_STR(k));
+            }
+        }
+
+        if(stazioni[k].id_sem_srvc_utenti != -1) {
+            if(sem_destroy(stazioni[k].id_sem_srvc_utenti) != SEM_SUCCESS) {
+                LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di servizio (stazione %s)", STAZIONE_TO_STR(k));
             }
         }
     }
@@ -915,17 +925,11 @@ void simulazione_mensa(void) {
             //LOG_RSP("(%02d:%02d) Effettuato refill nelle stazioni PRIMI e SECONDI!" , clock / 60, clock % 60);
         }
 
-        if(clock / 60 == 15 && clock % 60 == 0) {
-            LOG_RSP("(%02d:%02d) Chiusura della mensa. Gli UTENTI vanno via!", clock / 60, clock % 60);
-            shmem_write(&(int){SSTATUS_CLOSE}, 1, sizeof(int), &shmem_sstatus);
-            kill(-pgid_operatori, SIG_EVENTO_MENSA);
-            kill(-pgid_utenti, SIG_EVENTO_MENSA);
-        }
-
         if(clock / 60 == 18 && clock % 60 == 0) {
-            LOG_RSP("(%02d:%02d) Tutti gli OPERATORI lascino le postazioni!", clock / 60, clock % 60);
+            LOG_RSP("(%02d:%02d) Chiusura della mensa. Tutti gli OPERATORI lascino le postazioni!", clock / 60, clock % 60);
             shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
             kill(-pgid_operatori, SIG_EVENTO_MENSA);
+            kill(-pgid_utenti, SIG_EVENTO_MENSA);
         }
 
         clock++;

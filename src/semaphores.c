@@ -24,6 +24,14 @@ int sem_create(int n, const char *key_path, char key_id) {
     return semget(key, n, IPC_CREAT | IPC_EXCL | 0660);
 }
 
+int sem_create_private(int n) {
+    if(n <= 0) {
+        return -1;
+    }
+
+    return semget(IPC_PRIVATE, n, IPC_CREAT | IPC_EXCL | 0660);
+}
+
 int sem_get(const char *key_path, char key_id) {
     if(!key_path) {
         return -1;

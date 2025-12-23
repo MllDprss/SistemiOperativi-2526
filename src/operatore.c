@@ -19,7 +19,7 @@ void handle_signal(int sig) {
 
     shmem_read((void *)&sim_status, 1, sizeof(int), &shmem_sstatus);
 }
-#include <time.h>
+
 int main(int argc, char *argv[]) {
     struct sigaction sa;
 
@@ -68,36 +68,29 @@ int main(int argc, char *argv[]) {
 
     raise(SIGSTOP);
 
-    srand(time(NULL) + getpid());
-    if(rand() % 10 == 4) {
-        LOG_ERROR("TEST", "Simulazione crash di un OPERATORE!");
-        kill(getppid(), SIG_FIGLIO_INT);
-        exit(EXIT_FAILURE);
-    }
+    int assegnato = -1;
 
-    int assegnato = 0;
-
-    int id_sem_wk_seats = stazioni[stazione_assegnata].id_sem_wk_seats;
+    int id_sem_wk_seats = stazioni[stazione_assegnata].id_sem_seats_operatori;
     char ftok_sem_id = -1;
     char ftok_mqueue_id = -1;
     int nof_seats = stazioni[stazione_assegnata].posti_lavoro_totali;
 
     switch(stazione_assegnata) {
         case PRIMI:
-            ftok_sem_id = ID_SEM_WK_SEATS_PRIMI;
+            ftok_sem_id = ID_SEM_SEATS_OPERATORI_PRIMI;
             ftok_mqueue_id = ID_MQUEUE_UTENTI_PRIMI;
             break;
 
         case SECONDI:
-            ftok_sem_id = ID_SEM_WK_SEATS_SECONDI;
+            ftok_sem_id = ID_SEM_SEATS_OPERATORI_SECONDI;
             break;
 
         case DESSERT:
-            ftok_sem_id = ID_SEM_WK_SEATS_DESSERT;
+            ftok_sem_id = ID_SEM_SEATS_OPERATORI_DESSERT;
             break;
 
         case CASSA:
-            ftok_sem_id = ID_SEM_WK_SEATS_CASSA;
+            ftok_sem_id = ID_SEM_SEATS_OPERATORI_CASSA;
             break;
 
         case NESSUNA:
@@ -130,14 +123,14 @@ int main(int argc, char *argv[]) {
 
                 for(int k = 0; k < nof_seats; k++) {
                     if(sem_lock_nowait(id_sem_wk_seats, k) == SEM_SUCCESS) {
-                        assegnato = k + 1;
+                        assegnato = k;
                         break;
                     } else {
                         LOG_OPR("Postazione occupata, passo alla prossima!");
                     }
                 }
 
-                if(assegnato > 0) {
+                if(assegnato >= 0) {
                     LOG_OPR("Ho preso posizione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
                 } else {
                     LOG_OPR("Tutte le postazioni sono occupate, mi metto in attesa!");
@@ -145,9 +138,9 @@ int main(int argc, char *argv[]) {
                 break;
 
             case SSTATUS_END_DAY:
-                if(assegnato > 0) {
+                if(assegnato >= 0) {
                     LOG_OPR("Ho lasciato la postazione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-                    if(sem_release(id_sem_wk_seats, assegnato - 1) != SEM_SUCCESS) {
+                    if(sem_release(id_sem_wk_seats, assegnato) != SEM_SUCCESS) {
                         LOG_ERROR("OPERATORE", "Impossibile incrementare il semaforo controllo postazioni (stazione %s)!", STAZIONE_TO_STR(stazione_assegnata));
                         exit(EXIT_FAILURE);
                     }
@@ -155,11 +148,11 @@ int main(int argc, char *argv[]) {
                     LOG_OPR("Me ne torno a casa!");
                 }
 
-                assegnato = 0;
+                assegnato = -1;
                 break;
 
             case SSTATUS_OPEN:
-                if(!assegnato) {
+                if(assegnato < 0) {
                     break;
                 }
 
@@ -169,11 +162,17 @@ int main(int argc, char *argv[]) {
 
                 while(sim_status == SSTATUS_OPEN) {
                     LOG_OPR("Attendo che arrivi un UTENTE alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-                    pid_t pid_servito;
-                    mqueue_receive(id_coda_utenti, MQUEUE_TYPE_STANDARD_USER, &pid_servito);
+                    pid_t pid_servito = -1;
+                    if(!mqueue_receive(id_coda_utenti, MQUEUE_TYPE_STD_USER_ARRIVED, &pid_servito)) {
+                        LOG_OPR("Non ci sono piu' utenti in coda!");
+                        continue;
+                    }
 
                     LOG_OPR("Si è presentato l'utente %d!", pid_servito);
                     kill(pid_servito, SIGCONT);
+
+                    sem_lock(stazioni[PRIMI].id_sem_srvc_utenti, assegnato);
+                    LOG_OPR("L'utente %d e' andato via!", pid_servito);
                 }
         }
     }

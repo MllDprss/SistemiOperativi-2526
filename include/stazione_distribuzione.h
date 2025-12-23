@@ -36,10 +36,9 @@ typedef struct {
     int tempo_medio_servizio; //AVG_SRVC_*
 
     int posti_lavoro_totali;  //NOF_WK_SEATS_*
-    int id_mqueue_operatori;  //forse
     int id_mqueue_utenti;
+    int id_sem_seats_operatori;
     int id_sem_srvc_utenti;
-    int id_sem_wk_seats;
 
     // Separazione tra CASSA e PRIMI-SECONDI-DESSERT
     union {
