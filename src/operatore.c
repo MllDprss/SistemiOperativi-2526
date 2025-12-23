@@ -147,7 +147,7 @@ int main(int argc, char *argv[]) {
                     LOG_OPR("Si e' presentato l'utente %d!", pid_servito);
                     kill(pid_servito, SIGCONT);
 
-                    sem_lock(stazioni[PRIMI].id_sem_srvc_utenti, posto_assegnato);
+                    sem_lock(stazioni[stazione_assegnata].id_sem_srvc_utenti, posto_assegnato);
                     LOG_OPR("L'utente %d e' andato via!", pid_servito);
                 }
                 break;

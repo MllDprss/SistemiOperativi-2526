@@ -26,35 +26,28 @@ void termina_processo(void) {
     exit(EXIT_FAILURE);
 }
 
-void scegli_piatti(TipoStazione ts) {
-    shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni);
+void scegli_piatti(int *menu_scelto) {
+    (void)menu_scelto;
 
-    int *prior_primi = (int *)malloc(sizeof(int) * stazioni[ts].num_piatti);
-    for(int k = 0; k < stazioni[ts].num_piatti; k++) {
-        prior_primi[k] = rand();
-    }
+    for(TipoStazione k = PRIMI; k < CASSA; k++) {
+        int piatto_scelto = -1;
+        char *nome_piatto = NULL;
 
-    int num_piatti = rand() % stazioni[ts].num_piatti + 1;
-
-    LOG_USR("Ho scelto %d %s!", num_piatti, STAZIONE_TO_STR(ts));
-
-    int *piatti = (int *)malloc(sizeof(int) * num_piatti);
-    for(int k = 0; k < num_piatti; k++) {
-        piatti[k] = rand() % stazioni[ts].num_piatti;
-
-        LOG_USR("Ordino un piatto di %s!", stazioni[ts].piatti[piatti[k]]);
-
-        if(stazioni[ts].quant[piatti[k]] > 0) {
-            stazioni[ts].quant[piatti[k]]--;
-            shmem_write(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
-            LOG_USR("Ho preso un piatto di %s!", stazioni[ts].piatti[piatti[k]]);
+        if(k == DESSERT) {
+            if(rand() % 2 == 0) {
+                piatto_scelto = rand() % stazioni[k].num_dolci;
+                nome_piatto = stazioni[k].dolci[piatto_scelto];
+            } else {
+                piatto_scelto = rand() % stazioni[k].num_caffe;
+                nome_piatto = stazioni[k].caffe[piatto_scelto];
+            }
         } else {
-            LOG_USR("Non ci sono più piatti di %s!", stazioni[ts].piatti[piatti[k]]);
+            piatto_scelto = rand() % stazioni[k].num_piatti;
+            nome_piatto = stazioni[k].piatti[piatto_scelto];
         }
-    }
 
-    free(piatti);
-    free(prior_primi);
+        LOG_USR("Scelgo un piatto di %s!", nome_piatto);
+    }
 }
 
 int main(int argc, char *argv[]) {
@@ -90,6 +83,8 @@ int main(int argc, char *argv[]) {
     shmem_get(argv[1], ID_SHMEM_STAZIONI, &shmem_stazioni);
     id_coda_primi = mqueue_get(argv[1], ID_MQUEUE_UTENTI_PRIMI);
 
+    shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni);
+
     for(;;) {
         pause();
 
@@ -101,6 +96,8 @@ int main(int argc, char *argv[]) {
             LOG_USR("Sono sazio!");
             continue;
         } else if(stato_simulazione == SSTATUS_OPEN) {
+            scegli_piatti(NULL);
+
             LOG_USR("Mi metto in coda alla stazione dei PRIMI!");
 
             mqueue_send(id_coda_primi, MQUEUE_TYPE_STD_USER_ARRIVED, &(pid_t){getpid()}, sizeof(pid_t));
@@ -109,7 +106,14 @@ int main(int argc, char *argv[]) {
             int tmp_sem = -1;
             mqueue_receive(id_coda_primi, getpid(), &tmp_sem, sizeof(int));
 
-            scegli_piatti(PRIMI);
+            int tempo_servizio = genera_valore_intervallo(stazioni[PRIMI].tempo_medio_servizio, 50);
+
+            struct timespec delay = {
+                .tv_sec  = tempo_servizio / 1e9,
+                .tv_nsec = tempo_servizio % (long)1e9
+            };
+
+            nanosleep(&delay, NULL);
 
             sem_release(stazioni[PRIMI].id_sem_srvc_utenti, tmp_sem);
         }
@@ -117,7 +121,7 @@ int main(int argc, char *argv[]) {
 
     sem_lock(id_sem_ctrl_utenti, 0);
 
-    LOG_USR("Addio");
+    LOG_USR("Sono stato terminato correttamente!");
 
     return EXIT_SUCCESS;
 }

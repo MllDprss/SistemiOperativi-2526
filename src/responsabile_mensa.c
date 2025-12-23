@@ -684,10 +684,35 @@ int inizializza_risorse_ipc(void) {
     semerr_t sem_err;
 
     // -- CODE DI MESSAGGI --
-    stazioni[PRIMI].id_mqueue_utenti = mqueue_create(ftok_file_path, ID_MQUEUE_UTENTI_PRIMI);
-    if(stazioni[PRIMI].id_mqueue_utenti == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare coda messaggi UTENTI (stazione PRIMI)!");
-        return 0;
+    for(TipoStazione k = PRIMI; k <= CASSA; k++) {
+        int id_mqueue_ftok_utenti = -1;
+
+        switch(k) {
+            case PRIMI:
+                id_mqueue_ftok_utenti = ID_MQUEUE_UTENTI_PRIMI;
+                break;
+
+            case SECONDI:
+                id_mqueue_ftok_utenti = ID_MQUEUE_UTENTI_SECONDI;
+                break;
+
+            case DESSERT:
+                id_mqueue_ftok_utenti = ID_MQUEUE_UTENTI_DESSERT;
+                break;
+
+            case CASSA:
+                id_mqueue_ftok_utenti = ID_MQUEUE_UTENTI_CASSA;
+                break;
+
+            case NESSUNA:
+                break;
+        }
+
+        stazioni[k].id_mqueue_utenti = mqueue_create(ftok_file_path, id_mqueue_ftok_utenti);
+        if(stazioni[k].id_mqueue_utenti == -1) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare coda messaggi UTENTI (stazione %s)!", STAZIONE_TO_STR(k));
+            return 0;
+        }
     }
 
     // -- SEMAFORI --
