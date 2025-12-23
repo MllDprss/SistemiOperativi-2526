@@ -21,6 +21,11 @@ void handle_signal(int sig) {
     shmem_read((void *)&stato_simulazione, 1, sizeof(int), &shmem_sstatus);
 }
 
+void termina_processo(void) {
+    kill(getppid(), SIG_FIGLIO_INT);
+    exit(EXIT_FAILURE);
+}
+
 void scegli_piatti() {
     shmem_read(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
 
@@ -97,11 +102,11 @@ int main(int argc, char *argv[]) {
         } else if(stato_simulazione == SSTATUS_OPEN) {
             LOG_USR("Mi metto in coda alla stazione dei PRIMI!");
 
-            mqueue_send(id_coda_primi, MQUEUE_TYPE_STD_USER_ARRIVED, getpid());
+            mqueue_send(id_coda_primi, MQUEUE_TYPE_STD_USER_ARRIVED, &(pid_t){getpid()}, sizeof(pid_t));
             raise(SIGSTOP);
 
             int tmp_sem = -1;
-            mqueue_receive(id_coda_primi, getpid(), &tmp_sem);
+            mqueue_receive(id_coda_primi, getpid(), &tmp_sem, sizeof(int));
 
             scegli_piatti();
 

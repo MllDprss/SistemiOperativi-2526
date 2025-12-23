@@ -62,7 +62,7 @@ shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
         return SHM_KEYGEN_ERR;
     }
 
-    shm->id = shmget(shmem_key, 1, 0660);
+    shm->id = shmget(shmem_key, 1, 0);
     if(shm->id == -1) {
         return SHM_CREATE_ERR;
     }
@@ -72,7 +72,7 @@ shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
         return SHM_KEYGEN_ERR;
     }
 
-    shm->id_sem = semget(sem_key, 1, 0660);
+    shm->id_sem = semget(sem_key, 1, 0);
     if(shm->id_sem == -1) {
         return SHM_SEM_CREATE_ERR;
     }

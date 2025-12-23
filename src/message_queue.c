@@ -1,6 +1,6 @@
 #include <ipc/message_queue.h>
 
-#include <stddef.h>
+#include <string.h>
 
 #include <sys/msg.h>
 
@@ -27,34 +27,42 @@ int mqueue_get(const char *key_path, char key_id) {
         return -1;
     }
 
-    return msgget(key, 0660);
+    return msgget(key, 0);
 }
 
-int mqueue_send(int id, long type, pid_t pid) {
-    if(id == -1 || type <= 0) {
+int mqueue_send(int id, long type, const void *payload, size_t psize) {
+    if(id == -1 || type <= 0 || !payload) {
         return 0;
     }
 
-    struct mqueue_buf msg = {
-        .mtype = type,
-        .mpid = pid
-    };
-
-    return (msgsnd(id, &msg, sizeof(msg.mpid), 0) != -1);
-}
-
-int mqueue_receive(int id, long type, pid_t *pid) {
-    if(id == -1 || type <= 0 || !pid) {
+    if(psize == 0 || psize > MAX_PAYLOAD_LEN) {
         return 0;
     }
 
     struct mqueue_buf msg;
 
-    if(msgrcv(id, &msg, sizeof(msg.mpid), type, 0) == -1) {
+    msg.type = type;
+    memcpy(msg.payload, payload, psize);
+
+    return (msgsnd(id, &msg, psize, 0) != -1);
+}
+
+int mqueue_receive(int id, long type, void *payload, size_t psize) {
+    if(id == -1 || type <= 0 || !payload) {
         return 0;
     }
 
-    *pid = msg.mpid;
+    if(psize == 0 || psize > MAX_PAYLOAD_LEN) {
+        return 0;
+    }
+
+    struct mqueue_buf msg;
+
+    if(msgrcv(id, &msg, psize, type, 0) == -1) {
+        return 0;
+    }
+
+    memcpy(payload, msg.payload, psize);
 
     return 1;
 }

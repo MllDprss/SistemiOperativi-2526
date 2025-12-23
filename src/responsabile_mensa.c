@@ -597,46 +597,24 @@ sperr_t crea_sub_processo(const char *process, char *const *argv, pid_t *pgid) {
 }
 
 // Crea i processi di tipo operatore e gli assegna in base alla priorità delle stazioni di distribuzione
-int inizializza_operatori() {
-    // Array contenente le tipologie delle stazioni insieme alla priorità
-    int avg_srvc_array[NUM_STAZIONI_DISTRIBUZIONE] = {
-        AVG_SRVC_PRIMI,
-        AVG_SRVC_SECONDI,
-        AVG_SRVC_COFFEE,
-        AVG_SRVC_CASSA
-    };
+int inizializza_operatori(void) {
+    for(int k = 0; k < NOF_WORKERS; k++) {
+        char tipologia_stazione[MAX_LINE_LEN];
+        snprintf(tipologia_stazione, MAX_LINE_LEN, "%d", (TipoStazione)(k % NUM_STAZIONI_DISTRIBUZIONE));
 
-    int operatori_restanti = NOF_WORKERS - MIN_NOF_WORKERS;
-    int avg_srvc_tot = AVG_SRVC_PRIMI + AVG_SRVC_SECONDI + AVG_SRVC_COFFEE + AVG_SRVC_CASSA;
+        char *argv_operatore[ARG_COUNT_OPERATORE + 1] = {
+            "operatore",
+            ftok_file_path,
+            tipologia_stazione,
+            NULL
+        };
 
-    // Assegna gli operatori in base alla priorità, tramite proporzione:
-    // avg_srvc_tot : AVG_SRVC_* = operatori_restanti : x ---> x = (AVG_SRVC_* x operatori_restanti) / avg_srvc_tot
-    for(int k = 0; k < MIN_NOF_WORKERS * 2; k++) {
-        int soglia = 1;
-
-        // Controllo se il numero di operatori minimo è già stato assegnato
-        if(k >= MIN_NOF_WORKERS) {
-            soglia = round((avg_srvc_array[k % NUM_STAZIONI_DISTRIBUZIONE] * operatori_restanti) / (float)avg_srvc_tot);
-        }
-
-        for(int j = 0; j < soglia; j++) {
-            char tipologia_stazione[MAX_LINE_LEN];
-            snprintf(tipologia_stazione, MAX_LINE_LEN, "%d", (TipoStazione)(k % NUM_STAZIONI_DISTRIBUZIONE));
-
-            char *argv_operatore[ARG_COUNT_OPERATORE + 1] = {
-                "operatore",
-                ftok_file_path,
-                tipologia_stazione,
-                NULL
-            };
-
-            sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore, &pgid_operatori);
-            if(err == SP_EXECVE_ERR) {
-                LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare OPERATORE!");
-                return 0;
-            } else if(err != SP_SUCCESS) {
-                return 0;
-            }
+        sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore, &pgid_operatori);
+        if(err == SP_EXECVE_ERR) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare OPERATORE!");
+            return 0;
+        } else if(err != SP_SUCCESS) {
+            return 0;
         }
     }
 

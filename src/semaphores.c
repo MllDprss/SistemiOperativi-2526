@@ -24,14 +24,6 @@ int sem_create(int n, const char *key_path, char key_id) {
     return semget(key, n, IPC_CREAT | IPC_EXCL | 0660);
 }
 
-int sem_create_private(int n) {
-    if(n <= 0) {
-        return -1;
-    }
-
-    return semget(IPC_PRIVATE, n, IPC_CREAT | IPC_EXCL | 0660);
-}
-
 int sem_get(const char *key_path, char key_id) {
     if(!key_path) {
         return -1;
@@ -42,7 +34,7 @@ int sem_get(const char *key_path, char key_id) {
         return -1;
     }
 
-    return semget(key, 1, 0660);
+    return semget(key, 1, 0);
 }
 
 semerr_t sem_set_value(int id, int i, int val) {

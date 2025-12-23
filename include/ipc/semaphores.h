@@ -21,7 +21,6 @@ typedef enum {
 
 // Funzioni per la gestione semplificata dei semafori
 int sem_create(int n, const char *key_path, char key_id);
-int sem_create_private(int n);
 int sem_get(const char *key_path, char key_id);
 semerr_t sem_wait_zero(int id, int i, int timeout_s);
 semerr_t sem_set_value(int id, int i, int val);
