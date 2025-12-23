@@ -1,6 +1,3 @@
-#include <math.h>
-#include <time.h>
-
 #include <utility.h>
 #include <stazione_distribuzione.h>
 
@@ -951,6 +948,8 @@ int main(int argc, char *argv[]) {
 
     sa.sa_handler = SIG_IGN;
     sigaction(SIGPIPE, &sa, NULL);
+
+    srand(time(NULL) ^ getpid());
 
 
     // -- CONTROLLI/RICEZIONE ARGOMENTI RIGA DI COMANDO --

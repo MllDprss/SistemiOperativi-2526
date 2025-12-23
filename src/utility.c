@@ -155,13 +155,6 @@ int string_to_real(const char *s, double *d) {
 }
 
 int genera_valore_intervallo(int val, int percent) {
-    static int called = 0;
-
-    if(!called) {
-        srand(time(NULL));
-        called = 1;
-    }
-
     int valp = val + val * percent / 100.f;
     int valn = val - val * percent / 100.f; 
 

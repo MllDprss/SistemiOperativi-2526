@@ -34,6 +34,8 @@ int main(int argc, char *argv[]) {
 
     sigaction(SIG_EVENTO_MENSA, &sa, NULL);
 
+    srand(time(NULL) ^ getpid());
+
     if(argc != ARG_COUNT_OPERATORE) {
         LOG_ERROR("OPERATORE", "Numero di argomenti errato! SINOSSI: %s <file_chiave> <stazione>", argv[0]);
         exit(EXIT_FAILURE);

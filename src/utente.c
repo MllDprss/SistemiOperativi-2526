@@ -26,34 +26,34 @@ void termina_processo(void) {
     exit(EXIT_FAILURE);
 }
 
-void scegli_piatti() {
-    shmem_read(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
+void scegli_piatti(TipoStazione ts) {
+    shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni);
 
-    int *prior_primi = (int *)malloc(sizeof(int) * stazioni[PRIMI].num_piatti);
-    for(int k = 0; k < stazioni[PRIMI].num_piatti; k++) {
+    int *prior_primi = (int *)malloc(sizeof(int) * stazioni[ts].num_piatti);
+    for(int k = 0; k < stazioni[ts].num_piatti; k++) {
         prior_primi[k] = rand();
     }
 
-    int num_primi = rand() % stazioni[PRIMI].num_piatti + 1;
+    int num_piatti = rand() % stazioni[ts].num_piatti + 1;
 
-    LOG_USR("Ho scelto %d primi piatti!", num_primi);
+    LOG_USR("Ho scelto %d %s!", num_piatti, STAZIONE_TO_STR(ts));
 
-    int *primi = (int *)malloc(sizeof(int) * num_primi);
-    for(int k = 0; k < num_primi; k++) {
-        primi[k] = rand() % stazioni[PRIMI].num_piatti;
+    int *piatti = (int *)malloc(sizeof(int) * num_piatti);
+    for(int k = 0; k < num_piatti; k++) {
+        piatti[k] = rand() % stazioni[ts].num_piatti;
 
-        LOG_USR("Ordino un piatto di %s!", stazioni[PRIMI].piatti[primi[k]]);
+        LOG_USR("Ordino un piatto di %s!", stazioni[ts].piatti[piatti[k]]);
 
-        if(stazioni[PRIMI].quant[primi[k]] > 0) {
-            stazioni[PRIMI].quant[primi[k]]--;
+        if(stazioni[ts].quant[piatti[k]] > 0) {
+            stazioni[ts].quant[piatti[k]]--;
             shmem_write(stazioni, 4, sizeof(Stazione), &shmem_stazioni);
-            LOG_USR("Ho preso un piatto di %s!", stazioni[PRIMI].piatti[primi[k]]);
+            LOG_USR("Ho preso un piatto di %s!", stazioni[ts].piatti[piatti[k]]);
         } else {
-            LOG_USR("Non ci sono più piatti di %s!", stazioni[PRIMI].piatti[primi[k]]);
+            LOG_USR("Non ci sono più piatti di %s!", stazioni[ts].piatti[piatti[k]]);
         }
     }
 
-    free(primi);
+    free(piatti);
     free(prior_primi);
 }
 
@@ -65,6 +65,8 @@ int main(int argc, char *argv[]) {
     sa.sa_flags = 0;
 
     sigaction(SIG_EVENTO_MENSA, &sa, NULL);
+
+    srand(time(NULL) ^ getpid());
 
     if(argc != ARG_COUNT_UTENTE) {
         LOG_ERROR("UTENTE", "Numero di argomenti errato! SINOSSI -> %s <file_chiave>", argv[0]);
@@ -85,7 +87,6 @@ int main(int argc, char *argv[]) {
 
     raise(SIGSTOP);
 
-    srand(time(NULL) ^ getpid());
     shmem_get(argv[1], ID_SHMEM_STAZIONI, &shmem_stazioni);
     id_coda_primi = mqueue_get(argv[1], ID_MQUEUE_UTENTI_PRIMI);
 
@@ -108,7 +109,7 @@ int main(int argc, char *argv[]) {
             int tmp_sem = -1;
             mqueue_receive(id_coda_primi, getpid(), &tmp_sem, sizeof(int));
 
-            scegli_piatti();
+            scegli_piatti(PRIMI);
 
             sem_release(stazioni[PRIMI].id_sem_srvc_utenti, tmp_sem);
         }
