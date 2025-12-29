@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+
 #include <utility.h>
 #include <stazione_distribuzione.h>
 

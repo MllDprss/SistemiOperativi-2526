@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+
 #include <ipc/semaphores.h>
 
 #include <stdlib.h>
