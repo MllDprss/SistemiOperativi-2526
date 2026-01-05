@@ -11,14 +11,14 @@
 
 Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
-shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1}; // mettere read only questa memoria
 
 int id_coda_primi = -1;
 
 volatile int stato_simulazione = -1;
 
 void handle_signal(int sig) {
-    (void)sig;
+    (void)sig; // Rimuove i warning di "variabile inutilizzata".
 
     shmem_read((void *)&stato_simulazione, 1, sizeof(int), &shmem_sstatus);
 }
@@ -36,10 +36,12 @@ void scegli_piatti(int *menu_scelto) {
         char *nome_piatto = NULL;
 
         if(k == DESSERT) {
-            if(rand() % 2 == 0) {
+            int num = rand() % 2;
+
+            if(num == 0) {
                 piatto_scelto = rand() % stazioni[k].num_dolci;
                 nome_piatto = stazioni[k].dolci[piatto_scelto];
-            } else {
+            } else if(num == 1) {
                 piatto_scelto = rand() % stazioni[k].num_caffe;
                 nome_piatto = stazioni[k].caffe[piatto_scelto];
             }
@@ -103,7 +105,7 @@ int main(int argc, char *argv[]) {
             LOG_USR("Mi metto in coda alla stazione dei PRIMI!");
 
             mqueue_send(id_coda_primi, MQUEUE_TYPE_STD_USER_ARRIVED, &(pid_t){getpid()}, sizeof(pid_t));
-            raise(SIGSTOP);
+            //raise(SIGSTOP);
 
             int tmp_sem = -1;
             mqueue_receive(id_coda_primi, getpid(), &tmp_sem, sizeof(int));

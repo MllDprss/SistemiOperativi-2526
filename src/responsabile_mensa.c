@@ -321,7 +321,7 @@ int controllo_parametri(void) {
     }
 
     // Controllo sul numero di durata (ns) dei minuti
-    if(N_NANO_SECS <= 0) {
+    if(N_NANO_SECS < 60) {
         LOG_ERROR("RESPONSABILE MENSA", "Valore, in nanosecondi, della durata di un minuto insufficiente!");
         return 0;
     }
