@@ -1,5 +1,3 @@
-#define _GNU_SOURCE
-
 #include <utility.h>
 #include <stazione_distribuzione.h>
 
@@ -7,13 +5,14 @@
 #include <ipc/semaphores.h>
 #include <ipc/shared_memory.h>
 
-
 // --- COSTANTI ---
 // Numero di parametri previsti nel file .conf
 #define PARAMETER_NUM 22
 // Numero minimo di lavoratori per coprire tutte le postazioni
 #define MIN_NOF_WORKERS NUM_STAZIONI_DISTRIBUZIONE
 
+// --- UTILITA' RESPONSABILE ---
+#define IS_CLOCK_TIME(hh, mm, clock) ((clock) / 60 == (hh) && (clock) % 60 == (mm))
 
 // --- ENUM ---
 // Enum usata per gli errori di crea_sub_processo
@@ -22,7 +21,6 @@ typedef enum {
     SP_FORK_ERR,
     SP_EXECVE_ERR
 } sperr_t;
-
 
 // --- GLOBALI ---
 // Parametri della simulazione
@@ -66,7 +64,6 @@ Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE] = {
 pid_t pgid_operatori = 0;
 pid_t pgid_utenti = 0;
 
-
 // --- RISORSE IPC ---
 // Path del file per la generazione della chiave
 char *ftok_file_path = NULL;
@@ -80,10 +77,9 @@ shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
 
-
 // --- FUNZIONI ---
 // Funzione che intercetta i segnali
-void handle_signal(int sig) {
+void signal_handler(int sig) {
     if(sig == SIGTSTP) {
         LOG_ERROR("RESPONSABILE MENSA", "Non mi e' consentito andare in pausa!");
         return;
@@ -686,33 +682,10 @@ int inizializza_risorse_ipc(void) {
     semerr_t sem_err;
 
     // -- CODE DI MESSAGGI --
-    for(TipoStazione k = PRIMI; k <= CASSA; k++) {
-        int id_mqueue_ftok_utenti = -1;
-
-        switch(k) {
-            case PRIMI:
-                id_mqueue_ftok_utenti = ID_MQUEUE_UTENTI_PRIMI;
-                break;
-
-            case SECONDI:
-                id_mqueue_ftok_utenti = ID_MQUEUE_UTENTI_SECONDI;
-                break;
-
-            case DESSERT:
-                id_mqueue_ftok_utenti = ID_MQUEUE_UTENTI_DESSERT;
-                break;
-
-            case CASSA:
-                id_mqueue_ftok_utenti = ID_MQUEUE_UTENTI_CASSA;
-                break;
-
-            case NESSUNA:
-                break;
-        }
-
-        stazioni[k].id_mqueue_utenti = mqueue_create(ftok_file_path, id_mqueue_ftok_utenti);
-        if(stazioni[k].id_mqueue_utenti == -1) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare coda messaggi UTENTI (stazione %s)!", STAZIONE_TO_STR(k));
+    for(TipoStazione s = PRIMI; s <= CASSA; s++) {
+        stazioni[s].id_mqueue_utenti = mqueue_create(ftok_file_path, GET_MQUEUE_UTENTI_FTOK_ID(s));
+        if(stazioni[s].id_mqueue_utenti == -1) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare coda messaggi UTENTI (stazione %s)!", STAZIONE_TO_STR(s));
             return 0;
         }
     }
@@ -749,65 +722,51 @@ int inizializza_risorse_ipc(void) {
     }
 
     // Creazione e inizializzazione dei semaforo controllo postazioni di lavoro/servizio delle stazioni
-    for(TipoStazione k = PRIMI; k <= CASSA; k++) {
-        int id_sem_ftok_operatori = -1;
-        int id_sem_ftok_utenti = -1;
+    for(TipoStazione s = PRIMI; s <= CASSA; s++) {
         int num_sem = 0;
 
-        switch(k) {
+        switch(s) {
             case PRIMI:
-                id_sem_ftok_operatori = ID_SEM_SEATS_OPERATORI_PRIMI;
-                id_sem_ftok_utenti = ID_SEM_SRVC_UTENTI_PRIMI;
                 num_sem = NOF_WK_SEATS_PRIMI;
                 break;
-
             case SECONDI:
-                id_sem_ftok_operatori = ID_SEM_SEATS_OPERATORI_SECONDI;
-                id_sem_ftok_utenti = ID_SEM_SRVC_UTENTI_SECONDI;
                 num_sem = NOF_WK_SEATS_SECONDI;
                 break;
-
             case DESSERT:
-                id_sem_ftok_operatori = ID_SEM_SEATS_OPERATORI_DESSERT;
-                id_sem_ftok_utenti = ID_SEM_SRVC_UTENTI_DESSERT;
                 num_sem = NOF_WK_SEATS_COFFEE;
                 break;
-
             case CASSA:
-                id_sem_ftok_operatori = ID_SEM_SEATS_OPERATORI_CASSA;
-                id_sem_ftok_utenti = ID_SEM_SRVC_UTENTI_CASSA;
                 num_sem = NOF_WK_SEATS_CASSA;
                 break;
-
             default:
                 break;
         }
 
-        stazioni[k].id_sem_seats_operatori = sem_create(num_sem, ftok_file_path, id_sem_ftok_operatori);
-        if(stazioni[k].id_sem_seats_operatori == -1) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione %s)!", STAZIONE_TO_STR(k));
+        stazioni[s].id_sem_seats_operatori = sem_create(num_sem, ftok_file_path, GET_SEM_SEATS_OPERATORI_FTOK_ID(s));
+        if(stazioni[s].id_sem_seats_operatori == -1) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di lavoro (stazione %s)!", STAZIONE_TO_STR(s));
             return 0;
         }
-        sem_err = sem_set_all(stazioni[k].id_sem_seats_operatori, num_sem, 1);
+        sem_err = sem_set_all(stazioni[s].id_sem_seats_operatori, num_sem, 1);
         if(sem_err == SEM_RANGE_ERR) {
-            LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di lavoro alla stazione %s troppo elevato!", STAZIONE_TO_STR(k));
+            LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di lavoro alla stazione %s troppo elevato!", STAZIONE_TO_STR(s));
             return 0;
         } else if(sem_err != SEM_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione %s)!", STAZIONE_TO_STR(k));
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione %s)!", STAZIONE_TO_STR(s));
             return 0;
         }
 
-        stazioni[k].id_sem_srvc_utenti = sem_create(num_sem, ftok_file_path, id_sem_ftok_utenti);
-        if(stazioni[k].id_sem_srvc_utenti == -1) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di servizio (stazione %s)!", STAZIONE_TO_STR(k));
+        stazioni[s].id_sem_srvc_utenti = sem_create(num_sem, ftok_file_path, GET_SEM_SRVC_UTENTI_FTOK_ID(s));
+        if(stazioni[s].id_sem_srvc_utenti == -1) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo posti di servizio (stazione %s)!", STAZIONE_TO_STR(s));
             return 0;
         }
-        sem_err = sem_set_all(stazioni[k].id_sem_srvc_utenti, num_sem, 0);
+        sem_err = sem_set_all(stazioni[s].id_sem_srvc_utenti, num_sem, 0);
         if(sem_err == SEM_RANGE_ERR) {
-            LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di servizio alla stazione %s troppo elevato!", STAZIONE_TO_STR(k));
+            LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di servizio alla stazione %s troppo elevato!", STAZIONE_TO_STR(s));
             return 0;
         } else if(sem_err != SEM_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di servizio (stazione %s)!", STAZIONE_TO_STR(k));
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di servizio (stazione %s)!", STAZIONE_TO_STR(s));
             return 0;
         }
     }
@@ -897,25 +856,21 @@ void free_all_resources(void) {
 
 // Funzione che simula il passare del tempo della simulazione
 void simulazione_mensa(void) {
-    struct timespec delay = {
-        .tv_sec  = N_NANO_SECS / 1e9,
-        .tv_nsec = N_NANO_SECS % (long)1e9
-    };
     int clock = 0;
     int day = 1;
 
     do {
-        if(clock == 0) {
+        if(IS_CLOCK_TIME(00, 00, clock)) {
             LOG_RSP("(%02d:%02d) Nuovo giorno!", clock / 60, clock % 60);
         }
 
-        if(clock / 60 == 7 && clock % 60 == 0) {
+        if(IS_CLOCK_TIME(07, 00, clock)) {
             LOG_RSP("(%02d:%02d) Tutti gli OPERATORI si rechino al lavoro!", clock / 60, clock % 60);
             shmem_write(&(int){SSTATUS_START_DAY}, 1, sizeof(int), &shmem_sstatus);
             kill(-pgid_operatori, SIG_EVENTO_MENSA);
         }
 
-        if(clock / 60 == 10 && clock % 60 == 0) {
+        if(IS_CLOCK_TIME(10, 00, clock)) {
             LOG_RSP("(%02d:%02d) Apertura della mensa. Arrivano gli UTENTI!", clock / 60, clock % 60);
             shmem_write(&(int){SSTATUS_OPEN}, 1, sizeof(int), &shmem_sstatus);
             kill(-pgid_operatori, SIG_EVENTO_MENSA);
@@ -927,7 +882,7 @@ void simulazione_mensa(void) {
             //LOG_RSP("(%02d:%02d) Effettuato refill nelle stazioni PRIMI e SECONDI!" , clock / 60, clock % 60);
         }
 
-        if(clock / 60 == 18 && clock % 60 == 0) {
+        if(IS_CLOCK_TIME(20, 30, clock)) {
             LOG_RSP("(%02d:%02d) Chiusura della mensa. Tutti gli OPERATORI lascino le postazioni!", clock / 60, clock % 60);
             shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
             kill(-pgid_operatori, SIG_EVENTO_MENSA);
@@ -941,7 +896,7 @@ void simulazione_mensa(void) {
             clock = 0;
         }
 
-        nanosleep(&delay, NULL);
+        sleep_ns(N_NANO_SECS);
     } while(day <= SIM_DURATION);
 }
 
@@ -957,24 +912,16 @@ int main(int argc, char *argv[]) {
     // -- INIZIALIZZAZIONI PRELIMINARI --
     atexit(free_all_resources);
 
-    struct sigaction sa;
-
-    sa.sa_handler = handle_signal;
-    sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
-
-    sigaction(SIGINT, &sa, NULL);
-    sigaction(SIGTERM, &sa, NULL);
-    sigaction(SIGTSTP, &sa, NULL);
-    sigaction(SIGQUIT, &sa, NULL);
-    sigaction(SIGHUP, &sa, NULL);
-    sigaction(SIGSEGV, &sa, NULL);
-    sigaction(SIGBUS, &sa, NULL);
-    sigaction(SIGABRT, &sa, NULL);
-    sigaction(SIG_FIGLIO_INT, &sa, NULL);
-
-    sa.sa_handler = SIG_IGN;
-    sigaction(SIGPIPE, &sa, NULL);
+    handle_signal(SIGINT, signal_handler);
+    handle_signal(SIGTERM, signal_handler);
+    handle_signal(SIGTSTP, signal_handler);
+    handle_signal(SIGQUIT, signal_handler);
+    handle_signal(SIGHUP, signal_handler);
+    handle_signal(SIGSEGV, signal_handler);
+    handle_signal(SIGBUS, signal_handler);
+    handle_signal(SIGABRT, signal_handler);
+    handle_signal(SIG_FIGLIO_INT, signal_handler);
+    handle_signal(SIGPIPE, SIG_IGN);
 
     srand(time(NULL) ^ getpid());
 

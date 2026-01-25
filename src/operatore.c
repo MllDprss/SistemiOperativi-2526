@@ -1,5 +1,3 @@
-#define _GNU_SOURCE
-
 #include <utility.h>
 #include <stazione_distribuzione.h>
 
@@ -16,7 +14,7 @@ shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
 
 volatile int sim_status = -1;
 
-void handle_signal(int sig) {
+void signal_handler(int sig) {
     (void)sig;
 
     shmem_read((void *)&sim_status, 1, sizeof(int), &shmem_sstatus);
@@ -28,13 +26,7 @@ void termina_processo(void) {
 }
 
 int main(int argc, char *argv[]) {
-    struct sigaction sa;
-
-    sa.sa_handler = handle_signal;
-    sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
-
-    sigaction(SIG_EVENTO_MENSA, &sa, NULL);
+    handle_signal(SIG_EVENTO_MENSA, signal_handler);
 
     srand(time(NULL) ^ getpid());
 
@@ -137,17 +129,16 @@ int main(int argc, char *argv[]) {
                 }
 
                 while(sim_status == SSTATUS_OPEN) {
-                    LOG_OPR("Attendo che arrivi un UTENTE alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+                    //LOG_OPR("Attendo che arrivi un UTENTE alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
                     pid_t pid_servito = -1;
                     if(!mqueue_receive(id_mqueue_utenti, MQUEUE_TYPE_STD_USER_ARRIVED, &pid_servito, sizeof(pid_t))) {
                         LOG_OPR("Non ci sono piu' utenti in coda!");
                         break;
                     }
 
-                    mqueue_send(id_mqueue_utenti, pid_servito, &posto_assegnato, sizeof(int));
-
                     LOG_OPR("Si e' presentato l'utente %d!", pid_servito);
-                    //kill(pid_servito, SIGCONT);
+
+                    mqueue_send(id_mqueue_utenti, pid_servito, &posto_assegnato, sizeof(int));
 
                     sem_lock(stazioni[stazione_assegnata].id_sem_srvc_utenti, posto_assegnato);
                     LOG_OPR("L'utente %d e' andato via!", pid_servito);

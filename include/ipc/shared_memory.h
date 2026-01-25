@@ -33,6 +33,7 @@ typedef enum {
 
 shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, shmem_seg *shm);
 shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm);
+shmerr_t shmem_get_ro(const char *key_path, char key_id, shmem_seg *shm);
 shmerr_t shmem_write(const void *data, size_t n, size_t size, shmem_seg *shm);
 shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm);
 shmerr_t shmem_destroy(shmem_seg *shm);

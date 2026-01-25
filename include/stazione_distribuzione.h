@@ -31,6 +31,36 @@ typedef enum {
     ) \
 )
 
+#define GET_MQUEUE_UTENTI_FTOK_ID(s) ( \
+    (s) == PRIMI ? ID_MQUEUE_UTENTI_PRIMI : ( \
+        (s) == SECONDI ? ID_MQUEUE_UTENTI_SECONDI : ( \
+            (s) == DESSERT ? ID_MQUEUE_UTENTI_DESSERT : ( \
+                (s) == CASSA ? ID_MQUEUE_UTENTI_CASSA : -1 \
+            ) \
+        ) \
+    ) \
+)
+
+#define GET_SEM_SEATS_OPERATORI_FTOK_ID(s) ( \
+    (s) == PRIMI ? ID_SEM_SEATS_OPERATORI_PRIMI : ( \
+        (s) == SECONDI ? ID_SEM_SEATS_OPERATORI_SECONDI : ( \
+            (s) == DESSERT ? ID_SEM_SEATS_OPERATORI_DESSERT : ( \
+                (s) == CASSA ? ID_SEM_SEATS_OPERATORI_CASSA : -1 \
+            ) \
+        ) \
+    ) \
+)
+
+#define GET_SEM_SRVC_UTENTI_FTOK_ID(s) ( \
+    (s) == PRIMI ? ID_SEM_SRVC_UTENTI_PRIMI : ( \
+        (s) == SECONDI ? ID_SEM_SRVC_UTENTI_SECONDI : ( \
+            (s) == DESSERT ? ID_SEM_SRVC_UTENTI_DESSERT : ( \
+                (s) == CASSA ? ID_SEM_SRVC_UTENTI_CASSA : -1 \
+            ) \
+        ) \
+    ) \
+)
+
 typedef struct {
     TipoStazione tipo;
     int tempo_medio_servizio; //AVG_SRVC_*

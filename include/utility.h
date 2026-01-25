@@ -10,7 +10,6 @@
 #include <signal.h>
 #include <sys/wait.h>
 
-
 // --- MACRO GLOBALI ---
 // Lunghezza massima di una linea nel file .conf
 #define MAX_LINE_LEN 256
@@ -83,6 +82,17 @@
 #define SIG_EVENTO_MENSA SIGUSR1
 #define SIG_FIGLIO_INT   SIGUSR2
 
+// --- COMUNICAZIONE UTENTE OPERATORE ---
+typedef struct UserRequest {
+    pid_t user_pid;
+    int filter;
+    int plate;
+} UserRequest;
+
+typedef struct OperatorResponse {
+    int available;
+    int id_sem;
+} OperatorResponse;
 
 // --- UTILITÀ STATISTICHE ---
 // Struct delle statistiche
@@ -140,7 +150,6 @@ void aggiornamento_statistiche(Statistiche *stat);
 void azzeramento_statistiche_giornaliere(Statistiche *stat);
 void stampa_statistiche(Statistiche *stat, FILE *file_stat);
 
-
 // --- UTILITÀ GENERALI ---
 // Funzioni per convertire stringhe in numeri interi/reali
 int string_to_int(const char *s, int *i);
@@ -148,5 +157,11 @@ int string_to_real(const char *s, double *d);
 
 // Funzione per generare un numero casuale nell'intervallo (%) del valore specificato
 int genera_valore_intervallo(int val, int percent);
+
+// Funzione per semplificare lo sleep in nanosecondi
+void sleep_ns(time_t ns);
+
+// Funzione per semplificare gestione dei segnali
+void handle_signal(int sig, void (*handler)(int));
 
 #endif //__UTILITY_H__

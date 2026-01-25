@@ -92,6 +92,46 @@ shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
     return SHM_SUCCESS;
 }
 
+shmerr_t shmem_get_ro(const char *key_path, char key_id, shmem_seg *shm) {
+    if(!key_path || !shm) {
+        return SHM_GENERIC_ERR;
+    }
+
+    key_t shmem_key = ftok(key_path, key_id);
+    if(shmem_key == -1) {
+        return SHM_KEYGEN_ERR;
+    }
+
+    shm->id = shmget(shmem_key, 1, SHM_RDONLY);
+    if(shm->id == -1) {
+        return SHM_CREATE_ERR;
+    }
+
+    key_t sem_key = ftok(key_path, key_id + 100);
+    if(sem_key == -1) {
+        return SHM_KEYGEN_ERR;
+    }
+
+    shm->id_sem = semget(sem_key, 1, 0);
+    if(shm->id_sem == -1) {
+        return SHM_SEM_CREATE_ERR;
+    }
+
+    shm->segment = shmat(shm->id, NULL, 0);
+    if(shm->segment == (void *)-1) {
+        return SHM_ATTACH_ERR;
+    }
+
+    struct shmid_ds buf;
+    if(shmctl(shm->id, IPC_STAT, &buf) == -1) {
+        return SHM_GET_INFO_ERR;
+    }
+
+    shm->size = buf.shm_segsz;
+
+    return SHM_SUCCESS;
+}
+
 shmerr_t shmem_write(const void *data, size_t n, size_t size, shmem_seg *shm) {
     if(!data || n == 0 || size == 0 || !shm) {
         return SHM_GENERIC_ERR;

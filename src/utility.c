@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+
 #include <utility.h>
 
 #include <time.h>
@@ -160,4 +162,23 @@ int genera_valore_intervallo(int val, int percent) {
 
     // 0 <> 32.000 % (valp + 1 - valn) = 0 <> (valp - valn) + valn = valn <> valp
     return rand() % (valp + 1 - valn) + valn;
+}
+
+void sleep_ns(time_t ns) {
+    struct timespec delay = {
+        .tv_sec  = ns / 1e9,
+        .tv_nsec = ns % (long)1e9
+    };
+
+    nanosleep(&delay, NULL);
+}
+
+void handle_signal(int sig, void (*handler)(int)) {
+    struct sigaction sa;
+
+    sa.sa_handler = handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+
+    sigaction(sig, &sa, NULL);
 }
