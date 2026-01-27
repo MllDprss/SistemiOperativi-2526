@@ -18,44 +18,44 @@
 #define MIN_DISHES_DESSERT 1
 
 typedef enum {
-    NESSUNA = -1, PRIMI = 0, SECONDI = 1, DESSERT = 2, CASSA = 3
+    TS_PRIMI = 0, TS_SECONDI = 1, TS_DESSERT = 2, TS_CASSA = 3, TS_NESSUNA = 99
 } TipoStazione;
 
 #define STAZIONE_TO_STR(s) ( \
-    (s) == PRIMI ? "PRIMI" : ( \
-        (s) == SECONDI ? "SECONDI" : ( \
-            (s) == DESSERT ? "DESSERT" : ( \
-                (s) == CASSA ? "CASSA" : "NESSUNA" \
+    (s) == TS_PRIMI ? "PRIMI" : ( \
+        (s) == TS_SECONDI ? "SECONDI" : ( \
+            (s) == TS_DESSERT ? "DESSERT" : ( \
+                (s) == TS_CASSA ? "CASSA" : "NESSUNA" \
             ) \
         ) \
     ) \
 )
 
 #define GET_MQUEUE_UTENTI_FTOK_ID(s) ( \
-    (s) == PRIMI ? ID_MQUEUE_UTENTI_PRIMI : ( \
-        (s) == SECONDI ? ID_MQUEUE_UTENTI_SECONDI : ( \
-            (s) == DESSERT ? ID_MQUEUE_UTENTI_DESSERT : ( \
-                (s) == CASSA ? ID_MQUEUE_UTENTI_CASSA : -1 \
+    (s) == TS_PRIMI ? ID_MQUEUE_UTENTI_PRIMI : ( \
+        (s) == TS_SECONDI ? ID_MQUEUE_UTENTI_SECONDI : ( \
+            (s) == TS_DESSERT ? ID_MQUEUE_UTENTI_DESSERT : ( \
+                (s) == TS_CASSA ? ID_MQUEUE_UTENTI_CASSA : -1 \
             ) \
         ) \
     ) \
 )
 
 #define GET_SEM_SEATS_OPERATORI_FTOK_ID(s) ( \
-    (s) == PRIMI ? ID_SEM_SEATS_OPERATORI_PRIMI : ( \
-        (s) == SECONDI ? ID_SEM_SEATS_OPERATORI_SECONDI : ( \
-            (s) == DESSERT ? ID_SEM_SEATS_OPERATORI_DESSERT : ( \
-                (s) == CASSA ? ID_SEM_SEATS_OPERATORI_CASSA : -1 \
+    (s) == TS_PRIMI ? ID_SEM_SEATS_OPERATORI_PRIMI : ( \
+        (s) == TS_SECONDI ? ID_SEM_SEATS_OPERATORI_SECONDI : ( \
+            (s) == TS_DESSERT ? ID_SEM_SEATS_OPERATORI_DESSERT : ( \
+                (s) == TS_CASSA ? ID_SEM_SEATS_OPERATORI_CASSA : -1 \
             ) \
         ) \
     ) \
 )
 
 #define GET_SEM_SRVC_UTENTI_FTOK_ID(s) ( \
-    (s) == PRIMI ? ID_SEM_SRVC_UTENTI_PRIMI : ( \
-        (s) == SECONDI ? ID_SEM_SRVC_UTENTI_SECONDI : ( \
-            (s) == DESSERT ? ID_SEM_SRVC_UTENTI_DESSERT : ( \
-                (s) == CASSA ? ID_SEM_SRVC_UTENTI_CASSA : -1 \
+    (s) == TS_PRIMI ? ID_SEM_SRVC_UTENTI_PRIMI : ( \
+        (s) == TS_SECONDI ? ID_SEM_SRVC_UTENTI_SECONDI : ( \
+            (s) == TS_DESSERT ? ID_SEM_SRVC_UTENTI_DESSERT : ( \
+                (s) == TS_CASSA ? ID_SEM_SRVC_UTENTI_CASSA : -1 \
             ) \
         ) \
     ) \
