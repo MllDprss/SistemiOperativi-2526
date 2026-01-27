@@ -72,7 +72,7 @@ int get_clock_hours(const SimClock *clock) {
         return -1;
     }
 
-    return (clock->clock / (clock->ns_in_min * 60));
+    return (clock->clock / (clock->ns_in_min * 60)) % 24;
 }
 
 void inizializzazione_statistiche(Statistiche *stat){

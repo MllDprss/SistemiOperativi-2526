@@ -5,7 +5,7 @@
 #include <ipc/semaphores.h>
 #include <ipc/shared_memory.h>
 
-TipoStazione stazione_assegnata = NESSUNA;
+TipoStazione stazione_assegnata = TS_NESSUNA;
 char *ftok_file_path = NULL;
 
 Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
@@ -36,7 +36,7 @@ int main(int argc, char *argv[]) {
     }
 
     ftok_file_path = argv[1];
-    if(!string_to_int(argv[2], &stazione_assegnata)) {
+    if(!string_to_int(argv[2], (int *)&stazione_assegnata)) {
         LOG_ERROR("OPERATORE", "Codice della stazione assegnata non valido!");
         exit(EXIT_FAILURE);
     }
@@ -130,18 +130,63 @@ int main(int argc, char *argv[]) {
 
                 while(sim_status == SSTATUS_OPEN) {
                     //LOG_OPR("Attendo che arrivi un UTENTE alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-                    pid_t pid_servito = -1;
-                    if(!mqueue_receive(id_mqueue_utenti, MQUEUE_TYPE_STD_USER_ARRIVED, &pid_servito, sizeof(pid_t))) {
+                    UserRequest request;
+                    if(!mqueue_receive(id_mqueue_utenti, MQUEUE_TYPE_STD_USER_ARRIVED, &request, sizeof(UserRequest))) {
                         LOG_OPR("Non ci sono piu' utenti in coda!");
                         break;
                     }
 
-                    LOG_OPR("Si e' presentato l'utente %d!", pid_servito);
+                    LOG_OPR("Si e' presentato l'utente %d!", request.user_pid);
 
-                    mqueue_send(id_mqueue_utenti, pid_servito, &posto_assegnato, sizeof(int));
+                    if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+                        LOG_ERROR("OPERATORE", "Impossibile leggere la memoria condivisa delle stazioni!");
+                        termina_processo();
+                    }
+
+                    OperatorResponse response;
+                    if(stazione_assegnata == TS_CASSA) {
+                        response.price = 0;
+
+                        if(request.menu.primo != -1) {
+                            response.price += stazioni[TS_CASSA].prezzo_primi;
+                        }
+                        if(request.menu.secondo != -1) {
+                            response.price += stazioni[TS_CASSA].prezzo_secondi;
+                        }
+                        if(request.menu.dolce != -1 || request.menu.caffe != -1) {
+                            response.price += stazioni[TS_CASSA].prezzo_dessert;
+                        }
+
+                        response.id_sem = posto_assegnato;
+                    } else {
+                        int qt = -1;
+                        if(stazione_assegnata == TS_PRIMI) {
+                            qt = stazioni[stazione_assegnata].quant[request.menu.primo];
+                        } else if(stazione_assegnata == TS_SECONDI) {
+                            qt = stazioni[stazione_assegnata].quant[request.menu.secondo];
+                        } else if(stazione_assegnata == TS_DESSERT) {
+                            if(request.filter == FP_DOLCE) {
+                                qt = stazioni[stazione_assegnata].quant_dolci[request.menu.dolce];
+                            } else {
+                                qt = stazioni[stazione_assegnata].quant_caffe[request.menu.caffe];
+                            }
+                        }
+
+                        LOG_ERROR("DEBUG", "Stazione %s Quantita' %d!", STAZIONE_TO_STR(stazione_assegnata), qt);
+
+                        if(qt == 0) {
+                            response.available = 0;
+                            response.id_sem = -1;
+                        } else {
+                            response.available = 1;
+                            response.id_sem = posto_assegnato;
+                        }
+                    }
+
+                    mqueue_send(id_mqueue_utenti, request.user_pid, &response, sizeof(OperatorResponse));
 
                     sem_lock(stazioni[stazione_assegnata].id_sem_srvc_utenti, posto_assegnato);
-                    LOG_OPR("L'utente %d e' andato via!", pid_servito);
+                    LOG_OPR("L'utente %d e' andato via!", request.user_pid);
                 }
                 break;
         }

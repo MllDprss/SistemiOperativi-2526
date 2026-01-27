@@ -83,14 +83,29 @@
 #define SIG_FIGLIO_INT   SIGUSR2
 
 // --- COMUNICAZIONE UTENTE OPERATORE ---
+typedef struct MenuScelto {
+    int primo, secondo, dolce, caffe;
+} MenuScelto;
+
+typedef enum FiltroPiatto {
+    FP_TUTTI = 0,
+    FP_PRIMO,
+    FP_SECONDO,
+    FP_DOLCE,
+    FP_CAFFE
+} FiltroPiatto;
+
 typedef struct UserRequest {
     pid_t user_pid;
-    int filter;
-    int plate;
+    FiltroPiatto filter;
+    MenuScelto menu;
 } UserRequest;
 
 typedef struct OperatorResponse {
-    int available;
+    union {
+        int available;
+        double price;
+    };
     int id_sem;
 } OperatorResponse;
 
