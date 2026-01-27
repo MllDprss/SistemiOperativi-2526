@@ -94,6 +94,19 @@ typedef struct OperatorResponse {
     int id_sem;
 } OperatorResponse;
 
+// --- UTILITA' CLOCK ---
+typedef struct SimClock {
+    time_t clock;
+    int day;
+    int ns_in_min;
+} SimClock;
+
+int compare_clock_time(const SimClock *clock, int hh, int mm);
+int in_range_clock_time(const SimClock *clock, int mm, int shh, int smm, int ehh, int emm);
+void step_clock_time(SimClock *clock);
+int get_clock_minutes(const SimClock *clock);
+int get_clock_hours(const SimClock *clock);
+
 // --- UTILITÀ STATISTICHE ---
 // Struct delle statistiche
 typedef struct {

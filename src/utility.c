@@ -2,7 +2,78 @@
 
 #include <utility.h>
 
-#include <time.h>
+// Confronta il clock corrente con un orario specifico (hh:mm)
+// Ritorna: -1 se clock < hh:mm, 0 se uguale, 1 se clock > hh:mm
+int compare_clock_time(const SimClock *clock, int hh, int mm) {
+    if(!clock) {
+        return 0;
+    }
+
+    // Converti hh:mm in nanosecondi dalla mezzanotte
+    time_t target_time = (hh * 60 + mm) * clock->ns_in_min;
+
+    if(clock->clock > target_time) {
+        return 1;
+    } else if(clock->clock < target_time) {
+        return -1;
+    }
+
+    return 0;
+}
+
+// Verifica se il clock è in un range temporale e se è multiplo di mm minuti
+// mm: controllo multiplo di minuti (es: ogni 10 minuti)
+// shh:smm - ehh:emm: range orario di inizio e fine
+int in_range_clock_time(const SimClock *clock, int mm, int shh, int smm, int ehh, int emm) {
+    if(!clock) {
+        return 0;
+    }
+
+    // Verifica se siamo nel range orario
+    if(compare_clock_time(clock, shh, smm) < 0 || compare_clock_time(clock, ehh, emm) > 0) {
+        return 0;
+    }
+
+    // Verifica se siamo su un multiplo di mm minuti
+    time_t minutes_from_midnight = clock->clock / clock->ns_in_min;
+    return (minutes_from_midnight % mm) == 0;
+}
+
+// Avanza il clock di un minuto simulato, gestendo il cambio giorno
+void step_clock_time(SimClock *clock) {
+    if(!clock) {
+        return;
+    }
+
+    // Dormi per il tempo necessario
+    sleep_ns(clock->ns_in_min);
+
+    // Incrementa il clock di un minuto
+    clock->clock += clock->ns_in_min;
+
+    // Gestisci il cambio giorno (24 ore = 1440 minuti)
+    time_t nanoseconds_per_day = 24 * 60 * clock->ns_in_min;
+    if(clock->clock >= nanoseconds_per_day) {
+        clock->clock = clock->clock % nanoseconds_per_day;
+        clock->day++;
+    }
+}
+
+int get_clock_minutes(const SimClock *clock) {
+    if(!clock) {
+        return -1;
+    }
+
+    return (clock->clock / clock->ns_in_min) % 60;
+}
+
+int get_clock_hours(const SimClock *clock) {
+    if(!clock) {
+        return -1;
+    }
+
+    return (clock->clock / (clock->ns_in_min * 60));
+}
 
 void inizializzazione_statistiche(Statistiche *stat){
     stat->num_utenti_serviti_tot = 0;
