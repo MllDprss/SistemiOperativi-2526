@@ -35,7 +35,7 @@ int mqueue_send(int id, long type, const void *payload, size_t psize) {
         return 0;
     }
 
-    if(psize == 0 || psize > MAX_PAYLOAD_LEN) {
+    if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
         return 0;
     }
 
@@ -52,7 +52,7 @@ int mqueue_receive(int id, long type, void *payload, size_t psize) {
         return 0;
     }
 
-    if(psize == 0 || psize > MAX_PAYLOAD_LEN) {
+    if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
         return 0;
     }
 

@@ -4,11 +4,11 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define MAX_PAYLOAD_LEN 256
+#define MQUEUE_MAX_PAYLOAD_LEN 256
 
 struct mqueue_buf {
     long type;
-    uint8_t payload[MAX_PAYLOAD_LEN];
+    uint8_t payload[MQUEUE_MAX_PAYLOAD_LEN];
 };
 
 int mqueue_create(const char *key_path, char key_id);
