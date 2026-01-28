@@ -5,24 +5,271 @@
 #include <ipc/semaphores.h>
 #include <ipc/shared_memory.h>
 
-TipoStazione stazione_assegnata = TS_NESSUNA;
+// --- GLOBALI ---
+volatile int stato_simulazione = -1;
+
 char *ftok_file_path = NULL;
 
 Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
+
+TipoStazione stazione_assegnata = TS_NESSUNA;
+
+int posto_assegnato = -1;
+
+// --- RISORSE IPC ---
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
 
-volatile int sim_status = -1;
+int id_mqueue_utenti = -1;
+int id_mqueue_operatori = -1;
 
+int id_sem_ctrl_operatori = -1;
+int id_sem_srvc_utenti = -1;
+int id_sem_seats_operatori = -1;
+
+// --- ENUM ---
+// Enum usata per gli errori di processa_richiesta
+typedef enum {
+    PR_SUCCESS = 0,
+    PR_EMPTY_QUEUE,
+    PR_ERROR
+} prerr_t;
+
+// --- FUNZIONI ---
 void signal_handler(int sig) {
     (void)sig;
 
-    shmem_read((void *)&sim_status, 1, sizeof(int), &shmem_sstatus);
+    shmem_read((void *)&stato_simulazione, 1, sizeof(int), &shmem_sstatus);
 }
 
 void termina_processo(void) {
     kill(getppid(), SIG_FIGLIO_INT);
     exit(EXIT_FAILURE);
+}
+
+int load_ipc_resources(void) {
+    id_mqueue_utenti = mqueue_get(ftok_file_path, GET_MQUEUE_UTENTI_FTOK_ID(stazione_assegnata));
+    if(id_mqueue_utenti == -1) {
+        LOG_ERROR("OPERATORE", "Impossibile ottenere la coda degli UTENTI della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 0;
+    }
+
+    id_mqueue_operatori = mqueue_get(ftok_file_path, GET_MQUEUE_OPERATORI_FTOK_ID(stazione_assegnata));
+    if(id_mqueue_operatori == -1) {
+        LOG_ERROR("OPERATORE", "Impossibile ottenere la coda degli OPERATORI della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 0;
+    }
+
+    id_sem_srvc_utenti = sem_get(ftok_file_path, GET_SEM_SRVC_UTENTI_FTOK_ID(stazione_assegnata));
+    if(id_sem_srvc_utenti == -1) {
+        LOG_ERROR("OPERATORE", "Impossibile ottenere il semaforo servizio UTENTI della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 0;
+    }
+
+    id_sem_seats_operatori = sem_get(ftok_file_path, GET_SEM_SEATS_OPERATORI_FTOK_ID(stazione_assegnata));
+    if(id_sem_seats_operatori == -1) {
+        LOG_ERROR("OPERATORE", "Impossibile ottenere il semaforo postazioni di lavoro della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 0;
+    }
+
+    if(shmem_get(ftok_file_path, ID_SHMEM_SSTATUS, &shmem_sstatus) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile ottenere il segmento di memoria dello stato della simulazione!");
+        return 0;
+    }
+    if(shmem_get(ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile ottenere il segmento di memoria delle stazioni!");
+        return 0;
+    }
+
+    if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile leggere dal segmento di memoria delle stazioni!");
+        return 0;
+    }
+
+    return 1;
+}
+
+int assegna_posto_lavoro(int posto) {
+    semerr_t semerr = sem_lock_nowait(id_sem_seats_operatori, posto);
+
+    if(semerr == SEM_SUCCESS) {
+        posto_assegnato = posto;
+    } else if(semerr == SEM_ZERO_VAL_ERR) {
+        LOG_OPR("Postazione occupata, passo alla prossima!");
+    } else {
+        LOG_ERROR("OPERATORE", "Impossibile bloccare il semaforo delle postazioni di lavoro della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 0;
+    }
+
+    return 1;
+}
+
+int cerca_posto_lavoro(void) {
+    posto_assegnato = -1;
+
+    LOG_OPR("Cerco un posto disponibile nella stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+
+    for(int k = 0; k < stazioni[stazione_assegnata].posti_lavoro_totali && posto_assegnato == -1; k++) {
+        if(!assegna_posto_lavoro(k)) {
+            return 0;
+        }
+    }
+
+    if(posto_assegnato != -1) {
+        LOG_OPR("Ho preso posizione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+    } else {
+        LOG_OPR("Tutte le postazioni, alla stazione %s, sono occupate, mi metto in attesa!", STAZIONE_TO_STR(stazione_assegnata));
+    }
+
+    return 1;
+}
+
+int decisione_pausa(void) {
+    if((rand() % 100) >= 30) {
+        return 1;
+    }
+
+    LOG_OPR("Vado in pausa dalla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+
+    int operatori_attivi = 0;
+    for(int i = 0; i < stazioni[stazione_assegnata].posti_lavoro_totali; i++) {
+        semerr_t semerr = sem_lock_nowait(id_sem_seats_operatori, i);
+
+        if(semerr == SEM_ZERO_VAL_ERR) {
+            // Non riesce a fare la lock -> la postazione e' occupata
+            operatori_attivi++;
+        } else if(semerr == SEM_SUCCESS) {
+            // Rilascia immediatamente il semaforo
+            if(sem_release(id_sem_seats_operatori, i) != SEM_SUCCESS) {
+                LOG_ERROR("OPERATORE", "Impossibile rilasciare il semaforo delle postazioni di lavoro della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+                return 0;
+            }
+        } else {
+            LOG_ERROR("OPERATORE", "Impossibile bloccare il semaforo delle postazioni di lavoro della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+            return 0;
+        }
+    }
+
+    if(operatori_attivi <= 1) {
+        LOG_OPR("Non posso andare in pausa perche' ci sono solo io alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 1;
+    }
+
+    if(sem_release(id_sem_seats_operatori, posto_assegnato) != SEM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile rilasciare il semaforo delle postazioni di lavoro della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 0;
+    }
+
+    if(mqueue_send(id_mqueue_operatori, MQUEUE_TYPE_POSTO_LAVORO_DISPONIBILE, &posto_assegnato, sizeof(int)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile inviare messaggio nella coda degli OPERATORI della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 0;
+    }
+
+    posto_assegnato = -1;
+
+    sleep_ns(genera_valore_intervallo(15 * 60, 30));
+
+    return 1;
+}
+
+prerr_t processa_richiesta(UserRequest *request) {
+    mqerr_t mqerr = mqueue_receive(id_mqueue_utenti, MQUEUE_TYPE_STD_USER_ARRIVED, request, sizeof(UserRequest));
+    if(mqerr == MQUEUE_INT_ERR) {
+        LOG_OPR("Non ci sono piu' utenti da servire!");
+        return PR_EMPTY_QUEUE;
+    } else if(mqerr != MQUEUE_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile ricevere la richiesta dell'utente dalla coda messaggi!");
+        return PR_ERROR;
+    }
+
+    char *nome_piatto = NULL;
+    if(stazione_assegnata == TS_PRIMI) {
+        nome_piatto = stazioni[stazione_assegnata].piatti[request->menu.primo];
+    } else if(stazione_assegnata == TS_SECONDI) {
+        nome_piatto = stazioni[stazione_assegnata].piatti[request->menu.secondo];
+    } else if(stazione_assegnata == TS_DESSERT) {
+        if(request->filter == FP_DOLCE) {
+            nome_piatto = stazioni[stazione_assegnata].dolci[request->menu.dolce];
+        } else {
+            nome_piatto = stazioni[stazione_assegnata].caffe[request->menu.caffe];
+        }
+    }
+
+    if(stazione_assegnata == TS_CASSA) {
+        LOG_OPR("Si e' presentato l'utente %d alla %s!", request->user_pid, STAZIONE_TO_STR(stazione_assegnata));
+    } else {
+        LOG_OPR("Si e' presentato l'utente %d alla stazione %s, il quale ha ordinato '%s'!", request->user_pid, STAZIONE_TO_STR(stazione_assegnata), nome_piatto);
+    }
+
+    return PR_SUCCESS;
+}
+
+int invia_risposta(OperatorResponse *response, const UserRequest *request) {
+    if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile leggere dal segmento di memoria delle stazioni!");
+        return 0;
+    }
+
+    if(stazione_assegnata == TS_CASSA) {
+        response->price = 0;
+
+        if(request->menu.primo != -1) {
+            response->price += stazioni[TS_CASSA].prezzo_primi;
+        }
+        if(request->menu.secondo != -1) {
+            response->price += stazioni[TS_CASSA].prezzo_secondi;
+        }
+        if(request->menu.dolce != -1 || request->menu.caffe != -1) {
+            response->price += stazioni[TS_CASSA].prezzo_dessert;
+        }
+
+        response->sem_idx = posto_assegnato;
+
+        stazioni[TS_CASSA].ricavo_totale += response->price;
+    } else {
+        int *quant = NULL;
+
+        if(stazione_assegnata == TS_PRIMI) {
+            quant = &stazioni[stazione_assegnata].quant[request->menu.primo];
+        } else if(stazione_assegnata == TS_SECONDI) {
+            quant = &stazioni[stazione_assegnata].quant[request->menu.secondo];
+        } else if(stazione_assegnata == TS_DESSERT) {
+            if(request->filter == FP_DOLCE) {
+                quant = &stazioni[stazione_assegnata].quant_dolci[request->menu.dolce];
+            } else {
+                quant = &stazioni[stazione_assegnata].quant_caffe[request->menu.caffe];
+            }
+        }
+
+        if(*quant == 0) {
+            response->available = 0;
+            response->sem_idx = -1;
+        } else {
+            response->available = 1;
+            response->sem_idx = posto_assegnato;
+
+            if(*quant > 0) {
+                *quant = *quant - 1;
+            }
+        }
+    }
+
+    if(shmem_write(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile scrivere nel segmento di memoria delle stazioni!");
+        return 0;
+    }
+
+    if(mqueue_send(id_mqueue_utenti, request->user_pid, response, sizeof(OperatorResponse))!= MQUEUE_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile inviare la risposta nella coda di messaggi della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 0;
+    }
+
+    if(sem_lock(id_sem_srvc_utenti, posto_assegnato) != SEM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile bloccare il semaforo servizio utenti stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        return 0;
+    }
+
+    return 1;
 }
 
 int main(int argc, char *argv[]) {
@@ -36,12 +283,13 @@ int main(int argc, char *argv[]) {
     }
 
     ftok_file_path = argv[1];
+
     if(!string_to_int(argv[2], (int *)&stazione_assegnata)) {
         LOG_ERROR("OPERATORE", "Codice della stazione assegnata non valido!");
         exit(EXIT_FAILURE);
     }
 
-    int id_sem_ctrl_operatori = sem_get(ftok_file_path, ID_SEM_CTRL_OPERATORI);
+    id_sem_ctrl_operatori = sem_get(ftok_file_path, ID_SEM_CTRL_OPERATORI);
     if(id_sem_ctrl_operatori == -1) {
         LOG_ERROR("OPERATORE", "Id del semaforo di controllo non valido!");
         exit(EXIT_FAILURE);
@@ -53,148 +301,74 @@ int main(int argc, char *argv[]) {
     }
 
     LOG_OPR("Sono stato correttamente assegnato alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-
-    if(shmem_get(ftok_file_path, ID_SHMEM_SSTATUS, &shmem_sstatus) != SHM_SUCCESS) {
-        LOG_ERROR("OPERATORE", "Impossibile ottenere il segmento di memoria dello stato della simulazione!");
-        exit(EXIT_FAILURE);
-    }
-    if(shmem_get(ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni) != SHM_SUCCESS) {
-        LOG_ERROR("OPERATORE", "Impossibile ottenere il segmento di memoria delle stazioni!");
-        exit(EXIT_FAILURE);
-    }
-    if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
-        LOG_ERROR("OPERATORE", "Impossibile leggere dal segmento di memoria delle stazioni!");
-        exit(EXIT_FAILURE);
-    }
-
     raise(SIGSTOP);
 
-    int posto_assegnato = -1;
-    int posti_lavoro_totali = stazioni[stazione_assegnata].posti_lavoro_totali;
-    int id_sem_seats_operatori = stazioni[stazione_assegnata].id_sem_seats_operatori;
-    int id_mqueue_utenti = stazioni[stazione_assegnata].id_mqueue_utenti;
+    if(!load_ipc_resources()) {
+        termina_processo();
+    }
 
     for(;;) {
         pause();
 
-        if(sim_status == SSTATUS_END_SIM) {
+        if(stato_simulazione == SSTATUS_END_SIM) {
             break;
         }
 
-        if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
-            LOG_ERROR("OPERATORE", "Impossibile leggere dal segmento di memoria delle stazioni!");
-            termina_processo();
+        if(stato_simulazione == SSTATUS_START_DAY) {
+            if(!cerca_posto_lavoro()) {
+                termina_processo();
+            }
         }
 
-        switch(sim_status) {
-            case SSTATUS_START_DAY:
-                LOG_OPR("Cerco un posto disponibile nella stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-
-                for(int k = 0; k < posti_lavoro_totali && posto_assegnato == -1; k++) {
-                    if(sem_lock_nowait(id_sem_seats_operatori, k) == SEM_SUCCESS) {
-                        posto_assegnato = k;
-                    } else {
-                        LOG_OPR("Postazione occupata, passo alla prossima!");
-                    }
-                }
-
-                if(posto_assegnato >= 0) {
-                    LOG_OPR("Ho preso posizione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-                } else {
-                    LOG_OPR("Tutte le postazioni sono occupate, mi metto in attesa!");
-                }
-                break;
-
-            case SSTATUS_END_DAY:
-                if(posto_assegnato >= 0) {
-                    LOG_OPR("Ho lasciato la postazione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-                    if(sem_release(id_sem_seats_operatori, posto_assegnato) != SEM_SUCCESS) {
-                        LOG_ERROR("OPERATORE", "Impossibile incrementare il semaforo controllo postazioni (stazione %s)!", STAZIONE_TO_STR(stazione_assegnata));
-                        termina_processo();
-                    }
-                } else {
-                    LOG_OPR("Me ne torno a casa!");
-                }
-
-                posto_assegnato = -1;
-                break;
-
-            case SSTATUS_OPEN:
-                if(posto_assegnato < 0) {
-                    continue;
-                }
-
-                if(id_mqueue_utenti == -1) {
-                    continue;
-                }
-
-                while(sim_status == SSTATUS_OPEN) {
-                    //LOG_OPR("Attendo che arrivi un UTENTE alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-                    UserRequest request;
-                    if(!mqueue_receive(id_mqueue_utenti, MQUEUE_TYPE_STD_USER_ARRIVED, &request, sizeof(UserRequest))) {
-                        LOG_OPR("Non ci sono piu' utenti in coda!");
+        if(stato_simulazione == SSTATUS_OPEN) {
+            while(stato_simulazione == SSTATUS_OPEN) {
+                if(posto_assegnato == -1) {
+                    int posto = -1;
+                    mqerr_t mqerr = mqueue_receive(id_mqueue_operatori, MQUEUE_TYPE_POSTO_LAVORO_DISPONIBILE, &posto, sizeof(int));
+                    if(mqerr == MQUEUE_INT_ERR) {
                         break;
-                    }
-
-                    LOG_OPR("Si e' presentato l'utente %d!", request.user_pid);
-
-                    if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
-                        LOG_ERROR("OPERATORE", "Impossibile leggere la memoria condivisa delle stazioni!");
+                    }else if(mqerr != MQUEUE_SUCCESS) {
+                        LOG_ERROR("OPERATORE", "Impossibile leggere dalla coda messaggi degli OPERATORI della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
                         termina_processo();
                     }
 
-                    OperatorResponse response;
-                    if(stazione_assegnata == TS_CASSA) {
-                        response.price = 0;
+                    LOG_OPR("Si e' liberato un posto alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
 
-                        if(request.menu.primo != -1) {
-                            response.price += stazioni[TS_CASSA].prezzo_primi;
-                        }
-                        if(request.menu.secondo != -1) {
-                            response.price += stazioni[TS_CASSA].prezzo_secondi;
-                        }
-                        if(request.menu.dolce != -1 || request.menu.caffe != -1) {
-                            response.price += stazioni[TS_CASSA].prezzo_dessert;
-                        }
+                    if(!assegna_posto_lavoro(posto)) {
+                        termina_processo();
+                    }
+                }
 
-                        response.id_sem = posto_assegnato;
-                    } else {
-                        int qt = -1;
-                        if(stazione_assegnata == TS_PRIMI) {
-                            qt = stazioni[stazione_assegnata].quant[request.menu.primo];
-                        } else if(stazione_assegnata == TS_SECONDI) {
-                            qt = stazioni[stazione_assegnata].quant[request.menu.secondo];
-                        } else if(stazione_assegnata == TS_DESSERT) {
-                            if(request.filter == FP_DOLCE) {
-                                qt = stazioni[stazione_assegnata].quant_dolci[request.menu.dolce];
-                            } else {
-                                qt = stazioni[stazione_assegnata].quant_caffe[request.menu.caffe];
-                            }
-                        }
-
-                        LOG_ERROR("DEBUG", "Stazione %s Quantita' %d!", STAZIONE_TO_STR(stazione_assegnata), qt);
-
-                        if(qt == 0) {
-                            response.available = 0;
-                            response.id_sem = -1;
-                        } else {
-                            response.available = 1;
-                            response.id_sem = posto_assegnato;
-                        }
+                UserRequest request;
+                prerr_t prerr = processa_richiesta(&request);
+                if(prerr == PR_ERROR) {
+                    termina_processo();
+                } else if(prerr == PR_EMPTY_QUEUE) {
+                    if(sem_release(id_sem_seats_operatori, posto_assegnato) != SEM_SUCCESS) {
+                        LOG_ERROR("OPERATORE", "Impossibile rilasciare il semaforo di controllo delle postazioni della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+                        termina_processo();
                     }
 
-                    mqueue_send(id_mqueue_utenti, request.user_pid, &response, sizeof(OperatorResponse));
-
-                    sem_lock(stazioni[stazione_assegnata].id_sem_srvc_utenti, posto_assegnato);
-                    LOG_OPR("L'utente %d e' andato via!", request.user_pid);
+                    break;
                 }
-                break;
+
+                OperatorResponse response;
+                if(!invia_risposta(&response, &request)) {
+                    termina_processo();
+                }
+
+                LOG_OPR("L'utente %d ha lasciato la stazione %s!", request.user_pid, STAZIONE_TO_STR(stazione_assegnata));
+
+                if(!decisione_pausa()) {
+                    termina_processo();
+                }
+            }
         }
     }
 
     if(sem_lock(id_sem_ctrl_operatori, 0) != SEM_SUCCESS) {
         LOG_ERROR("OPERATORE", "Impossibile decrementare il semaforo controllo OPERATORI!");
-        termina_processo();
+        exit(EXIT_FAILURE);
     }
 
     LOG_OPR("Sono stato terminato correttamente!");

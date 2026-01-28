@@ -153,6 +153,10 @@ semerr_t sem_lock_nowait(int id, int i) {
     };
 
     if(semop(id, &sops_decremento, 1) == -1) {
+        if(errno == EAGAIN) {
+            return SEM_ZERO_VAL_ERR;
+        }
+
         return SEM_GENERIC_ERR;
     }
 

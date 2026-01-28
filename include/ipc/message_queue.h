@@ -11,10 +11,17 @@ struct mqueue_buf {
     uint8_t payload[MQUEUE_MAX_PAYLOAD_LEN];
 };
 
+// Enum per errori delle code
+typedef enum {
+    MQUEUE_SUCCESS = 0,
+    MQUEUE_INT_ERR,
+    MQUEUE_GENERIC_ERR
+} mqerr_t;
+
 int mqueue_create(const char *key_path, char key_id);
 int mqueue_get(const char *key_path, char key_id);
-int mqueue_send(int id, long type, const void *payload, size_t psize);
-int mqueue_receive(int id, long type, void *payload, size_t psize);
-int mqueue_destroy(int id);
+mqerr_t mqueue_send(int id, long type, const void *payload, size_t psize);
+mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize);
+mqerr_t mqueue_destroy(int id);
 
 #endif // __MESSAGE_QUEUE_H__

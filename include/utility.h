@@ -49,13 +49,18 @@
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
 
 // -- TIPI DI MESSAGGI PER LE CODE --
-#define MQUEUE_TYPE_STD_USER_ARRIVED  0x01
+#define MQUEUE_TYPE_STD_USER_ARRIVED         0x01
+#define MQUEUE_TYPE_POSTO_LAVORO_DISPONIBILE 0x02
 
 // -- IDENTIFICATORI RISORSE IPC PER ftok() --
 #define ID_MQUEUE_UTENTI_PRIMI         0x01
 #define ID_MQUEUE_UTENTI_SECONDI       0x02
 #define ID_MQUEUE_UTENTI_DESSERT       0x03
 #define ID_MQUEUE_UTENTI_CASSA         0x04
+#define ID_MQUEUE_OPERATORI_PRIMI      0x05
+#define ID_MQUEUE_OPERATORI_SECONDI    0x06
+#define ID_MQUEUE_OPERATORI_DESSERT    0x07
+#define ID_MQUEUE_OPERATORI_CASSA      0x08
 
 #define ID_SEM_CTRL_OPERATORI          0x11
 #define ID_SEM_CTRL_UTENTI             0x12
@@ -106,7 +111,7 @@ typedef struct OperatorResponse {
         int available;
         double price;
     };
-    int id_sem;
+    int sem_idx;
 } OperatorResponse;
 
 // --- UTILITA' CLOCK ---

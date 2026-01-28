@@ -60,6 +60,8 @@ status:
 
 clean:
 	rm -rf $(OBJ_DIR)/* $(BIN_DIR)/*
+
+free:
 	-ipcrm --all
 	-killall operatore
 	-killall utente

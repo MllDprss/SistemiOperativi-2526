@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include <errno.h>
 #include <sys/msg.h>
 
 int mqueue_create(const char *key_path, char key_id) {
@@ -30,13 +31,13 @@ int mqueue_get(const char *key_path, char key_id) {
     return msgget(key, 0);
 }
 
-int mqueue_send(int id, long type, const void *payload, size_t psize) {
+mqerr_t mqueue_send(int id, long type, const void *payload, size_t psize) {
     if(id == -1 || type <= 0 || !payload) {
-        return 0;
+        return MQUEUE_GENERIC_ERR;
     }
 
     if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
-        return 0;
+        return MQUEUE_GENERIC_ERR;
     }
 
     struct mqueue_buf msg;
@@ -44,33 +45,45 @@ int mqueue_send(int id, long type, const void *payload, size_t psize) {
     msg.type = type;
     memcpy(msg.payload, payload, psize);
 
-    return (msgsnd(id, &msg, psize, 0) != -1);
+    if(msgsnd(id, &msg, psize, 0) == -1) {
+        return MQUEUE_GENERIC_ERR;
+    }
+
+    return MQUEUE_SUCCESS;
 }
 
-int mqueue_receive(int id, long type, void *payload, size_t psize) {
+mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize) {
     if(id == -1 || type <= 0 || !payload) {
-        return 0;
+        return MQUEUE_GENERIC_ERR;
     }
 
     if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
-        return 0;
+        return MQUEUE_GENERIC_ERR;
     }
 
     struct mqueue_buf msg;
 
     if(msgrcv(id, &msg, psize, type, 0) == -1) {
-        return 0;
+        if(errno == EINTR) {
+            return MQUEUE_INT_ERR;
+        }
+
+        return MQUEUE_GENERIC_ERR;
     }
 
     memcpy(payload, msg.payload, psize);
 
-    return 1;
+    return MQUEUE_SUCCESS;
 }
 
-int mqueue_destroy(int id) {
+mqerr_t mqueue_destroy(int id) {
     if(id == -1) {
-        return 0;
+        return MQUEUE_GENERIC_ERR;
     }
 
-    return (msgctl(id, IPC_RMID, NULL) != -1);
+    if(msgctl(id, IPC_RMID, NULL) == -1) {
+        return MQUEUE_GENERIC_ERR;
+    }
+
+    return MQUEUE_SUCCESS;
 }

@@ -1,0 +1,74 @@
+#define TEMPO_PAUSA_MIN 5
+#define PROBABILITA_PAUSA 3
+
+int pause_effettuate = 0
+
+int probabilita_pausa(void) {
+    return (rand() % 100) < PROBABILITA_PAUSA; //0.3
+}
+
+int operatore_attivi_totali(TipoStazione stazione) {
+    int operatori_attivi = 0;
+    
+    for(int i = 0; i < stazioni[stazione].posti_lavoro_totali; i++) {
+        if(sem_lock_nowait(id_sem_seats_operatori, i) != SEM_SUCCESS) {
+            operatori_attivi++;
+        } else {
+            sem_release(id_sem_seats_operatori, i);
+        }
+    }
+    
+    return (operatori_attivi <= 1);
+}
+
+int operatore_solo(TipoStazione stazione) {
+    int num_postazioni = stazioni[stazione].posti_lavoro_totali;
+    int id_sem = stazioni[stazione].id_sem_seats_operatori;
+    
+    int attivi = operatore_attivi_totali(id_sem, num_postazioni);
+    
+    return (attivi <= 1);
+}
+
+int gestisci_pausa(int *posto_assegnato, int id_sem_seats, int id_sem_mutex) {
+    //Semaforo per l'accesso
+    //sem_lock(id_sem_nome, 0);
+    
+    if(operatore_solo(stazione_assegnata)) {
+        sem_release(id_sem_mutex, 0);
+        return 0;
+    }
+    
+    LOG_OPR("Vado in pausa alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+    
+    sem_release(id_sem_seats, *posto_assegnato);
+    *posto_assegnato = -1;
+    
+    //Aggiorna statistiche
+    aggiorna_statistiche_pausa();
+    pause_effettuate++;
+    
+    //Rilascia il semaforo
+    //sem_release(id_sem_nome, 0);
+    
+    //Tempo di pausa (es. 5 minuti ± 30%)
+    int tempo_pausa = genera_valore_intervallo(TEMPO_PAUSA_BASE_MIN * 60, 30);
+    
+    // Converti in nanosecondi di simulazione
+    if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) == SHM_SUCCESS) {
+        //sleep_ns(tempo_pausa * N_NANO_SECS);  //Non so se la conversione va bene
+    }
+    
+    LOG_OPR("Torno dalla pausa!");
+    return 1;
+}
+
+//dentro il main
+if(probabilita_pausa() && pause_effettuate < max_pause) {
+    if(gestisci_pausa(&posto_assegnato, id_sem_seats_operatori, id_sem_mutex_pause)) {
+        //Pausa effettuata
+        break;
+    }
+}
+
+//manca l'aggiornamento delle statistiche

@@ -18,7 +18,7 @@
 #define MIN_DISHES_DESSERT 1
 
 typedef enum {
-    TS_PRIMI = 0, TS_SECONDI = 1, TS_DESSERT = 2, TS_CASSA = 3, TS_NESSUNA = 99
+    TS_PRIMI = 0, TS_SECONDI = 1, TS_DESSERT = 2, TS_CASSA = 3, TS_NESSUNA = 4
 } TipoStazione;
 
 #define STAZIONE_TO_STR(s) ( \
@@ -36,6 +36,16 @@ typedef enum {
         (s) == TS_SECONDI ? ID_MQUEUE_UTENTI_SECONDI : ( \
             (s) == TS_DESSERT ? ID_MQUEUE_UTENTI_DESSERT : ( \
                 (s) == TS_CASSA ? ID_MQUEUE_UTENTI_CASSA : -1 \
+            ) \
+        ) \
+    ) \
+)
+
+#define GET_MQUEUE_OPERATORI_FTOK_ID(s) ( \
+    (s) == TS_PRIMI ? ID_MQUEUE_OPERATORI_PRIMI : ( \
+        (s) == TS_SECONDI ? ID_MQUEUE_OPERATORI_SECONDI : ( \
+            (s) == TS_DESSERT ? ID_MQUEUE_OPERATORI_DESSERT : ( \
+                (s) == TS_CASSA ? ID_MQUEUE_OPERATORI_CASSA : -1 \
             ) \
         ) \
     ) \
@@ -66,9 +76,6 @@ typedef struct {
     int tempo_medio_servizio; //AVG_SRVC_*
 
     int posti_lavoro_totali;  //NOF_WK_SEATS_*
-    int id_mqueue_utenti;
-    int id_sem_seats_operatori;
-    int id_sem_srvc_utenti;
 
     // Separazione tra CASSA e PRIMI-SECONDI-DESSERT
     union {
