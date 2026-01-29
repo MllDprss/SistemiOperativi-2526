@@ -21,6 +21,8 @@ COMMON_OBJS=$(addprefix $(OBJ_DIR)/,$(COMMON_SRCS:.c=.o))
 
 MAIN=$(BIN_DIR)/responsabile_mensa
 CONFIG_FILE=$(INPUT_FILE_DIR)/config_dati.conf
+CONFIG_OVERLOAD=$(INPUT_FILE_DIR)/config_overload.conf
+CONFIG_TIMEOUT=$(INPUT_FILE_DIR)/config_timeout.conf
 MENU_FILE=$(INPUT_FILE_DIR)/menu.txt
 TOKEN_KEY_FILE=$(INPUT_FILE_DIR)/token.key
 
@@ -28,9 +30,11 @@ all: debug
 
 $(BIN_DIR):
 	mkdir -p $@
+	mkdir -p output
 
 $(OBJ_DIR):
 	mkdir -p $@
+	mkdir -p output
 
 $(BIN_DIR)/%: $(OBJ_DIR)/%.o $(COMMON_OBJS) | $(BIN_DIR)
 	$(CC) $(CFLAGS) -o $@ $^ -lm
@@ -48,6 +52,12 @@ compile: $(addprefix $(BIN_DIR)/, $(PROCESSES))
 
 run: all
 	$(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_FILE) $(MENU_FILE)
+
+overload: all
+	$(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_OVERLOAD) $(MENU_FILE)
+
+timeout: all
+	$(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_TIMEOUT) $(MENU_FILE)
 
 $(DB):
 	$(DB) --args $(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_FILE) $(MENU_FILE)
