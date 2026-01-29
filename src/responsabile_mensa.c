@@ -1144,6 +1144,7 @@ void simulazione_mensa(void) {
             Statistiche stat_day;
             if(shmem_read(&stat_day, 1, sizeof(Statistiche), &shmem_stat) == SHM_SUCCESS) {
                 stampa_statistiche_giornaliere(&stat_day, clock.day);
+                salva_statistiche_giornaliere_txt("output/statistiche.txt", &stat_day, clock.day);
                 
                 // Azzera statistiche giornaliere per il giorno successivo
                 azzeramento_statistiche_giornaliere(&stat_day);
@@ -1264,13 +1265,14 @@ int main(int argc, char *argv[]) {
     kill(-pgid_utenti, SIGCONT);
 
     LOG_RSP("Inizio simulazione!");
-
+    inizializza_file_output("output/statistiche.txt");
     simulazione_mensa();
         
     // Stampa statistiche finali
     Statistiche stat_finale;
     if(shmem_read(&stat_finale, 1, sizeof(Statistiche), &shmem_stat) == SHM_SUCCESS) {
         stampa_statistiche_finali(&stat_finale, SIM_DURATION);
+        salva_statistiche_finali_txt("output/statistiche.txt", &stat_finale, SIM_DURATION);
     }
 
     // -- FINE SIMULAZIONE --

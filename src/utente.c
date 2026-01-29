@@ -170,7 +170,8 @@ int send_request(UserRequest *request, TipoStazione stazione) {
 
     request->user_pid = getpid();
     request->filter = filter;
-    request->tempo_arrivo = time(NULL);
+    //request->tempo_arrivo = time(NULL);
+    clock_gettime(CLOCK_REALTIME, &request->tempo_arrivo);
 
     if(mqueue_send(id_mqueue_utenti[stazione], MQUEUE_TYPE_STD_USER_ARRIVED, request, sizeof(UserRequest)) != MQUEUE_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile inviare la richiesta nella coda di messaggi della stazione %s!", STAZIONE_TO_STR(stazione));

@@ -229,11 +229,11 @@ void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno){
     double avg_dolci = (stat->num_servizi_dolci_day > 0) ? (stat->tempo_attesa_dolci_day / stat->num_servizi_dolci_day) : 0.0;
     double avg_cassa = (stat->num_servizi_cassa_day > 0) ? (stat->tempo_attesa_cassa_day / stat->num_servizi_cassa_day) : 0.0;
 
-    printf("  Complessivo:         %.2f s\n", avg_day);
-    printf("  Primi:               %.2f s\n", avg_primi);
-    printf("  Secondi:             %.2f s\n", avg_secondi);
-    printf("  Dolci:               %.2f s\n", avg_dolci);
-    printf("  Cassa:               %.2f s\n", avg_cassa);
+    printf("  Complessivo:         %.6f s\n", avg_day);
+    printf("  Primi:               %.6f s\n", avg_primi);
+    printf("  Secondi:             %.6f s\n", avg_secondi);
+    printf("  Dolci:               %.6f s\n", avg_dolci);
+    printf("  Cassa:               %.6f s\n", avg_cassa);
     printf("\n");
 
     printf("--- PIATTI AVANZATI ---\n");
@@ -280,11 +280,11 @@ void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali){
     double avg_dolci = (stat->num_servizi_dolci_tot > 0) ? (stat->tempo_attesa_dolci_totale / stat->num_servizi_dolci_tot) : 0.0;
     double avg_cassa = (stat->num_servizi_cassa_tot > 0) ? (stat->tempo_attesa_cassa_totale / stat->num_servizi_cassa_tot) : 0.0;
 
-    printf("  Complessivo:                    %.2f s\n", avg_tot);
-    printf("  Stazione PRIMI:                 %.2f s\n", avg_primi);
-    printf("  Stazione SECONDI:               %.2f s\n", avg_secondi);
-    printf("  Stazione DESSERT:               %.2f s\n", avg_dolci);
-    printf("  Stazione CASSA:                 %.2f s\n", avg_cassa);
+    printf("  Complessivo:                    %.6f s\n", avg_tot);
+    printf("  Stazione PRIMI:                 %.6f s\n", avg_primi);
+    printf("  Stazione SECONDI:               %.6f s\n", avg_secondi);
+    printf("  Stazione DESSERT:               %.6f s\n", avg_dolci);
+    printf("  Stazione CASSA:                 %.6f s\n", avg_cassa);
     printf("\n");
 
     printf("--- PIATTI DISTRIBUITI (TOTALI) ---\n");
@@ -311,6 +311,136 @@ void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali){
     printf("  Incasso totale:                 %.2f EUR\n", stat->incasso_tot);
     printf("  Incasso medio giornaliero:      %.2f EUR\n", stat->incasso_tot / giorni_totali);
     printf("\n");
+}
+
+void inizializza_file_output(const char *filename) {
+    FILE *f = fopen(filename, "w"); // cancella il contenuto precedente
+    if (f == NULL) {
+        perror("Errore creazione file output");
+        return;
+    }
+    fprintf(f, "--- LOG SIMULAZIONE MENSA ---\n");
+    fclose(f);
+}
+
+void salva_statistiche_giornaliere_txt(const char *filename, const Statistiche *stat, int giorno) {
+    if (!stat) return;
+
+    FILE *f = fopen(filename, "a"); // scrive in coda
+    if (f == NULL) return;
+
+    fprintf(f, "\n");
+    fprintf(f, "========================================\n");
+    fprintf(f, "    STATISTICHE GIORNO %d\n", giorno);
+    fprintf(f, "========================================\n\n");
+
+    fprintf(f, "--- UTENTI ---\n");
+    fprintf(f, "  Utenti serviti:      %d\n", stat->num_utenti_serviti_day);
+    fprintf(f, "  Utenti non serviti:  %d\n", stat->num_utenti_non_serviti_day);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- PIATTI DISTRIBUITI ---\n");
+    fprintf(f, "  Totali:              %d\n", stat->num_piatti_day);
+    fprintf(f, "  Primi:               %d\n", stat->num_primi_piatti_day);
+    fprintf(f, "  Secondi:             %d\n", stat->num_secondi_piatti_day);
+    fprintf(f, "  Dolci/Caffe':        %d\n", stat->num_dolci_day);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- TEMPI DI ATTESA MEDI (OGGI) ---\n");
+    double avg_day = (stat->num_utenti_serviti_day > 0) ? (stat->tempo_attesa_day / stat->num_utenti_serviti_day) : 0.0;
+    double avg_primi = (stat->num_servizi_primi_day > 0) ? (stat->tempo_attesa_primi_day / stat->num_servizi_primi_day) : 0.0;
+    double avg_secondi = (stat->num_servizi_secondi_day > 0) ? (stat->tempo_attesa_secondi_day / stat->num_servizi_secondi_day) : 0.0;
+    double avg_dolci = (stat->num_servizi_dolci_day > 0) ? (stat->tempo_attesa_dolci_day / stat->num_servizi_dolci_day) : 0.0;
+    double avg_cassa = (stat->num_servizi_cassa_day > 0) ? (stat->tempo_attesa_cassa_day / stat->num_servizi_cassa_day) : 0.0;
+
+    fprintf(f, "  Complessivo:         %.6f s\n", avg_day);
+    fprintf(f, "  Primi:               %.6f s\n", avg_primi);
+    fprintf(f, "  Secondi:             %.6f s\n", avg_secondi);
+    fprintf(f, "  Dolci:               %.6f s\n", avg_dolci);
+    fprintf(f, "  Cassa:               %.6f s\n", avg_cassa);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- PIATTI AVANZATI ---\n");
+    fprintf(f, "  Totali:              %d\n", stat->num_piatti_avanzati_day);
+    fprintf(f, "  Primi:               %d\n", stat->num_primi_piatti_avanzati_day);
+    fprintf(f, "  Secondi:             %d\n", stat->num_secondi_piatti_avanzati_day);
+    fprintf(f, "  Dolci:               %d\n", stat->num_dolci_avanzati_day);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- OPERATORI ---\n");
+    fprintf(f, "  Operatori attivi:    %d\n", stat->num_operatori_attivi_day);
+    fprintf(f, "  Pause effettuate:    %d\n", stat->num_pause_day);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- INCASSO ---\n");
+    fprintf(f, "  Incasso giornaliero: %.2f EUR\n", stat->incasso_day);
+    fprintf(f, "\n");
+
+    fclose(f);
+}
+
+void salva_statistiche_finali_txt(const char *filename, const Statistiche *stat, int giorni_totali) {
+    if (!stat || giorni_totali <= 0) return;
+
+    FILE *f = fopen(filename, "a");
+    if (f == NULL) return;
+
+    fprintf(f, "\n");
+    fprintf(f, "========================================\n");
+    fprintf(f, "    STATISTICHE FINALI SIMULAZIONE\n");
+    fprintf(f, "========================================\n\n");
+
+    fprintf(f, "--- UTENTI (TOTALI) ---\n");
+    fprintf(f, "  Utenti serviti:                 %d\n", stat->num_utenti_serviti_tot);
+    fprintf(f, "  Utenti non serviti:             %d\n", stat->num_utenti_non_serviti_tot);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- UTENTI (MEDIA GIORNALIERA) ---\n");
+    fprintf(f, "  Utenti serviti:                 %.2f\n", (double)stat->num_utenti_serviti_tot / giorni_totali);
+    fprintf(f, "  Utenti non serviti:             %.2f\n", (double)stat->num_utenti_non_serviti_tot / giorni_totali);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- TEMPI DI ATTESA MEDI (TUTTA LA SIMULAZIONE) ---\n");
+    
+    double avg_tot = (stat->num_utenti_serviti_tot > 0) ? (stat->tempo_attesa_totale / stat->num_utenti_serviti_tot) : 0.0;
+    double avg_primi = (stat->num_servizi_primi_tot > 0) ? (stat->tempo_attesa_primi_totale / stat->num_servizi_primi_tot) : 0.0;
+    double avg_secondi = (stat->num_servizi_secondi_tot > 0) ? (stat->tempo_attesa_secondi_totale / stat->num_servizi_secondi_tot) : 0.0;
+    double avg_dolci = (stat->num_servizi_dolci_tot > 0) ? (stat->tempo_attesa_dolci_totale / stat->num_servizi_dolci_tot) : 0.0;
+    double avg_cassa = (stat->num_servizi_cassa_tot > 0) ? (stat->tempo_attesa_cassa_totale / stat->num_servizi_cassa_tot) : 0.0;
+
+    fprintf(f, "  Complessivo:                    %.6f s\n", avg_tot);
+    fprintf(f, "  Stazione PRIMI:                 %.6f s\n", avg_primi);
+    fprintf(f, "  Stazione SECONDI:               %.6f s\n", avg_secondi);
+    fprintf(f, "  Stazione DESSERT:               %.6f s\n", avg_dolci);
+    fprintf(f, "  Stazione CASSA:                 %.6f s\n", avg_cassa);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- PIATTI DISTRIBUITI (TOTALI) ---\n");
+    fprintf(f, "  Totali:                         %d\n", stat->num_piatti_tot);
+    fprintf(f, "  Primi:                          %d\n", stat->num_primi_piatti_tot);
+    fprintf(f, "  Secondi:                        %d\n", stat->num_secondi_piatti_tot);
+    fprintf(f, "  Dolci/Caffe':                   %d\n", stat->num_dolci_tot);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- PIATTI AVANZATI (TOTALI) ---\n");
+    fprintf(f, "  Totali:                         %d\n", stat->num_piatti_avanzati_tot);
+    fprintf(f, "  Primi:                          %d\n", stat->num_primi_piatti_avanzati_tot);
+    fprintf(f, "  Secondi:                        %d\n", stat->num_secondi_piatti_avanzati_tot);
+    fprintf(f, "  Dolci:                          %d\n", stat->num_dolci_avanzati_tot);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- OPERATORI ---\n");
+    fprintf(f, "  Operatori attivi (totali):      %d\n", stat->num_operatori_attivi_tot);
+    fprintf(f, "  Pause totali:                   %d\n", stat->num_pause_tot);
+    fprintf(f, "  Pause medie giornaliere:        %.2f\n", (double)stat->num_pause_tot / giorni_totali);
+    fprintf(f, "\n");
+
+    fprintf(f, "--- INCASSO ---\n");
+    fprintf(f, "  Incasso totale:                 %.2f EUR\n", stat->incasso_tot);
+    fprintf(f, "  Incasso medio giornaliero:      %.2f EUR\n", stat->incasso_tot / giorni_totali);
+    fprintf(f, "\n");
+
+    fclose(f);
 }
 
 int string_to_int(const char *s, int *i) {

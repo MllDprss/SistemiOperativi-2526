@@ -115,7 +115,7 @@ typedef struct UserRequest {
     pid_t user_pid;
     FiltroPiatto filter;
     MenuScelto menu;
-    time_t tempo_arrivo;
+    struct timespec tempo_arrivo;
 } UserRequest;
 
 typedef struct OperatorResponse {
@@ -246,6 +246,11 @@ void azzeramento_statistiche_giornaliere(Statistiche *stat);
 void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno);
 //void stampa_statistiche(Statistiche *stat, FILE *file_stat);
 void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali);
+
+// Creazione file delle statistiche
+void inizializza_file_output(const char *filename);
+void salva_statistiche_giornaliere_txt(const char *filename, const Statistiche *stat, int giorno);
+void salva_statistiche_finali_txt(const char *filename, const Statistiche *stat, int giorni_totali);
 
 // --- UTILITÀ GENERALI ---
 // Funzioni per convertire stringhe in numeri interi/reali
