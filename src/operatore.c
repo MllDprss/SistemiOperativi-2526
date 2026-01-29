@@ -16,9 +16,12 @@ TipoStazione stazione_assegnata = TS_NESSUNA;
 
 int posto_assegnato = -1;
 
+Statistiche stat;
+
 // --- RISORSE IPC ---
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
 
 int id_mqueue_utenti = -1;
 int id_mqueue_operatori = -1;
@@ -72,15 +75,20 @@ int load_ipc_resources(void) {
         return 0;
     }
 
-    if(shmem_get(ftok_file_path, ID_SHMEM_SSTATUS, &shmem_sstatus) != SHM_SUCCESS) {
+    if(shmem_get_ro(ftok_file_path, ID_SHMEM_SSTATUS, &shmem_sstatus) != SHM_SUCCESS) {
         LOG_ERROR("OPERATORE", "Impossibile ottenere il segmento di memoria dello stato della simulazione!");
         return 0;
     }
+
+    if(shmem_get(ftok_file_path, ID_SHMEM_STAT, &shmem_stat) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile ottenere il segmento di memoria delle statistiche!");
+        return 0;
+    }
+
     if(shmem_get(ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni) != SHM_SUCCESS) {
         LOG_ERROR("OPERATORE", "Impossibile ottenere il segmento di memoria delle stazioni!");
         return 0;
     }
-
     if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
         LOG_ERROR("OPERATORE", "Impossibile leggere dal segmento di memoria delle stazioni!");
         return 0;
@@ -118,7 +126,7 @@ int cerca_posto_lavoro(void) {
     if(posto_assegnato != -1) {
         LOG_OPR("Ho preso posizione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
     } else {
-        LOG_OPR("Tutte le postazioni, alla stazione %s, sono occupate, mi metto in attesa!", STAZIONE_TO_STR(stazione_assegnata));
+        LOG_OPR("Tutte le postazioni alla stazione %s sono occupate, mi metto in attesa!", STAZIONE_TO_STR(stazione_assegnata));
     }
 
     return 1;
@@ -264,8 +272,9 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
         return 0;
     }
 
-    if(sem_lock(id_sem_srvc_utenti, posto_assegnato) != SEM_SUCCESS) {
+    if(response->available && sem_lock(id_sem_srvc_utenti, posto_assegnato) == SEM_GENERIC_ERR) {
         LOG_ERROR("OPERATORE", "Impossibile bloccare il semaforo servizio utenti stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
+        perror("invia risposta");
         return 0;
     }
 

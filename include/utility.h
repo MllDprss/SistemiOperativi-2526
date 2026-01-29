@@ -38,12 +38,12 @@
 #endif // LOG_COLOR
 
 // Macro per il logging su console
-#define LOG(process, fmt, ...)        printf(                      "[%5d] " process ": " fmt "\n",               getpid(), ##__VA_ARGS__)
-#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED "[%5d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG(process, fmt, ...)        printf(                      "[%5d] " process ": " fmt "\n",               getpid(), ##__VA_ARGS__); fflush(stdout)
+#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED "[%5d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); fflush(stdout)
 
-#define LOG_RSP(fmt, ...) printf(LOG_COLOR_YELLOW "[%5d] RESPONSABILE MENSA: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_OPR(fmt, ...) printf(LOG_COLOR_GREEN  "[%5d] OPERATORE: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_USR(fmt, ...) printf(LOG_COLOR_CYAN   "[%5d] UTENTE: "             fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_RSP(fmt, ...) printf(LOG_COLOR_YELLOW "[%5d] RESPONSABILE MENSA: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); fflush(stdout)
+#define LOG_OPR(fmt, ...) printf(LOG_COLOR_GREEN  "[%5d] OPERATORE: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); fflush(stdout)
+#define LOG_USR(fmt, ...) printf(LOG_COLOR_CYAN   "[%5d] UTENTE: "             fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); fflush(stdout)
 
 // Macro per verificare se due stringhe sono uguali
 #define equals(str1, str2) (strcmp(str1, str2) == 0)
@@ -53,29 +53,32 @@
 #define MQUEUE_TYPE_POSTO_LAVORO_DISPONIBILE 0x02
 
 // -- IDENTIFICATORI RISORSE IPC PER ftok() --
-#define ID_MQUEUE_UTENTI_PRIMI         0x01
-#define ID_MQUEUE_UTENTI_SECONDI       0x02
-#define ID_MQUEUE_UTENTI_DESSERT       0x03
-#define ID_MQUEUE_UTENTI_CASSA         0x04
-#define ID_MQUEUE_OPERATORI_PRIMI      0x05
-#define ID_MQUEUE_OPERATORI_SECONDI    0x06
-#define ID_MQUEUE_OPERATORI_DESSERT    0x07
-#define ID_MQUEUE_OPERATORI_CASSA      0x08
+#define ID_SHMEM_STAT                  0x01
+#define ID_SHMEM_STAZIONI              0x02
+#define ID_SHMEM_SSTATUS               0x03
+#define ID_SHMEM_AUX_PAR               0x04
 
-#define ID_SEM_CTRL_OPERATORI          0x11
-#define ID_SEM_CTRL_UTENTI             0x12
-#define ID_SEM_SEATS_OPERATORI_PRIMI   0x13
-#define ID_SEM_SEATS_OPERATORI_SECONDI 0x14
-#define ID_SEM_SEATS_OPERATORI_DESSERT 0x15
-#define ID_SEM_SEATS_OPERATORI_CASSA   0x16
-#define ID_SEM_SRVC_UTENTI_PRIMI       0x17
-#define ID_SEM_SRVC_UTENTI_SECONDI     0x18
-#define ID_SEM_SRVC_UTENTI_DESSERT     0x19
-#define ID_SEM_SRVC_UTENTI_CASSA       0x1A
+#define ID_MQUEUE_UTENTI_PRIMI         0x11
+#define ID_MQUEUE_UTENTI_SECONDI       0x12
+#define ID_MQUEUE_UTENTI_DESSERT       0x13
+#define ID_MQUEUE_UTENTI_CASSA         0x14
+#define ID_MQUEUE_OPERATORI_PRIMI      0x15
+#define ID_MQUEUE_OPERATORI_SECONDI    0x16
+#define ID_MQUEUE_OPERATORI_DESSERT    0x17
+#define ID_MQUEUE_OPERATORI_CASSA      0x18
+#define ID_MQUEUE_TABLE_SEATS          0x19
 
-#define ID_SHMEM_STAT                  0x21
-#define ID_SHMEM_STAZIONI              0x22
-#define ID_SHMEM_SSTATUS               0x23
+#define ID_SEM_CTRL_OPERATORI          0x21
+#define ID_SEM_CTRL_UTENTI             0x22
+#define ID_SEM_SEATS_OPERATORI_PRIMI   0x23
+#define ID_SEM_SEATS_OPERATORI_SECONDI 0x24
+#define ID_SEM_SEATS_OPERATORI_DESSERT 0x25
+#define ID_SEM_SEATS_OPERATORI_CASSA   0x26
+#define ID_SEM_SRVC_UTENTI_PRIMI       0x27
+#define ID_SEM_SRVC_UTENTI_SECONDI     0x28
+#define ID_SEM_SRVC_UTENTI_DESSERT     0x29
+#define ID_SEM_SRVC_UTENTI_CASSA       0x2A
+#define ID_SEM_TABLE_SEATS             0x2B
 
 // -- STATI DELLA SIMULAZIONE --
 #define SSTATUS_START_DAY 0x00
@@ -86,6 +89,14 @@
 // -- SEGNALI PERSONALIZZATI --
 #define SIG_EVENTO_MENSA SIGUSR1
 #define SIG_FIGLIO_INT   SIGUSR2
+
+// --- GESTIONE PARAMETRI AUSILIARI ---
+typedef struct AuxParams {
+    int n_nano_secs;
+    int overload_threshold;
+    int nof_table_seats;
+    int nof_pause;
+} AuxParams;
 
 // --- COMUNICAZIONE UTENTE OPERATORE ---
 typedef struct MenuScelto {

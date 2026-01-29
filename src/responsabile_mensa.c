@@ -67,17 +67,20 @@ char *ftok_file_path = NULL;
 // Id delle code messaggi
 int id_mqueue_utenti[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
 int id_mqueue_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
+int id_mqueue_table_seats = -1;
 
 // Id dei semafori
 int id_sem_ctrl_operatori = -1; // Controllo su inizializzazione e terminazione
 int id_sem_ctrl_utenti = -1;    // Controllo su inizializzazione e terminazione
 int id_sem_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
 int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
+int id_sem_table_seats = -1;
 
 // Segmenti di memoria condivisa
 shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_par_aux = {-1, (void *)-1, 0, -1};
 
 // --- FUNZIONI ---
 // Funzione che intercetta i segnali
@@ -153,8 +156,8 @@ int chiusura_file(FILE *file) {
 }
 
 // Imposta il valore di un parametro ad un valore intero
-// p_count è necessario per contare quanti parametri sono stati settati,
-// per controllo validità.
+// p_count e' necessario per contare quanti parametri sono stati settati,
+// per controllo validita'.
 int set_parametro_int(int *p, int value, const char *p_name, size_t *p_count) {
     if(*p != -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Parametro <%s> gia' inizializzato!", p_name);
@@ -168,8 +171,8 @@ int set_parametro_int(int *p, int value, const char *p_name, size_t *p_count) {
 }
 
 // Imposta il valore di un parametro ad un valore reale
-// p_count è necessario per contare quanti parametri sono stati settati,
-// per controllo validità.
+// p_count e' necessario per contare quanti parametri sono stati settati,
+// per controllo validita'.
 int set_parametro_double(double *p, double value, const char *p_name, size_t *p_count) {
     if(*p != -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Parametro <%s> gia' inizializzato!", p_name);
@@ -431,7 +434,7 @@ int controllo_parametri(void) {
 // Legge il file menu.txt (argv[2]) e popola la struct Menu
 int leggi_menu(FILE *file_menu) {
     char line[MAX_LINE_LEN];
-    // -1: nessuna, 0: primi, 1: secondi, 2: dolci, 3: caffè
+    // -1: nessuna, 0: primi, 1: secondi, 2: dolci, 3: caffe'
     int categoria_corrente = -1;
 
     stazioni[TS_PRIMI].num_piatti = 0;
@@ -594,26 +597,74 @@ sperr_t crea_sub_processo(const char *process, char *const *argv, pid_t *pgid) {
     return SP_SUCCESS;
 }
 
-// Crea i processi di tipo operatore e gli assegna in base alla priorità delle stazioni di distribuzione
+int crea_processo_operatore(int stazione) {
+    char tipologia_stazione[MAX_LINE_LEN];
+    snprintf(tipologia_stazione, MAX_LINE_LEN, "%d", (TipoStazione)(stazione % NUM_STAZIONI_DISTRIBUZIONE));
+
+    char *argv_operatore[ARG_COUNT_OPERATORE + 1] = {
+        "operatore",
+        ftok_file_path,
+        tipologia_stazione,
+        NULL
+    };
+
+    sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore, &pgid_operatori);
+    if(err == SP_EXECVE_ERR) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare OPERATORE!");
+        return 0;
+    } else if(err != SP_SUCCESS) {
+        return 0;
+    }
+
+    return 1;
+}
+
+// Crea i processi di tipo operatore e gli assegna in base alla priorita' delle stazioni di distribuzione
 int inizializza_operatori(void) {
-    for(int k = 0; k < NOF_WORKERS; k++) {
-        char tipologia_stazione[MAX_LINE_LEN];
-        snprintf(tipologia_stazione, MAX_LINE_LEN, "%d", (TipoStazione)(k % NUM_STAZIONI_DISTRIBUZIONE));
-
-        char *argv_operatore[ARG_COUNT_OPERATORE + 1] = {
-            "operatore",
-            ftok_file_path,
-            tipologia_stazione,
-            NULL
-        };
-
-        sperr_t err = crea_sub_processo("./bin/operatore", argv_operatore, &pgid_operatori);
-        if(err == SP_EXECVE_ERR) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare OPERATORE!");
-            return 0;
-        } else if(err != SP_SUCCESS) {
+    // Assegnazione numero minimo di lavoratori per coprire tutte le postazioni
+    int restanti = NOF_WORKERS - MIN_NOF_WORKERS;
+    for(int k = 0; k < MIN_NOF_WORKERS; k++) {
+        if(!crea_processo_operatore(k)) {
             return 0;
         }
+    }
+
+    // Assegnazione lavoratori restanti in base alla priorita'
+    double prior[NUM_STAZIONI_DISTRIBUZIONE] = {
+        AVG_SRVC_PRIMI, AVG_SRVC_SECONDI, AVG_SRVC_COFFEE, AVG_SRVC_CASSA
+    };
+    double somma_prior = 0;
+    for(int k = 0; k < NUM_STAZIONI_DISTRIBUZIONE; k++) {
+        somma_prior += prior[k];
+    }
+
+    int operatori_assegnati = 0;
+    double scarti[NUM_STAZIONI_DISTRIBUZIONE];
+    for(int k = 0; k < NUM_STAZIONI_DISTRIBUZIONE; k++) {
+        double quota = restanti * prior[k] / somma_prior;
+        for(int j = 0; j < (int)quota; j++) {
+            if(!crea_processo_operatore(k)) {
+                return 0;
+            }
+        }
+        scarti[k] = quota - (int)quota;
+        operatori_assegnati += (int)quota;
+    }
+
+    restanti -= operatori_assegnati;
+    for(int k = 0; k < restanti; k++) {
+        int max_idx = 0;
+        for(int j = 1; j < NUM_STAZIONI_DISTRIBUZIONE; j++) {
+            if(scarti[j] > scarti[max_idx]) {
+                max_idx = j;
+            }
+        }
+
+        if(!crea_processo_operatore(max_idx)) {
+            return 0;
+        }
+
+        scarti[max_idx] = -1;
     }
 
     return 1;
@@ -641,13 +692,36 @@ int inizializza_utenti(void) {
 }
 
 // Rifornisce le scorte di primi e di secondi
-int refill_stazioni_primi_secondi(void) {
+int refill_stazioni_primi_secondi(const SimClock *clock) {
+    if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere dalla memoria condivisa delle stazioni!");
+        return 0;
+    }
+
+    int refill = 0;
     for(int k = 0; k < stazioni[TS_PRIMI].num_piatti; k++) {
-        stazioni[TS_PRIMI].quant[k] = genera_valore_intervallo(AVG_REFILL_PRIMI, 20);
+        if(stazioni[TS_PRIMI].quant[k] < MAX_PORZIONI_PRIMI) {
+            stazioni[TS_PRIMI].quant[k] = genera_valore_intervallo(AVG_REFILL_PRIMI, 20);
+            refill = 1;
+        }
     }
+
+    if(refill) {
+        LOG_RSP("(%02d:%02d) Effettuato refill nelle stazioni PRIMI!" , get_clock_hours(clock), get_clock_minutes(clock));
+    }
+
+    refill = 0;
     for(int k = 0; k < stazioni[TS_SECONDI].num_piatti; k++) {
-        stazioni[TS_SECONDI].quant[k] = genera_valore_intervallo(AVG_REFILL_SECONDI, 20);
+        if(stazioni[TS_SECONDI].quant[k] < MAX_PORZIONI_SECONDI) {
+            stazioni[TS_SECONDI].quant[k] = genera_valore_intervallo(AVG_REFILL_SECONDI, 20);
+            refill = 1;
+        }
     }
+
+    if(refill) {
+        LOG_RSP("(%02d:%02d) Effettuato refill di nelle stazioni SECONDI!" , get_clock_hours(clock), get_clock_minutes(clock));
+    }
+
     for(int k = 0; k < stazioni[TS_DESSERT].num_dolci ; k++) {
         stazioni[TS_DESSERT].quant_dolci[k] = -1;
     }
@@ -707,6 +781,13 @@ int inizializza_risorse_ipc(void) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare coda messaggi OPERATORI (stazione %s)!", STAZIONE_TO_STR(s));
             return 0;
         }
+    }
+
+    // Creazione della coda di messaggi delle stazioni di refezione
+    id_mqueue_table_seats = mqueue_create(ftok_file_path, ID_MQUEUE_TABLE_SEATS);
+    if(id_mqueue_table_seats == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare coda messaggi stazioni di refezione!");
+        return 0;
     }
 
     // -- SEMAFORI --
@@ -790,6 +871,21 @@ int inizializza_risorse_ipc(void) {
         }
     }
 
+    // Creazione e inizializzazione semaforo di controllo posti dei tavoli
+    id_sem_table_seats = sem_create(NOF_TABLE_SEATS, ftok_file_path, ID_SEM_TABLE_SEATS);
+    if(id_sem_table_seats == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo dei posti alle stazioni di refezione!");
+        return 0;
+    }
+    sem_err = sem_set_all(id_sem_table_seats, NOF_TABLE_SEATS, 0);
+    if(sem_err == SEM_RANGE_ERR) {
+        LOG_ERROR("RESPONSABILE MENSA", "Numero di posti delle stazioni di refezione troppo elevato!");
+        return 0;
+    } else if(sem_err != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti stazioni di refezione!",);
+        return 0;
+    }
+
     // -- SEGMENTI DI MEMORIA CONDIVISA --
     // Creazione del segmento di memoria per le statistiche
     if(shmem_create(1, sizeof(Statistiche), ftok_file_path, ID_SHMEM_STAT, &shmem_stat) != SHM_SUCCESS) {
@@ -813,6 +909,22 @@ int inizializza_risorse_ipc(void) {
         return 0;
     }
 
+    // Creazione e inizializzazione memoria dei parametri ausiliari
+    if(shmem_create(1, sizeof(AuxParams), ftok_file_path, ID_SHMEM_AUX_PAR, &shmem_par_aux) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile creare il segmento di memoria dei parametri ausiliari!");
+        return 0;
+    }
+    AuxParams aux = {
+        .n_nano_secs = N_NANO_SECS,
+        .overload_threshold = OVERLOAD_THRESHOLD,
+        .nof_pause = NOF_PAUSE,
+        .nof_table_seats = NOF_TABLE_SEATS
+    };
+    if(shmem_write(&aux, 1, sizeof(AuxParams), &shmem_par_aux) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere nel segmento di memoria dei parametri ausiliari!");
+        return 0;
+    }
+
     return 1;
 }
 
@@ -829,6 +941,12 @@ void free_all_resources(void) {
             if(mqueue_destroy(id_mqueue_operatori[s]) != MQUEUE_SUCCESS) {
                 LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere la coda messaggi degli OPERATORI (stazione %s)!", STAZIONE_TO_STR(s));
             } 
+        }
+    }
+
+    if(id_mqueue_table_seats != -1) {
+        if(mqueue_destroy(id_mqueue_table_seats) != MQUEUE_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere la coda di messaggi delle stazioni di refezione!");
         }
     }
 
@@ -853,8 +971,14 @@ void free_all_resources(void) {
 
         if(id_sem_srvc_utenti[s] != -1) {
             if(sem_destroy(id_sem_srvc_utenti[s]) != SEM_SUCCESS) {
-                LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di servizio (stazione %s)", STAZIONE_TO_STR(s));
+                LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti di servizio (stazione %s)!", STAZIONE_TO_STR(s));
             }
+        }
+    }
+
+    if(id_sem_table_seats != -1) {
+        if(sem_destroy(id_sem_table_seats) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il semaforo controllo posti delle stazioni di refezione!");
         }
     }
 
@@ -873,6 +997,12 @@ void free_all_resources(void) {
     if(shmem_sstatus.id != -1) {
         if(shmem_destroy(&shmem_sstatus) != SHM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria dello stato della simulazione!");
+        }
+    }
+
+    if(shmem_par_aux.id != -1) {
+        if(shmem_destroy(&shmem_par_aux) != SHM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile distruggere il segmento di memoria dei parametri ausiliari!");
         }
     }
 
@@ -902,8 +1032,9 @@ void simulazione_mensa(void) {
         }
 
         if(in_range_clock_time(&clock, 10, 10, 0, 20, 20)) {
-            refill_stazioni_primi_secondi();
-            //LOG_RSP("(%02d:%02d) Effettuato refill nelle stazioni PRIMI e SECONDI!" , get_clock_hours(&clock), get_clock_minutes(&clock));
+            if(!refill_stazioni_primi_secondi(&clock)) {
+                exit(EXIT_FAILURE);
+            }
         }
 
         if(compare_clock_time(&clock, 20, 30) == 0) {

@@ -49,6 +49,8 @@ shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, 
 
     shm->size = n * size;
 
+    memset(shm->segment, 0, n * size);
+
     return SHM_SUCCESS;
 }
 

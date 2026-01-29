@@ -135,6 +135,10 @@ semerr_t sem_lock(int id, int i) {
     };
 
     if(semop(id, &sops_decremento, 1) == -1) {
+        if(errno == EINTR) {
+            return SEM_INT_ERR;
+        }
+
         return SEM_GENERIC_ERR;
     }
 
