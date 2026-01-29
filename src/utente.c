@@ -183,6 +183,25 @@ int send_request(UserRequest *request, TipoStazione stazione) {
     return 1;
 }
 
+int percentuale_stazione(TipoStazione stazione) {
+    int percent = 0;
+    switch(stazione) {
+        case TS_PRIMI:
+        case TS_SECONDI:
+            percent = 50;
+            break;
+        case TS_DESSERT:
+            percent = 80;
+            break;
+        case TS_CASSA:
+            percent = 20;
+            break;
+        default:
+            percent = 50;
+    }
+    return percent;
+}
+
 int receive_response(OperatorResponse *response, UserRequest *request, TipoStazione stazione) {
     mqerr_t mqerr = mqueue_receive(id_mqueue_utenti[stazione], getpid(), response, sizeof(OperatorResponse));
     if(mqerr == MQUEUE_GENERIC_ERR) {
@@ -209,9 +228,6 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
         if(stazione == TS_PRIMI) {
             arraylist_remove(available_dishes[stazione], request->menu.primo);
             
-            // --- CORREZIONE QUI ---
-            // Sostituito 'available_dishes[TS_PRIMI]->length' con una funzione getter.
-            // Verifica in array_list.h se la funzione si chiama arraylist_length o array_list_length
             if(arraylist_length(available_dishes[TS_PRIMI]) == 0) {
                 LOG_USR("Non ci sono piu' primi disponibili, rinuncio al pasto!");
                 
@@ -262,7 +278,7 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
 
         return -1;  // Riprova con altro piatto
     } else {
-        int tsleep = genera_valore_intervallo(stazioni[stazione].tempo_medio_servizio, 50);
+        int tsleep = genera_valore_intervallo(stazioni[stazione].tempo_medio_servizio, percentuale_stazione(stazione));
         sleep_ns(tsleep);
     }
 
