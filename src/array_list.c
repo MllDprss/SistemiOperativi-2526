@@ -63,6 +63,14 @@ int arraylist_remove(ArrayList *array, int data) {
     return 0;
 }
 
+int arraylist_length(const ArrayList *list) {
+    if (list == NULL) {
+        return 0;
+    }
+    
+    return list->length;
+}
+
 void arraylist_free(ArrayList **array) {
     if(!array || !*array) {
         return;

@@ -170,7 +170,7 @@ int send_request(UserRequest *request, TipoStazione stazione) {
 
     request->user_pid = getpid();
     request->filter = filter;
-    request->timestamp_arrivo = time(NULL);
+    request->tempo_arrivo = time(NULL);
 
     if(mqueue_send(id_mqueue_utenti[stazione], MQUEUE_TYPE_STD_USER_ARRIVED, request, sizeof(UserRequest)) != MQUEUE_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile inviare la richiesta nella coda di messaggi della stazione %s!", STAZIONE_TO_STR(stazione));
@@ -208,8 +208,10 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
         if(stazione == TS_PRIMI) {
             arraylist_remove(available_dishes[stazione], request->menu.primo);
             
-            // Soluzione suggerita da Gemini per la gestione del piatto non disponibile
-            if(available_dishes[TS_PRIMI]->length == 0) {
+            // --- CORREZIONE QUI ---
+            // Sostituito 'available_dishes[TS_PRIMI]->length' con una funzione getter.
+            // Verifica in array_list.h se la funzione si chiama arraylist_length o array_list_length
+            if(arraylist_length(available_dishes[TS_PRIMI]) == 0) {
                 LOG_USR("Non ci sono piu' primi disponibili, rinuncio al pasto!");
                 
                 Statistiche stat;
@@ -233,7 +235,8 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
         } else if(stazione == TS_SECONDI) {
             arraylist_remove(available_dishes[stazione], request->menu.secondo);
             
-            if(available_dishes[TS_SECONDI]->length == 0) {
+            // --- CORREZIONE QUI ---
+            if(arraylist_length(available_dishes[TS_SECONDI]) == 0) {
                 LOG_USR("Non ci sono piu' secondi disponibili, rinuncio al pasto!");
                 
                 Statistiche stat;
@@ -276,7 +279,6 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
     if(stazione == TS_CASSA) {
         LOG_USR("Ho pagato $ %.2f!", response->price);
         
-        // Dopo aver pagato, l'utente è considerato servito
         if(!utente_servito) {
             Statistiche stat;
             if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
@@ -333,6 +335,12 @@ int trova_posto_tavola(void) {
     
     // Se non trova posto, attende che se ne liberi uno
     if(sem_lock(id_sem_tavoli, 0) != SEM_SUCCESS) {
+        
+        if(stato_simulazione == SSTATUS_END_DAY || stato_simulazione == SSTATUS_END_SIM) {
+            LOG_USR("Mensa chiusa mentre attendevo un tavolo. Rinuncio.");
+            return 1; 
+        }
+
         LOG_ERROR("UTENTE", "Impossibile attendere per un posto a tavola!");
         return 0;
     }

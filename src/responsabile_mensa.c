@@ -195,6 +195,16 @@ int recupero_dati(FILE *file){
     size_t parameter_count = 0;
 
     while(fgets(line, MAX_LINE_LEN, file)) {
+
+        // --- PULIZIA PER WIN ---
+        // Rimuoviamo i caratteri di a capo (\n e \r) indipendentemente dal sistema operativo
+        size_t line_len = strlen(line);
+        while(line_len > 0 && (line[line_len - 1] == '\n' || line[line_len - 1] == '\r')) {
+            line[line_len - 1] = '\0';
+            line_len--;
+        }
+        // ----------------------
+
         parameter = strtok(line, ": ");
         str_value = strtok(NULL, ": ");
 
@@ -443,11 +453,21 @@ int leggi_menu(FILE *file_menu) {
     stazioni[TS_DESSERT].num_caffe = 0;
 
     while(fgets(line, MAX_LINE_LEN, file_menu)) {
-        // Rimozione \n alla fine della linea
+        
+        // --- PULIZIA --------------------------
+        // Rimuove sia \n (Linux/Mac) che \r (Windows)
+        size_t line_len = strlen(line);
+        while(line_len > 0 && (line[line_len - 1] == '\n' || line[line_len - 1] == '\r')) {
+            line[line_len - 1] = '\0';
+            line_len--;
+        }
+        // --------------------------------------
+        
+        /*// Rimozione \n alla fine della linea
         size_t line_len = strlen(line);
         if(line[line_len - 1] == '\n') {
             line[line_len - 1] = '\0';
-        }
+        }*/
 
         // Linea vuota
         if(equals(line, "")) {

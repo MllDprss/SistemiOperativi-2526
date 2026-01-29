@@ -142,58 +142,110 @@ int get_clock_hours(const SimClock *clock);
 // --- UTILITÀ STATISTICHE ---
 // Struct delle statistiche
 typedef struct {
-    // Utenti serviti e non serviti in totale
+    // --- UTENTI ---
     int num_utenti_serviti_tot;
     int num_utenti_non_serviti_tot;
+    
+    int num_utenti_serviti_day;
+    int num_utenti_non_serviti_day;
+    
     int num_utenti_serviti_avg_day;
     int num_utenti_non_serviti_avg_day;
-    // Piatti serviti in totale
+
+    // --- PIATTI DISTRIBUITI ---
     int num_piatti_tot;
     int num_primi_piatti_tot;
     int num_secondi_piatti_tot;
     int num_dolci_tot;
-    // Piatti avanzati in totale
-    int num_piatti_avanzati_tot;
-    int num_primi_piatti_avanzati_tot;
-    int num_secondi_piatti_avanzati_tot;
-    int num_dolci_avanzati_tot;
-    // Piatti distribuiti in media al giorno
+
+    int num_piatti_day;
+    int num_primi_piatti_day;
+    int num_secondi_piatti_day;
+    int num_dolci_day;
+
+    // Medie
     int num_piatti_avg_day;
     int num_primi_piatti_avg_day;
     int num_secondi_piatti_avg_day;
     int num_dolci_avg_day;
-    // Piatti avanzati in media al giorno
+
+    // --- PIATTI AVANZATI ---
+    int num_piatti_avanzati_tot;
+    int num_primi_piatti_avanzati_tot;
+    int num_secondi_piatti_avanzati_tot;
+    int num_dolci_avanzati_tot;
+
+    int num_piatti_avanzati_day;
+    int num_primi_piatti_avanzati_day;
+    int num_secondi_piatti_avanzati_day;
+    int num_dolci_avanzati_day;
+
+    // Medie
     int num_piatti_avanzati_avg_day;
     int num_primi_piatti_avanzati_avg_day;
     int num_secondi_piatti_avanzati_avg_day;
     int num_dolci_avanzati_avg_day;
-    // Tempo medio di attesa degli utenti totale
+
+    // --- TEMPI DI ATTESA ---
+    
+    // Accumulatori Totali
+    double tempo_attesa_totale;
+    double tempo_attesa_primi_totale;
+    double tempo_attesa_secondi_totale;
+    double tempo_attesa_dolci_totale;
+    double tempo_attesa_cassa_totale;
+
+    // Accumulatori Giornalieri
+    double tempo_attesa_day;
+    double tempo_attesa_primi_day;
+    double tempo_attesa_secondi_day;
+    double tempo_attesa_dolci_day;
+    double tempo_attesa_cassa_day;
+
+    // Contatori Servizi
+    // Totali
+    int num_servizi_primi_tot;
+    int num_servizi_secondi_tot;
+    int num_servizi_dolci_tot;
+    int num_servizi_cassa_tot;
+    // Giornalieri
+    int num_servizi_primi_day;
+    int num_servizi_secondi_day;
+    int num_servizi_dolci_day;
+    int num_servizi_cassa_day;
+
+    // Medie Calcolate
+    // Totali
     double tempo_attesa_medio_tot;
     double tempo_attesa_medio_primi_tot;
     double tempo_attesa_medio_secondi_tot;
     double tempo_attesa_medio_dolci_tot;
-    // Tempo medio di attesa degli utenti al giorno
+    // Giornalieri
     double tempo_attesa_medio_avg_day;
     double tempo_attesa_medio_primi_avg_day;
     double tempo_attesa_medio_secondi_avg_day;
     double tempo_attesa_medio_dolci_avg_day;
-    // Operatori
+
+    // --- OPERATORI E PAUSE ---
     int num_operatori_attivi_day;
     int num_operatori_attivi_tot;
-    // Pause
     int num_pause_day;
     int num_pause_tot;
-    // Incasso
+
+    // --- INCASSO ---
     double incasso_day;
     double incasso_tot;
     double incasso_day_avg;
+
 } Statistiche;
 
 // Funzioni che operano sulle statistiche
 void inizializzazione_statistiche(Statistiche *stats);
 void aggiornamento_statistiche(Statistiche *stat);
 void azzeramento_statistiche_giornaliere(Statistiche *stat);
-void stampa_statistiche(Statistiche *stat, FILE *file_stat);
+void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno);
+//void stampa_statistiche(Statistiche *stat, FILE *file_stat);
+void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali);
 
 // --- UTILITÀ GENERALI ---
 // Funzioni per convertire stringhe in numeri interi/reali

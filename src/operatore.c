@@ -45,7 +45,7 @@ void signal_handler(int sig) {
     
     // Azzera il flag per nuovo giorno
     if(stato_simulazione == SSTATUS_START_DAY) {
-        operatore_gia_contato = 0;
+        operatore_contato = 0;
     }
 }
 
@@ -283,7 +283,7 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
         stat.incasso_tot += response->price;
         
         // Aggiorna tempo di attesa alla cassa
-        time_t tempo_attesa = time(NULL) - request->timestamp_arrivo;
+        time_t tempo_attesa = time(NULL) - request->tempo_arrivo;
         stat.tempo_attesa_cassa_totale += tempo_attesa;
         stat.tempo_attesa_cassa_day += tempo_attesa;
         stat.tempo_attesa_totale += tempo_attesa;
@@ -325,7 +325,7 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
                 stat.num_primi_piatti_tot++;
                 stat.num_primi_piatti_day++;
                 
-                time_t tempo_attesa = time(NULL) - request->timestamp_arrivo;
+                time_t tempo_attesa = time(NULL) - request->tempo_arrivo;
                 stat.tempo_attesa_primi_totale += tempo_attesa;
                 stat.tempo_attesa_primi_day += tempo_attesa;
                 stat.tempo_attesa_totale += tempo_attesa;
@@ -337,7 +337,7 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
                 stat.num_secondi_piatti_tot++;
                 stat.num_secondi_piatti_day++;
                 
-                time_t tempo_attesa = time(NULL) - request->timestamp_arrivo;
+                time_t tempo_attesa = time(NULL) - request->tempo_arrivo;
                 stat.tempo_attesa_secondi_totale += tempo_attesa;
                 stat.tempo_attesa_secondi_day += tempo_attesa;
                 stat.tempo_attesa_totale += tempo_attesa;
@@ -349,7 +349,7 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
                 stat.num_dolci_tot++;
                 stat.num_dolci_day++;
                 
-                time_t tempo_attesa = time(NULL) - request->timestamp_arrivo;
+                time_t tempo_attesa = time(NULL) - request->tempo_arrivo;
                 stat.tempo_attesa_dolci_totale += tempo_attesa;
                 stat.tempo_attesa_dolci_day += tempo_attesa;
                 stat.tempo_attesa_totale += tempo_attesa;
