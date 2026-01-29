@@ -115,6 +115,7 @@ typedef struct UserRequest {
     pid_t user_pid;
     FiltroPiatto filter;
     MenuScelto menu;
+    time_t tempo_arrivo;
 } UserRequest;
 
 typedef struct OperatorResponse {

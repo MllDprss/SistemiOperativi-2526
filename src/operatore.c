@@ -15,8 +15,7 @@ Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 TipoStazione stazione_assegnata = TS_NESSUNA;
 
 int posto_assegnato = -1;
-
-Statistiche stat;
+int operatore_contato = 0;
 
 // --- RISORSE IPC ---
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
@@ -43,6 +42,11 @@ void signal_handler(int sig) {
     (void)sig;
 
     shmem_read((void *)&stato_simulazione, 1, sizeof(int), &shmem_sstatus);
+    
+    // Azzera il flag per nuovo giorno
+    if(stato_simulazione == SSTATUS_START_DAY) {
+        operatore_gia_contato = 0;
+    }
 }
 
 void termina_processo(void) {
@@ -102,6 +106,25 @@ int assegna_posto_lavoro(int posto) {
 
     if(semerr == SEM_SUCCESS) {
         posto_assegnato = posto;
+        
+        // Operatore attivo (solo una volta per giornata)
+        if(!operatore_contato) {
+            Statistiche stat;
+            if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+                LOG_ERROR("OPERATORE", "Impossibile leggere le statistiche!");
+                return 0;
+            }
+            
+            stat.num_operatori_attivi_day++;
+            stat.num_operatori_attivi_tot++;
+            
+            if(shmem_write(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+                LOG_ERROR("OPERATORE", "Impossibile scrivere le statistiche!");
+                return 0;
+            }
+            
+            operatore_contato = 1;
+        }
     } else if(semerr == SEM_ZERO_VAL_ERR) {
         LOG_OPR("Postazione occupata, passo alla prossima!");
     } else {
@@ -163,6 +186,20 @@ int decisione_pausa(void) {
         return 1;
     }
 
+    Statistiche stat;
+    if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile leggere le statistiche!");
+        return 0;
+    }
+    
+    stat.num_pause_day++;
+    stat.num_pause_tot++;
+    
+    if(shmem_write(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile scrivere le statistiche!");
+        return 0;
+    }
+
     if(sem_release(id_sem_seats_operatori, posto_assegnato) != SEM_SUCCESS) {
         LOG_ERROR("OPERATORE", "Impossibile rilasciare il semaforo delle postazioni di lavoro della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
         return 0;
@@ -218,6 +255,12 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
         return 0;
     }
 
+    Statistiche stat;
+    if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile leggere le statistiche!");
+        return 0;
+    }
+
     if(stazione_assegnata == TS_CASSA) {
         response->price = 0;
 
@@ -234,6 +277,20 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
         response->sem_idx = posto_assegnato;
 
         stazioni[TS_CASSA].ricavo_totale += response->price;
+        
+        // Aggiorna statistiche: incasso
+        stat.incasso_day += response->price;
+        stat.incasso_tot += response->price;
+        
+        // Aggiorna tempo di attesa alla cassa
+        time_t tempo_attesa = time(NULL) - request->timestamp_arrivo;
+        stat.tempo_attesa_cassa_totale += tempo_attesa;
+        stat.tempo_attesa_cassa_day += tempo_attesa;
+        stat.tempo_attesa_totale += tempo_attesa;
+        stat.tempo_attesa_day += tempo_attesa;
+        stat.num_servizi_cassa_tot++;
+        stat.num_servizi_cassa_day++;
+        
     } else {
         int *quant = NULL;
 
@@ -259,7 +316,53 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
             if(*quant > 0) {
                 *quant = *quant - 1;
             }
+            
+            // Blocco aggiornamento statistiche
+            stat.num_piatti_tot++;
+            stat.num_piatti_day++;
+            
+            if(stazione_assegnata == TS_PRIMI) {
+                stat.num_primi_piatti_tot++;
+                stat.num_primi_piatti_day++;
+                
+                time_t tempo_attesa = time(NULL) - request->timestamp_arrivo;
+                stat.tempo_attesa_primi_totale += tempo_attesa;
+                stat.tempo_attesa_primi_day += tempo_attesa;
+                stat.tempo_attesa_totale += tempo_attesa;
+                stat.tempo_attesa_day += tempo_attesa;
+                stat.num_servizi_primi_tot++;
+                stat.num_servizi_primi_day++;
+                
+            } else if(stazione_assegnata == TS_SECONDI) {
+                stat.num_secondi_piatti_tot++;
+                stat.num_secondi_piatti_day++;
+                
+                time_t tempo_attesa = time(NULL) - request->timestamp_arrivo;
+                stat.tempo_attesa_secondi_totale += tempo_attesa;
+                stat.tempo_attesa_secondi_day += tempo_attesa;
+                stat.tempo_attesa_totale += tempo_attesa;
+                stat.tempo_attesa_day += tempo_attesa;
+                stat.num_servizi_secondi_tot++;
+                stat.num_servizi_secondi_day++;
+                
+            } else if(stazione_assegnata == TS_DESSERT) {
+                stat.num_dolci_tot++;
+                stat.num_dolci_day++;
+                
+                time_t tempo_attesa = time(NULL) - request->timestamp_arrivo;
+                stat.tempo_attesa_dolci_totale += tempo_attesa;
+                stat.tempo_attesa_dolci_day += tempo_attesa;
+                stat.tempo_attesa_totale += tempo_attesa;
+                stat.tempo_attesa_day += tempo_attesa;
+                stat.num_servizi_dolci_tot++;
+                stat.num_servizi_dolci_day++;
+            }
         }
+    }
+
+    if(shmem_write(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile scrivere le statistiche!");
+        return 0;
     }
 
     if(shmem_write(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {

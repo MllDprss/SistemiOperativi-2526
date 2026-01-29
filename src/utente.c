@@ -16,12 +16,15 @@ Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 
 ArrayList *available_dishes[2];
 
-const AuxParams aux_pars;
+AuxParams aux_pars;
+
+int utente_servito = 0;
 
 // --- RISORSE IPC ---
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_aux_par = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
 
 int id_mqueue_utenti[NUM_STAZIONI_DISTRIBUZIONE];
 int id_mqueue_tavoli = -1;
@@ -83,6 +86,11 @@ int load_ipc_resources(void) {
     }
     if(shmem_read(&aux_pars, 1, sizeof(AuxParams), &shmem_aux_par) != SHM_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile leggere dalla memoria condivisa dei parametri ausiliari!");
+        return 0;
+    }
+
+    if(shmem_get(ftok_file_path, ID_SHMEM_STAT, &shmem_stat) != SHM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile ottenere la memoria delle statistiche!");
         return 0;
     }
 
@@ -162,6 +170,7 @@ int send_request(UserRequest *request, TipoStazione stazione) {
 
     request->user_pid = getpid();
     request->filter = filter;
+    request->timestamp_arrivo = time(NULL);
 
     if(mqueue_send(id_mqueue_utenti[stazione], MQUEUE_TYPE_STD_USER_ARRIVED, request, sizeof(UserRequest)) != MQUEUE_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile inviare la richiesta nella coda di messaggi della stazione %s!", STAZIONE_TO_STR(stazione));
@@ -198,13 +207,56 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
 
         if(stazione == TS_PRIMI) {
             arraylist_remove(available_dishes[stazione], request->menu.primo);
+            
+            // Soluzione suggerita da Gemini per la gestione del piatto non disponibile
+            if(available_dishes[TS_PRIMI]->length == 0) {
+                LOG_USR("Non ci sono piu' primi disponibili, rinuncio al pasto!");
+                
+                Statistiche stat;
+                if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+                    LOG_ERROR("UTENTE", "Impossibile leggere le statistiche!");
+                    termina_processo();
+                }
+                
+                stat.num_utenti_non_serviti_tot++;
+                stat.num_utenti_non_serviti_day++;
+                
+                if(shmem_write(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+                    LOG_ERROR("UTENTE", "Impossibile scrivere le statistiche!");
+                    termina_processo();
+                }
+                
+                return -2;  // Rinuncia
+            }
+            
             scegli_piatti(&request->menu, FP_PRIMO);
-        } else {
+        } else if(stazione == TS_SECONDI) {
             arraylist_remove(available_dishes[stazione], request->menu.secondo);
+            
+            if(available_dishes[TS_SECONDI]->length == 0) {
+                LOG_USR("Non ci sono piu' secondi disponibili, rinuncio al pasto!");
+                
+                Statistiche stat;
+                if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+                    LOG_ERROR("UTENTE", "Impossibile leggere le statistiche!");
+                    termina_processo();
+                }
+                
+                stat.num_utenti_non_serviti_tot++;
+                stat.num_utenti_non_serviti_day++;
+                
+                if(shmem_write(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+                    LOG_ERROR("UTENTE", "Impossibile scrivere le statistiche!");
+                    termina_processo();
+                }
+                
+                return -2;  // Rinuncia
+            }
+            
             scegli_piatti(&request->menu, FP_SECONDO);
         }
 
-        return -1;
+        return -1;  // Riprova con altro piatto
     } else {
         int tsleep = genera_valore_intervallo(stazioni[stazione].tempo_medio_servizio, 50);
         sleep_ns(tsleep);
@@ -223,6 +275,25 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
 
     if(stazione == TS_CASSA) {
         LOG_USR("Ho pagato $ %.2f!", response->price);
+        
+        // Dopo aver pagato, l'utente è considerato servito
+        if(!utente_servito) {
+            Statistiche stat;
+            if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+                LOG_ERROR("UTENTE", "Impossibile leggere le statistiche!");
+                termina_processo();
+            }
+            
+            stat.num_utenti_serviti_tot++;
+            stat.num_utenti_serviti_day++;
+            
+            if(shmem_write(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+                LOG_ERROR("UTENTE", "Impossibile scrivere le statistiche!");
+                termina_processo();
+            }
+            
+            utente_servito = 1;
+        }
     } else if(response->available) {
         LOG_USR("Ho preso il piatto '%s'!", nome_piatto);
     }
@@ -231,9 +302,55 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
 }
 
 int trova_posto_tavola(void) {
+    LOG_USR("Cerco un posto a tavola...");
+
+    //se return 0 e 1 son brutti, possiamo converirli in true e false
     for(int k = 0; k < aux_pars.nof_table_seats; k++) {
+        semerr_t semerr = sem_lock_nowait(id_sem_tavoli, k);
         
+        if(semerr == SEM_SUCCESS) {
+            LOG_USR("Ho trovato il posto %d a tavola!", k);
+            
+            // Ipotizzato 5 minuti per piatto +- 30%
+            int tempo_consumazione = 5 * 60;
+            sleep_ns(genera_valore_intervallo(tempo_consumazione, 30));
+            
+            LOG_USR("Ho finito di mangiare, lascio il tavolo!");
+            
+            if(sem_release(id_sem_tavoli, k) != SEM_SUCCESS) {
+                LOG_ERROR("UTENTE", "Impossibile rilasciare il posto a tavola!");
+                return 0;
+            }
+            
+            return 1;
+        } else if(semerr != SEM_ZERO_VAL_ERR) {
+            LOG_ERROR("UTENTE", "Errore nell'acquisizione del posto a tavola!");
+            return 0;
+        }
     }
+    
+    LOG_USR("Non ci sono posti liberi, attendo...");
+    
+    // Se non trova posto, attende che se ne liberi uno
+    if(sem_lock(id_sem_tavoli, 0) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile attendere per un posto a tavola!");
+        return 0;
+    }
+    
+    LOG_USR("Si e' liberato un posto a tavola!");
+    
+    // Simula il tempo di consumazione
+    int tempo_consumazione = 5 * 60;
+    sleep_ns(genera_valore_intervallo(tempo_consumazione, 30));
+    
+    LOG_USR("Ho finito di mangiare, lascio il tavolo!");
+    
+    if(sem_release(id_sem_tavoli, 0) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile rilasciare il posto a tavola!");
+        return 0;
+    }
+    
+    return 1;
 }
 
 int main(int argc, char *argv[]) {
@@ -277,6 +394,7 @@ int main(int argc, char *argv[]) {
 
         if(stato_simulazione == SSTATUS_END_DAY) {
             LOG_USR("Torno a casa!");
+            utente_servito = 0;  // Reset per il giorno successivo
             continue;
         }
 
@@ -288,6 +406,7 @@ int main(int argc, char *argv[]) {
 
             scegli_piatti(&request.menu, FP_TUTTI);
 
+            int completato = 1;
             TipoStazione stazione = TS_PRIMI;
             while(stazione <= TS_CASSA) {
                 if(!send_request(&request, stazione)) {
@@ -298,10 +417,22 @@ int main(int argc, char *argv[]) {
                 if(recv_resp == 0) {
                     termina_processo();
                 } else if(recv_resp == -1) {
-                    stazione--;
+                    // Riprova con altro piatto della stessa stazione
+                    continue;
+                } else if(recv_resp == -2) {
+                    // Rinuncia al pasto
+                    completato = 0;
+                    break;
                 }
 
                 stazione++;
+            }
+            
+            if(completato) {
+                // Trova un posto a tavola e mangia
+                if(!trova_posto_tavola()) {
+                    termina_processo();
+                }
             }
         }
     }

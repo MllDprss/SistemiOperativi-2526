@@ -701,7 +701,13 @@ int refill_stazioni_primi_secondi(const SimClock *clock) {
     int refill = 0;
     for(int k = 0; k < stazioni[TS_PRIMI].num_piatti; k++) {
         if(stazioni[TS_PRIMI].quant[k] < MAX_PORZIONI_PRIMI) {
-            stazioni[TS_PRIMI].quant[k] = genera_valore_intervallo(AVG_REFILL_PRIMI, 20);
+            stazioni[TS_PRIMI].quant[k] += genera_valore_intervallo(AVG_REFILL_PRIMI, 20);
+            
+            //Da capire se serve: evita che la quantita' superi il massimo
+            if (stazioni[TS_PRIMI].quant[k] > MAX_PORZIONI_PRIMI) {
+                stazioni[TS_PRIMI].quant[k] = MAX_PORZIONI_PRIMI;
+            }
+            
             refill = 1;
         }
     }
@@ -713,7 +719,13 @@ int refill_stazioni_primi_secondi(const SimClock *clock) {
     refill = 0;
     for(int k = 0; k < stazioni[TS_SECONDI].num_piatti; k++) {
         if(stazioni[TS_SECONDI].quant[k] < MAX_PORZIONI_SECONDI) {
-            stazioni[TS_SECONDI].quant[k] = genera_valore_intervallo(AVG_REFILL_SECONDI, 20);
+            stazioni[TS_SECONDI].quant[k] += genera_valore_intervallo(AVG_REFILL_SECONDI, 20);
+
+            //Da capire se serve: evita che la quantita' superi il massimo
+            if (stazioni[TS_SECONDI].quant[k] > MAX_PORZIONI_SECONDI) {
+                stazioni[TS_SECONDI].quant[k] = MAX_PORZIONI_SECONDI;
+            }
+
             refill = 1;
         }
     }
@@ -882,7 +894,7 @@ int inizializza_risorse_ipc(void) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di posti delle stazioni di refezione troppo elevato!");
         return 0;
     } else if(sem_err != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti stazioni di refezione!",);
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti stazioni di refezione!");
         return 0;
     }
 
@@ -896,6 +908,14 @@ int inizializza_risorse_ipc(void) {
     // Creazione del segmento di memoria dello stato della simulazione
     if(shmem_create(1, sizeof(int), ftok_file_path, ID_SHMEM_SSTATUS, &shmem_sstatus) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibili creare il segmento di memoria dello stato della simulazione!");
+        return 0;
+    }
+
+    // Inizializza le statistiche
+    Statistiche stat_init;
+    inizializzazione_statistiche(&stat_init);
+    if(shmem_write(&stat_init, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare le statistiche!");
         return 0;
     }
 
@@ -1009,6 +1029,50 @@ void free_all_resources(void) {
     LOG_RSP("Tutte le risorse IPC sono state distrutte!");
 }
 
+// Conta i piatti avanzati e aggiorna le statistiche
+int conta_piatti_avanzati(void) {
+    Statistiche stat;
+    
+    if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere le statistiche!");
+        return 0;
+    }
+    
+    if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere le stazioni!");
+        return 0;
+    }
+    
+    // PRIMI
+    for(int i = 0; i < stazioni[TS_PRIMI].num_piatti; i++) {
+        int avanzati = stazioni[TS_PRIMI].quant[i];
+        if(avanzati > 0) {
+            stat.num_primi_piatti_avanzati_tot += avanzati;
+            stat.num_primi_piatti_avanzati_day += avanzati;
+            stat.num_piatti_avanzati_tot += avanzati;
+            stat.num_piatti_avanzati_day += avanzati;
+        }
+    }
+    
+    // SECONDI
+    for(int i = 0; i < stazioni[TS_SECONDI].num_piatti; i++) {
+        int avanzati = stazioni[TS_SECONDI].quant[i];
+        if(avanzati > 0) {
+            stat.num_secondi_piatti_avanzati_tot += avanzati;
+            stat.num_secondi_piatti_avanzati_day += avanzati;
+            stat.num_piatti_avanzati_tot += avanzati;
+            stat.num_piatti_avanzati_day += avanzati;
+        }
+    }
+    
+    if(shmem_write(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere le statistiche!");
+        return 0;
+    }
+    
+    return 1;
+}
+
 // Funzione che simula il passare del tempo della simulazione
 void simulazione_mensa(void) {
     SimClock clock = {.clock = 0, .day = 1, .ns_in_min = N_NANO_SECS};
@@ -1037,11 +1101,34 @@ void simulazione_mensa(void) {
             }
         }
 
-        if(compare_clock_time(&clock, 20, 30) == 0) {
+        /*if(compare_clock_time(&clock, 20, 30) == 0) {
             LOG_RSP("(%02d:%02d) Chiusura della mensa. Tutti gli OPERATORI lascino le postazioni!", get_clock_hours(&clock), get_clock_minutes(&clock));
             shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
             kill(-pgid_operatori, SIG_EVENTO_MENSA);
             kill(-pgid_utenti, SIG_EVENTO_MENSA);
+        }*/
+
+        if(compare_clock_time(&clock, 20, 30) == 0) {
+            LOG_RSP("(%02d:%02d) Chiusura della mensa. Tutti gli OPERATORI lascino le postazioni!", get_clock_hours(&clock), get_clock_minutes(&clock));
+            
+            // Conta i piatti avanzati prima della fine giornata
+            if(!conta_piatti_avanzati()) {
+                exit(EXIT_FAILURE);
+            }
+            
+            shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
+            kill(-pgid_operatori, SIG_EVENTO_MENSA);
+            kill(-pgid_utenti, SIG_EVENTO_MENSA);
+            
+            // Leggi e stampa statistiche giornaliere
+            Statistiche stat_day;
+            if(shmem_read(&stat_day, 1, sizeof(Statistiche), &shmem_stat) == SHM_SUCCESS) {
+                stampa_statistiche_giornaliere(&stat_day, clock.day);
+                
+                // Azzera statistiche giornaliere per il giorno successivo
+                azzeramento_statistiche_giornaliere(&stat_day);
+                shmem_write(&stat_day, 1, sizeof(Statistiche), &shmem_stat);
+            }
         }
 
         step_clock_time(&clock);
@@ -1159,6 +1246,12 @@ int main(int argc, char *argv[]) {
     LOG_RSP("Inizio simulazione!");
 
     simulazione_mensa();
+        
+    // Stampa statistiche finali
+    Statistiche stat_finale;
+    if(shmem_read(&stat_finale, 1, sizeof(Statistiche), &shmem_stat) == SHM_SUCCESS) {
+        stampa_statistiche_finali(&stat_finale, SIM_DURATION);
+    }
 
     // -- FINE SIMULAZIONE --
     LOG_RSP("Fine simulazione!");
