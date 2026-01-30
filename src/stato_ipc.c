@@ -1,4 +1,4 @@
-#include <utility.h>
+/*#include <utility.h>
 #include <stazione_distribuzione.h>
 
 #include <ipc/message_queue.h>
@@ -44,4 +44,4 @@ int main(void) {
     }
 
     return 0;
-}
+}*/

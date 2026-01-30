@@ -229,6 +229,11 @@ typedef enum {
 } rrerr_t;
 
 rrerr_t receive_response(OperatorResponse *response, UserRequest *request, TipoStazione stazione) {
+    //AGGIUNTO
+    if(mqueue_receive(id_mqueue_utenti[stazione], getpid(), response, sizeof(OperatorResponse)) == MQUEUE_INT_ERR || stato_simulazione == SSTATUS_END_SIM) {
+        return RR_GIVE_UP;
+    }
+
     if(mqueue_receive(id_mqueue_utenti[stazione], getpid(), response, sizeof(OperatorResponse)) == MQUEUE_GENERIC_ERR) {
         LOG_ERROR("UTENTE", "Impossibile ricevere risposta dalla coda di messaggi della stazione %s!", STAZIONE_TO_STR(stazione));
         return RR_GENERIC_ERR;
@@ -477,6 +482,18 @@ int main(int argc, char *argv[]) {
                 }
 
                 stazione++;
+            }
+
+            //AGGIUNTO
+            if(stato_simulazione == SSTATUS_END_SIM) {
+                break;
+            }
+            rrerr_t rrerr = receive_response(&response, &request, stazione);
+            if(rrerr == RR_GENERIC_ERR) {
+                // Controllo doppio perchè non capisco se è qui il problema
+                if(stato_simulazione != SSTATUS_OPEN) 
+                    break;
+                termina_processo();
             }
             
             if(completato) {

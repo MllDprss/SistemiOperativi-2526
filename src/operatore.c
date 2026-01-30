@@ -7,6 +7,8 @@
 #include <ipc/semaphores.h>
 #include <ipc/shared_memory.h>
 
+#include <errno.h>
+
 // --- GLOBALI ---
 volatile int stato_simulazione = -1;
 
@@ -222,7 +224,8 @@ int decisione_pausa(void) {
 
 prerr_t processa_richiesta(UserRequest *request) {
     mqerr_t mqerr = mqueue_receive(id_mqueue_utenti, MQUEUE_TYPE_STD_USER_ARRIVED, request, sizeof(UserRequest));
-    if(mqerr == MQUEUE_INT_ERR) {
+    //AGGIUNTA CONDIZIONE DOPO OR
+    if(mqerr == MQUEUE_INT_ERR || stato_simulazione == SSTATUS_END_SIM) {
         LOG_OPR("Non ci sono piu' utenti da servire!");
         return PR_EMPTY_QUEUE;
     } else if(mqerr != MQUEUE_SUCCESS) {
@@ -263,6 +266,7 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
         LOG_ERROR("OPERATORE", "Impossibile leggere le statistiche!");
         return 0;
     }
+
 
     if(stazione_assegnata == TS_CASSA) {
         response->price = 0;
@@ -404,6 +408,17 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
         return 0;
     }
 
+    //AGGIUNTO
+    if(response->available) {
+        if(sem_lock(id_sem_srvc_utenti, posto_assegnato) != SEM_SUCCESS) {
+            if(stato_simulazione != SSTATUS_OPEN || errno == EINTR || errno == EIDRM || errno == EINVAL || errno == EAGAIN) {
+                return 0;
+            }
+            LOG_ERROR("OPERATORE", "Impossibile bloccare il semaforo servizio utenti! Errno: %d", errno);
+            return 0;
+        }
+    }
+
     return 1;
 }
 
@@ -475,7 +490,19 @@ int main(int argc, char *argv[]) {
                 }
 
                 UserRequest request;
+                
+                //AGGIUNTO
                 prerr_t prerr = processa_richiesta(&request);
+                if(prerr == PR_EMPTY_QUEUE || stato_simulazione != SSTATUS_OPEN) {
+                    if(sem_release(id_sem_seats_operatori, posto_assegnato) != SEM_SUCCESS) {
+                        if(stato_simulazione == SSTATUS_OPEN && errno != EINTR && errno != EIDRM && errno != EINVAL) {
+                            LOG_ERROR("OPERATORE", "Impossibile rilasciare il semaforo postazioni!");
+                            termina_processo();
+                        }
+                    }
+                    break;
+                }
+
                 if(prerr == PR_ERROR) {
                     termina_processo();
                 } else if(prerr == PR_EMPTY_QUEUE) {
@@ -488,7 +515,14 @@ int main(int argc, char *argv[]) {
                 }
 
                 OperatorResponse response;
+                
+                //AGGIUNTO-MODIFICATO
                 if(!invia_risposta(&response, &request)) {
+                    if(stato_simulazione != SSTATUS_OPEN|| errno == EINTR || errno == EIDRM || errno == EINVAL) {
+                        sem_release(id_sem_seats_operatori, posto_assegnato);
+                        break; 
+                    }
+                    
                     termina_processo();
                 }
 
