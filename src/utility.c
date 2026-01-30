@@ -201,9 +201,10 @@ void azzeramento_statistiche_giornaliere(Statistiche *stat){
 }
 
 void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno){
-    /*if(!stat) {
+    if(!stat || giorno <= 0) {
         return;
     }
+    /*
 
     printf("\n");
     printf("========================================\n");
@@ -254,10 +255,10 @@ void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno){
 }
 
 void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali){
-    /*if(!stat || giorni_totali <= 0) {
+    if(!stat || giorni_totali <= 0) {
         return;
     }
-
+    /*
     printf("\n");
     printf("========================================\n");
     printf("    STATISTICHE FINALI SIMULAZIONE\n");

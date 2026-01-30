@@ -1134,18 +1134,51 @@ void simulazione_mensa(void) {
                 exit(EXIT_FAILURE);
             }
 
-            /*
-            ----- GESTIONE OVERLOAD -----
+            
+            //----- GESTIONE OVERLOAD -----
             int utenti_in_attesa = 0;
 
             // Controllo delle code
+            // if forse da implementare in message_queue.c
             for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++){
-                struct 
+                struct msqid_ds coda;
+                if(msgctl(id_mqueue_utenti[s], IPC_STAT, &coda) == -1){
+                    LOG_ERROR("RESPONSABILE MENSA", "Impossibile controllare la coda messaggi degli UTENTI (stazione %s)!", STAZIONE_TO_STR(s));
+                    exit(EXIT_FAILURE);
+                }
+                utenti_in_attesa += coda.msg_qnum;
             }
+            
+            LOG_RSP("Utenti in attesa: %d", utenti_in_attesa);
 
             // Controllo della condizione di overload
+            if(utenti_in_attesa > OVERLOAD_THRESHOLD) {
+                LOG_RSP("--- TERMINAZIONE PER OVERLOAD ---");
+                LOG_RSP("Numero utenti in attesa (%d) > soglia (%d)", utenti_in_attesa, OVERLOAD_THRESHOLD);
+                
+                shmem_write(&(int){SSTATUS_END_SIM}, 1, sizeof(int), &shmem_sstatus);
+                kill(-pgid_operatori, SIG_EVENTO_MENSA);
+                kill(-pgid_utenti, SIG_EVENTO_MENSA);
 
-            */
+                sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS);
+                sem_set_value(id_sem_ctrl_utenti, 0, NOF_USERS);
+                
+                sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM);
+                LOG_RSP("Tutti gli OPERATORI sono stati terminati!");
+                
+                kill(-pgid_utenti, SIG_EVENTO_MENSA);
+                sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM);
+                LOG_RSP("Tutti gli UTENTI sono stati terminati!");
+                
+                // Stampa statistiche finali
+                Statistiche stat_finale;
+                if(shmem_read(&stat_finale, 1, sizeof(Statistiche), &shmem_stat) == SHM_SUCCESS) {
+                    stampa_statistiche_finali(&stat_finale, clock.day);
+                    salva_statistiche_finali_txt("output/statistiche.txt", &stat_finale, clock.day);
+                }
+                
+                return;
+            }
 
             // aggiungere controllo errore
             shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
@@ -1166,6 +1199,10 @@ void simulazione_mensa(void) {
 
         step_clock_time(&clock);
     } while(clock.day <= SIM_DURATION);
+
+    //----- GESTIONE TIMEOUT -----
+    LOG_RSP("--- TERMINAZIONE PER TIMEOUT ---");
+    LOG_RSP("Durata simulazione (%d giorni) > durata massima (%d giorni)", clock.day, SIM_DURATION);
 }
 
 // Entry point della simulazione. Alloca operatori, utenti, risorse e gestisce gli errori.

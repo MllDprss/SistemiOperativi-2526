@@ -9,6 +9,10 @@
 #include <unistd.h>
 #include <signal.h>
 #include <sys/wait.h>
+//da togliere dopo aver implementato il conteggio degli utenti in attesa in message_queue.c
+#include <sys/types.h>
+#include <sys/ipc.h>
+#include <sys/msg.h>
 
 // --- MACRO GLOBALI ---
 // Lunghezza massima di una linea nel file .conf
