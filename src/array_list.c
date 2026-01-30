@@ -25,12 +25,20 @@ ArrayList *arraylist_create(size_t n) {
         return NULL;
     }
 
-    for(size_t i = 0; i < n; i++) {
-        al->array[i] = i;
-    }
-    al->length = n;
-
     return al;
+}
+
+int arraylist_build(ArrayList *array, size_t n) {
+    if(!array || n == 0) {
+        return 0;
+    }
+
+    for(size_t i = 0; i < n; i++) {
+        array->array[i] = i;
+    }
+    array->length = n;
+
+    return 1;
 }
 
 int arraylist_random_choice(const ArrayList *array, int *data) {
@@ -63,12 +71,12 @@ int arraylist_remove(ArrayList *array, int data) {
     return 0;
 }
 
-int arraylist_length(const ArrayList *list) {
-    if (list == NULL) {
+int arraylist_length(const ArrayList *array) {
+    if(!array) {
         return 0;
     }
-    
-    return list->length;
+
+    return array->length;
 }
 
 void arraylist_free(ArrayList **array) {

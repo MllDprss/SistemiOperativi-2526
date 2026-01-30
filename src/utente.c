@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+
 #include <utility.h>
 #include <stazione_distribuzione.h>
 
@@ -103,7 +105,7 @@ void free_all_resources(void) {
 }
 
 void scegli_piatti(MenuScelto *menu_scelto, FiltroPiatto filtro) {
-    char *nome_piatto = NULL;
+    char log_output[LOG_BUF_SIZE]; snprintf(log_output, LOG_BUF_SIZE, "Menu' scelto -> ");
 
     if(!available_dishes[TS_PRIMI]) {
         available_dishes[TS_PRIMI] = arraylist_create(stazioni[TS_PRIMI].num_piatti);
@@ -112,36 +114,52 @@ void scegli_piatti(MenuScelto *menu_scelto, FiltroPiatto filtro) {
         available_dishes[TS_SECONDI] = arraylist_create(stazioni[TS_SECONDI].num_piatti);
     }
 
+    if(filtro == FP_TUTTI) {
+        arraylist_build(available_dishes[TS_PRIMI], stazioni[TS_PRIMI].num_piatti);
+        arraylist_build(available_dishes[TS_SECONDI], stazioni[TS_SECONDI].num_piatti);
+    }
+
     // Primi
     if(filtro == FP_TUTTI || filtro == FP_PRIMO) {
-        arraylist_random_choice(available_dishes[TS_PRIMI], &menu_scelto->primo);
-        nome_piatto = stazioni[TS_PRIMI].piatti[menu_scelto->primo];
-
-        LOG_USR("Scelgo un PRIMO piatto di %s!", nome_piatto);
+        if(arraylist_length(available_dishes[TS_PRIMI]) == 0) {
+            menu_scelto->primo = -1;
+        } else {
+            arraylist_random_choice(available_dishes[TS_PRIMI], &menu_scelto->primo);
+            strconcat(log_output, stazioni[TS_PRIMI].piatti[menu_scelto->primo], LOG_BUF_SIZE);
+            strconcat(log_output, " - ", LOG_BUF_SIZE);
+        }
     }
 
     // Secondi
     if(filtro == FP_TUTTI || filtro == FP_SECONDO) {
-        arraylist_random_choice(available_dishes[TS_SECONDI], &menu_scelto->secondo);
-        nome_piatto = stazioni[TS_SECONDI].piatti[menu_scelto->secondo];
-
-        LOG_USR("Scelgo un SECONDO piatto di %s!", nome_piatto);
+        if(arraylist_length(available_dishes[TS_SECONDI]) == 0) {
+            LOG_USR("Sono terminati tutti i SECONDI!");
+            menu_scelto->secondo = -1;
+        } else {
+            arraylist_random_choice(available_dishes[TS_SECONDI], &menu_scelto->secondo);
+            strconcat(log_output, stazioni[TS_SECONDI].piatti[menu_scelto->secondo], LOG_BUF_SIZE);
+            strconcat(log_output, " - ", LOG_BUF_SIZE);
+        }
     }
 
     // Dessert
+    menu_scelto->dolce = -1;
+    menu_scelto->caffe = -1;
     if(filtro == FP_TUTTI || filtro == FP_DOLCE || filtro == FP_CAFFE) {
-        if(rand() % 2 == 0) {
-            menu_scelto->dolce = rand() % stazioni[TS_DESSERT].num_dolci;
-            menu_scelto->caffe = -1;
-            nome_piatto = stazioni[TS_DESSERT].dolci[menu_scelto->dolce];
-        } else {
-            menu_scelto->caffe = rand() % stazioni[TS_DESSERT].num_caffe;
-            menu_scelto->dolce = -1;
-            nome_piatto = stazioni[TS_DESSERT].caffe[menu_scelto->caffe];
+        if(rand() % 100 < 70) { //prob del 70% di prendere un dolce o caffè
+            if(rand() % 2 == 0) {
+                menu_scelto->dolce = rand() % stazioni[TS_DESSERT].num_dolci;
+                strconcat(log_output, stazioni[TS_DESSERT].dolci[menu_scelto->dolce], LOG_BUF_SIZE);
+                strconcat(log_output, " - ", LOG_BUF_SIZE);
+            } else {
+                menu_scelto->caffe = rand() % stazioni[TS_DESSERT].num_caffe;
+                strconcat(log_output, stazioni[TS_DESSERT].caffe[menu_scelto->caffe], LOG_BUF_SIZE);
+                strconcat(log_output, " - ", LOG_BUF_SIZE);
+            }
         }
-
-        LOG_USR("Scelgo un DESERT di %s!", nome_piatto);
     }
+
+    LOG_USR("%s", log_output);
 }
 
 int send_request(UserRequest *request, TipoStazione stazione) {
@@ -202,11 +220,18 @@ int percentuale_stazione(TipoStazione stazione) {
     return percent;
 }
 
-int receive_response(OperatorResponse *response, UserRequest *request, TipoStazione stazione) {
-    mqerr_t mqerr = mqueue_receive(id_mqueue_utenti[stazione], getpid(), response, sizeof(OperatorResponse));
-    if(mqerr == MQUEUE_GENERIC_ERR) {
+typedef enum {
+    RR_SUCCESS = 0,
+    RR_RETRY_DISH,
+    RR_SKIP_DISH,
+    RR_GIVE_UP,
+    RR_GENERIC_ERR
+} rrerr_t;
+
+rrerr_t receive_response(OperatorResponse *response, UserRequest *request, TipoStazione stazione) {
+    if(mqueue_receive(id_mqueue_utenti[stazione], getpid(), response, sizeof(OperatorResponse)) == MQUEUE_GENERIC_ERR) {
         LOG_ERROR("UTENTE", "Impossibile ricevere risposta dalla coda di messaggi della stazione %s!", STAZIONE_TO_STR(stazione));
-        return 0;
+        return RR_GENERIC_ERR;
     }
 
     char *nome_piatto = NULL;
@@ -227,9 +252,10 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
 
         if(stazione == TS_PRIMI) {
             arraylist_remove(available_dishes[stazione], request->menu.primo);
-            
-            if(arraylist_length(available_dishes[TS_PRIMI]) == 0) {
-                LOG_USR("Non ci sono piu' primi disponibili, rinuncio al pasto!");
+            scegli_piatti(&request->menu, FP_PRIMO);
+
+            if(request->menu.primo == -1) {
+                LOG_USR("Non ci sono piu' PRIMI disponibili, rinuncio al piatto!");
                 
                 Statistiche stat;
                 if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
@@ -237,6 +263,7 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
                     termina_processo();
                 }
                 
+                // Pensare meglio all'incremento
                 stat.num_utenti_non_serviti_tot++;
                 stat.num_utenti_non_serviti_day++;
                 
@@ -245,16 +272,14 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
                     termina_processo();
                 }
                 
-                return -2;  // Rinuncia
+                return RR_SKIP_DISH;
             }
-            
-            scegli_piatti(&request->menu, FP_PRIMO);
         } else if(stazione == TS_SECONDI) {
             arraylist_remove(available_dishes[stazione], request->menu.secondo);
+            scegli_piatti(&request->menu, FP_SECONDO);
             
-            // --- CORREZIONE QUI ---
-            if(arraylist_length(available_dishes[TS_SECONDI]) == 0) {
-                LOG_USR("Non ci sono piu' secondi disponibili, rinuncio al pasto!");
+            if(request->menu.secondo == -1) {
+                LOG_USR("Non ci sono piu' secondi disponibili, rinuncio al piatto!");
                 
                 Statistiche stat;
                 if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
@@ -269,18 +294,24 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
                     LOG_ERROR("UTENTE", "Impossibile scrivere le statistiche!");
                     termina_processo();
                 }
+
+                if(request->menu.primo == -1) {
+                    return RR_GIVE_UP;
+                }
                 
-                return -2;  // Rinuncia
+                return RR_SKIP_DISH;
             }
-            
-            scegli_piatti(&request->menu, FP_SECONDO);
+        } else if(stazione == TS_DESSERT) {
+            if(request->menu.caffe == -1 && request->menu.dolce == -1) {
+                return RR_SKIP_DISH;
+            }
         }
 
-        return -1;  // Riprova con altro piatto
-    } else {
-        int tsleep = genera_valore_intervallo(stazioni[stazione].tempo_medio_servizio, percentuale_stazione(stazione));
-        sleep_ns(tsleep);
+        return RR_RETRY_DISH;
     }
+
+    int tsleep = genera_valore_intervallo(stazioni[stazione].tempo_medio_servizio, percentuale_stazione(stazione));
+    sleep_ns(tsleep);
 
     id_sem_srvc_utenti = sem_get(ftok_file_path, GET_SEM_SRVC_UTENTI_FTOK_ID(stazione));
     if(id_sem_srvc_utenti == -1) {
@@ -313,69 +344,61 @@ int receive_response(OperatorResponse *response, UserRequest *request, TipoStazi
             
             utente_servito = 1;
         }
-    } else if(response->available) {
+    } else {
         LOG_USR("Ho preso il piatto '%s'!", nome_piatto);
+    }
+
+    return RR_SUCCESS;
+}
+
+int consuma_pasto(int posto) {
+    int tempo_consumazione = 5 * aux_pars.n_nano_secs;
+    sleep_ns(genera_valore_intervallo(tempo_consumazione, 30));
+
+    LOG_USR("Ho finito di mangiare, lascio il tavolo %d!", posto + 1);
+
+    if(sem_release(id_sem_tavoli, posto) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile rilasciare il posto a tavola!");
+        return 0;
+    }
+
+    if(mqueue_send(id_mqueue_tavoli, MQUEUE_TYPE_POSTO_TAVOLO_DISPONIBILE, &posto, sizeof(int)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda dei tavoli!");
+        return 0;
     }
 
     return 1;
 }
 
 int trova_posto_tavola(void) {
-    LOG_USR("Cerco un posto a tavola...");
+    LOG_USR("Cerco un posto a tavola!");
 
-    //se return 0 e 1 son brutti, possiamo converirli in true e false
     for(int k = 0; k < aux_pars.nof_table_seats; k++) {
         semerr_t semerr = sem_lock_nowait(id_sem_tavoli, k);
-        
-        if(semerr == SEM_SUCCESS) {
-            LOG_USR("Ho trovato il posto %d a tavola!", k);
-            
-            // Ipotizzato 5 minuti per piatto +- 30%
-            int tempo_consumazione = 5 * 60;
-            sleep_ns(genera_valore_intervallo(tempo_consumazione, 30));
-            
-            LOG_USR("Ho finito di mangiare, lascio il tavolo!");
-            
-            if(sem_release(id_sem_tavoli, k) != SEM_SUCCESS) {
-                LOG_ERROR("UTENTE", "Impossibile rilasciare il posto a tavola!");
-                return 0;
-            }
-            
-            return 1;
-        } else if(semerr != SEM_ZERO_VAL_ERR) {
-            LOG_ERROR("UTENTE", "Errore nell'acquisizione del posto a tavola!");
+        if(semerr == SEM_GENERIC_ERR) {
+            LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo dei tavoli!");
             return 0;
+        } else if(semerr == SEM_SUCCESS) {
+            LOG_USR("Ho trovato il posto %d a tavola!", k + 1);
+            return consuma_pasto(k);
         }
     }
     
-    LOG_USR("Non ci sono posti liberi, attendo...");
-    
-    // Se non trova posto, attende che se ne liberi uno
-    if(sem_lock(id_sem_tavoli, 0) != SEM_SUCCESS) {
-        
-        if(stato_simulazione == SSTATUS_END_DAY || stato_simulazione == SSTATUS_END_SIM) {
-            LOG_USR("Mensa chiusa mentre attendevo un tavolo. Rinuncio.");
-            return 1; 
-        }
+    LOG_USR("Non ci sono posti liberi, attendo!");
 
-        LOG_ERROR("UTENTE", "Impossibile attendere per un posto a tavola!");
+    int posto = -1;
+    mqerr_t mqerr = mqueue_receive(id_mqueue_tavoli, MQUEUE_TYPE_POSTO_TAVOLO_DISPONIBILE, &posto, sizeof(int));
+    if(mqerr == MQUEUE_GENERIC_ERR) {
+        LOG_ERROR("UTENTE", "Impossibile ricevere messaggi dalla coda dei posti tavoli!");
         return 0;
+    } else if(mqerr == MQUEUE_INT_ERR) {
+        LOG_USR("Mensa chiusa mentre attendevo un tavolo. Rinuncio!");
+        return 1; 
     }
-    
-    LOG_USR("Si e' liberato un posto a tavola!");
-    
-    // Simula il tempo di consumazione
-    int tempo_consumazione = 5 * 60;
-    sleep_ns(genera_valore_intervallo(tempo_consumazione, 30));
-    
-    LOG_USR("Ho finito di mangiare, lascio il tavolo!");
-    
-    if(sem_release(id_sem_tavoli, 0) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile rilasciare il posto a tavola!");
-        return 0;
-    }
-    
-    return 1;
+
+    LOG_USR("Si e' liberato il posto %d a tavola!", posto + 1);
+
+    return consuma_pasto(posto);
 }
 
 int main(int argc, char *argv[]) {
@@ -434,18 +457,21 @@ int main(int argc, char *argv[]) {
             int completato = 1;
             TipoStazione stazione = TS_PRIMI;
             while(stazione <= TS_CASSA) {
+                if(stazione == TS_DESSERT && request.menu.dolce == -1 && request.menu.caffe == -1) {
+                    stazione++;
+                    continue;
+                }
+
                 if(!send_request(&request, stazione)) {
                     termina_processo();
                 }
 
-                int recv_resp = receive_response(&response, &request, stazione);
-                if(recv_resp == 0) {
+                rrerr_t rrerr = receive_response(&response, &request, stazione);
+                if(rrerr == RR_GENERIC_ERR) {
                     termina_processo();
-                } else if(recv_resp == -1) {
-                    // Riprova con altro piatto della stessa stazione
+                } else if(rrerr == RR_RETRY_DISH) {
                     continue;
-                } else if(recv_resp == -2) {
-                    // Rinuncia al pasto
+                } else if(rrerr == RR_GIVE_UP) {
                     completato = 0;
                     break;
                 }
@@ -458,6 +484,8 @@ int main(int argc, char *argv[]) {
                 if(!trova_posto_tavola()) {
                     termina_processo();
                 }
+            } else {
+                LOG_USR("Non ho preso alcun piatto! Torno a casa!");
             }
         }
     }

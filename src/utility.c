@@ -201,7 +201,7 @@ void azzeramento_statistiche_giornaliere(Statistiche *stat){
 }
 
 void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno){
-    if(!stat) {
+    /*if(!stat) {
         return;
     }
 
@@ -250,11 +250,11 @@ void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno){
 
     printf("--- INCASSO ---\n");
     printf("  Incasso giornaliero: %.2f EUR\n", stat->incasso_day);
-    printf("\n");
+    printf("\n");*/
 }
 
 void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali){
-    if(!stat || giorni_totali <= 0) {
+    /*if(!stat || giorni_totali <= 0) {
         return;
     }
 
@@ -310,7 +310,7 @@ void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali){
     printf("--- INCASSO ---\n");
     printf("  Incasso totale:                 %.2f EUR\n", stat->incasso_tot);
     printf("  Incasso medio giornaliero:      %.2f EUR\n", stat->incasso_tot / giorni_totali);
-    printf("\n");
+    printf("\n");*/
 }
 
 void inizializza_file_output(const char *filename) {

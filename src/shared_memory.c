@@ -76,7 +76,7 @@ shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
 
     shm->id_sem = semget(sem_key, 1, 0);
     if(shm->id_sem == -1) {
-        return SHM_SEM_CREATE_ERR;
+        return SHM_SEM_GET_ERR;
     }
 
     shm->segment = shmat(shm->id, NULL, 0);
@@ -116,7 +116,7 @@ shmerr_t shmem_get_ro(const char *key_path, char key_id, shmem_seg *shm) {
 
     shm->id_sem = semget(sem_key, 1, 0);
     if(shm->id_sem == -1) {
-        return SHM_SEM_CREATE_ERR;
+        return SHM_SEM_GET_ERR;
     }
 
     shm->segment = shmat(shm->id, NULL, 0);
@@ -143,7 +143,10 @@ shmerr_t shmem_write(const void *data, size_t n, size_t size, shmem_seg *shm) {
         return SHM_SIZE_ERR;
     }
 
-    if(sem_lock(shm->id_sem, 0) != SEM_SUCCESS) {
+    semerr_t semerr = sem_lock(shm->id_sem, 0);
+    if(semerr == SEM_INT_ERR) {
+        return SHM_SEM_INT_ERR;
+    } else if(semerr != SEM_SUCCESS) {
         return SHM_LOCK_ERR;
     }
 
@@ -167,7 +170,10 @@ shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm) {
         return SHM_SIZE_ERR;
     }
 
-    if(sem_lock(shm->id_sem, 0) != SEM_SUCCESS) {
+    semerr_t semerr = sem_lock(shm->id_sem, 0);
+    if(semerr == SEM_INT_ERR) {
+        return SHM_SEM_INT_ERR;
+    } else if(semerr != SEM_SUCCESS) {
         return SHM_LOCK_ERR;
     }
 

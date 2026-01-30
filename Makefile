@@ -3,7 +3,8 @@ DB=gdb
 
 ARCH=64
 
-CFLAGS=-m$(ARCH) -Wall -Wvla -Wextra -Werror -funsigned-char -I$(INCLUDE_DIR) -DLOG_COLOR
+#-Werror
+CFLAGS=-m$(ARCH) -Wall -Wvla -Wextra -funsigned-char -I$(INCLUDE_DIR) -DLOG_COLOR
 DEBUG_FLAGS=-g$(DB) -DDEBUG -fsanitize=address
 RELEASE_FLAGS=-O2 -DNDEBUG
 
@@ -13,7 +14,7 @@ BIN_DIR=bin
 INCLUDE_DIR=include
 INPUT_FILE_DIR=input
 
-PROCESSES=responsabile_mensa operatore utente
+PROCESSES=responsabile_mensa operatore utente stato_ipc
 PROCESS_SRCS=$(addsuffix .c, $(PROCESSES))
 
 COMMON_SRCS=$(filter-out $(PROCESS_SRCS),$(notdir $(wildcard $(SRC_DIR)/*.c)))

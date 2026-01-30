@@ -12,8 +12,6 @@
 #define MIN_NOF_WORKERS NUM_STAZIONI_DISTRIBUZIONE
 // Numero minimo di nanosecondi in un minuto di simulazione
 #define MIN_N_NANO_SECS 60
-// Macro che converte da formato 24h a intero
-#define CLOCK_TIME(hh, mm, s) ((time_t)((hh) * 60 * (s) + (mm) * (s)))
 
 // --- ENUM ---
 // Enum usata per gli errori di crea_sub_processo
@@ -195,8 +193,7 @@ int recupero_dati(FILE *file){
     size_t parameter_count = 0;
 
     while(fgets(line, MAX_LINE_LEN, file)) {
-
-        // --- PULIZIA PER WIN ---
+        // -- PULIZIA PER WIN --
         // Rimuoviamo i caratteri di a capo (\n e \r) indipendentemente dal sistema operativo
         size_t line_len = strlen(line);
         while(line_len > 0 && (line[line_len - 1] == '\n' || line[line_len - 1] == '\r')) {
@@ -221,91 +218,91 @@ int recupero_dati(FILE *file){
         }
 
         // Filtraggio parametri ed impostazione dei valori
-        if(equals(parameter, "SIM_DURATION")) {
+        if(strequals(parameter, "SIM_DURATION")) {
             if(!set_parametro_int(&SIM_DURATION, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "N_NANO_SECS")) {
+        } else if(strequals(parameter, "N_NANO_SECS")) {
             if(!set_parametro_int(&N_NANO_SECS, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "OVERLOAD_THRESHOLD")) {
+        } else if(strequals(parameter, "OVERLOAD_THRESHOLD")) {
             if(!set_parametro_int(&OVERLOAD_THRESHOLD, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "NOF_WORKERS")) {
+        } else if(strequals(parameter, "NOF_WORKERS")) {
             if(!set_parametro_int(&NOF_WORKERS, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "NOF_USERS")) {
+        } else if(strequals(parameter, "NOF_USERS")) {
             if(!set_parametro_int(&NOF_USERS, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "NOF_WK_SEATS_PRIMI")) {
+        } else if(strequals(parameter, "NOF_WK_SEATS_PRIMI")) {
             if(!set_parametro_int(&NOF_WK_SEATS_PRIMI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "NOF_WK_SEATS_SECONDI")) {
+        } else if(strequals(parameter, "NOF_WK_SEATS_SECONDI")) {
             if(!set_parametro_int(&NOF_WK_SEATS_SECONDI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "NOF_WK_SEATS_COFFEE")) {
+        } else if(strequals(parameter, "NOF_WK_SEATS_COFFEE")) {
             if(!set_parametro_int(&NOF_WK_SEATS_COFFEE, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "NOF_WK_SEATS_CASSA")) {
+        } else if(strequals(parameter, "NOF_WK_SEATS_CASSA")) {
             if(!set_parametro_int(&NOF_WK_SEATS_CASSA, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "NOF_TABLE_SEATS")) {
+        } else if(strequals(parameter, "NOF_TABLE_SEATS")) {
             if(!set_parametro_int(&NOF_TABLE_SEATS, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "NOF_PAUSE")) {
+        } else if(strequals(parameter, "NOF_PAUSE")) {
             if(!set_parametro_int(&NOF_PAUSE, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "AVG_SRVC_PRIMI")) {
+        } else if(strequals(parameter, "AVG_SRVC_PRIMI")) {
             if(!set_parametro_int(&AVG_SRVC_PRIMI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "AVG_SRVC_SECONDI")) {
+        } else if(strequals(parameter, "AVG_SRVC_SECONDI")) {
             if(!set_parametro_int(&AVG_SRVC_SECONDI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "AVG_SRVC_COFFEE")) {
+        } else if(strequals(parameter, "AVG_SRVC_COFFEE")) {
             if(!set_parametro_int(&AVG_SRVC_COFFEE, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "AVG_SRVC_CASSA")) {
+        } else if(strequals(parameter, "AVG_SRVC_CASSA")) {
             if(!set_parametro_int(&AVG_SRVC_CASSA, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "AVG_REFILL_PRIMI")) {
+        } else if(strequals(parameter, "AVG_REFILL_PRIMI")) {
             if(!set_parametro_int(&AVG_REFILL_PRIMI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "MAX_PORZIONI_PRIMI")) {
+        } else if(strequals(parameter, "MAX_PORZIONI_PRIMI")) {
             if(!set_parametro_int(&MAX_PORZIONI_PRIMI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "AVG_REFILL_SECONDI")) {
+        } else if(strequals(parameter, "AVG_REFILL_SECONDI")) {
             if(!set_parametro_int(&AVG_REFILL_SECONDI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "MAX_PORZIONI_SECONDI")) {
+        } else if(strequals(parameter, "MAX_PORZIONI_SECONDI")) {
             if(!set_parametro_int(&MAX_PORZIONI_SECONDI, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "PRICE_PRIMI")) {
+        } else if(strequals(parameter, "PRICE_PRIMI")) {
             if(!set_parametro_double(&PRICE_PRIMI, value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "PRICE_SECONDI")) {
+        } else if(strequals(parameter, "PRICE_SECONDI")) {
             if(!set_parametro_double(&PRICE_SECONDI, value, parameter, &parameter_count)) {
                 return 0;
             }
-        } else if(equals(parameter, "PRICE_COFFEE")) {
+        } else if(strequals(parameter, "PRICE_COFFEE")) {
             if(!set_parametro_double(&PRICE_COFFEE, value, parameter, &parameter_count)) {
                 return 0;
             }
@@ -470,35 +467,35 @@ int leggi_menu(FILE *file_menu) {
         }*/
 
         // Linea vuota
-        if(equals(line, "")) {
+        if(strequals(line, "")) {
             continue;
         }
 
         // Filtro gli header e i piatti nel menu
         if(line[0] == '-') {
             // Verifica ordine corretto della tipologia dei piatti
-            if(equals(line, "- PRIMI -")) {
+            if(strequals(line, "- PRIMI -")) {
                 if(categoria_corrente != -1) {
                     LOG_ERROR("RESPONSABILE MENSA", "Categoria primi duplicata o in posizione errata!");
                     return 0;
                 }
 
                 categoria_corrente = 0;
-            } else if(equals(line, "- SECONDI -")) {
+            } else if(strequals(line, "- SECONDI -")) {
                 if(categoria_corrente != 0) {
                     LOG_ERROR("RESPONSABILE MENSA", "Categoria secondi duplicata, in posizione errata o categoria primi mancante!");
                     return 0;
                 }
 
                 categoria_corrente = 1;
-            } else if(equals(line, "- DOLCI -")) {
+            } else if(strequals(line, "- DOLCI -")) {
                 if(categoria_corrente != 1) {
                     LOG_ERROR("RESPONSABILE MENSA", "Categoria dolci duplicata, in posizione errata o categoria secondi mancante!");
                     return 0;
                 }
 
                 categoria_corrente = 2;
-            } else if(equals(line, "- CAFFE' -")) {
+            } else if(strequals(line, "- CAFFE' -")) {
                 if(categoria_corrente != 2) {
                     LOG_ERROR("RESPONSABILE MENSA", "Categoria caffe' duplicata, in posizione errata o categoria dolci mancante!");
                     return 0;
@@ -617,6 +614,7 @@ sperr_t crea_sub_processo(const char *process, char *const *argv, pid_t *pgid) {
     return SP_SUCCESS;
 }
 
+// Funzione che crea un processo di tipo operatore
 int crea_processo_operatore(int stazione) {
     char tipologia_stazione[MAX_LINE_LEN];
     snprintf(tipologia_stazione, MAX_LINE_LEN, "%d", (TipoStazione)(stazione % NUM_STAZIONI_DISTRIBUZIONE));
@@ -724,7 +722,7 @@ int refill_stazioni_primi_secondi(const SimClock *clock) {
             stazioni[TS_PRIMI].quant[k] += genera_valore_intervallo(AVG_REFILL_PRIMI, 20);
             
             //Da capire se serve: evita che la quantita' superi il massimo
-            if (stazioni[TS_PRIMI].quant[k] > MAX_PORZIONI_PRIMI) {
+            if(stazioni[TS_PRIMI].quant[k] > MAX_PORZIONI_PRIMI) {
                 stazioni[TS_PRIMI].quant[k] = MAX_PORZIONI_PRIMI;
             }
             
@@ -733,7 +731,7 @@ int refill_stazioni_primi_secondi(const SimClock *clock) {
     }
 
     if(refill) {
-        LOG_RSP("(%02d:%02d) Effettuato refill nelle stazioni PRIMI!" , get_clock_hours(clock), get_clock_minutes(clock));
+        LOG_RSP("(%02d:%02d) Effettuato refill nella stazione PRIMI!" , get_clock_hours(clock), get_clock_minutes(clock));
     }
 
     refill = 0;
@@ -742,7 +740,7 @@ int refill_stazioni_primi_secondi(const SimClock *clock) {
             stazioni[TS_SECONDI].quant[k] += genera_valore_intervallo(AVG_REFILL_SECONDI, 20);
 
             //Da capire se serve: evita che la quantita' superi il massimo
-            if (stazioni[TS_SECONDI].quant[k] > MAX_PORZIONI_SECONDI) {
+            if(stazioni[TS_SECONDI].quant[k] > MAX_PORZIONI_SECONDI) {
                 stazioni[TS_SECONDI].quant[k] = MAX_PORZIONI_SECONDI;
             }
 
@@ -751,7 +749,7 @@ int refill_stazioni_primi_secondi(const SimClock *clock) {
     }
 
     if(refill) {
-        LOG_RSP("(%02d:%02d) Effettuato refill di nelle stazioni SECONDI!" , get_clock_hours(clock), get_clock_minutes(clock));
+        LOG_RSP("(%02d:%02d) Effettuato refill nella stazione SECONDI!" , get_clock_hours(clock), get_clock_minutes(clock));
     }
 
     for(int k = 0; k < stazioni[TS_DESSERT].num_dolci ; k++) {
@@ -909,7 +907,7 @@ int inizializza_risorse_ipc(void) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare semaforo controllo dei posti alle stazioni di refezione!");
         return 0;
     }
-    sem_err = sem_set_all(id_sem_table_seats, NOF_TABLE_SEATS, 0);
+    sem_err = sem_set_all(id_sem_table_seats, NOF_TABLE_SEATS, 1);
     if(sem_err == SEM_RANGE_ERR) {
         LOG_ERROR("RESPONSABILE MENSA", "Numero di posti delle stazioni di refezione troppo elevato!");
         return 0;
@@ -1135,7 +1133,21 @@ void simulazione_mensa(void) {
             if(!conta_piatti_avanzati()) {
                 exit(EXIT_FAILURE);
             }
-            
+
+            /*
+            ----- GESTIONE OVERLOAD -----
+            int utenti_in_attesa = 0;
+
+            // Controllo delle code
+            for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++){
+                struct 
+            }
+
+            // Controllo della condizione di overload
+
+            */
+
+            // aggiungere controllo errore
             shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
             kill(-pgid_operatori, SIG_EVENTO_MENSA);
             kill(-pgid_utenti, SIG_EVENTO_MENSA);

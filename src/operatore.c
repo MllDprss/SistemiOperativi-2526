@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+
 #include <utility.h>
 #include <stazione_distribuzione.h>
 
@@ -21,6 +23,9 @@ int operatore_contato = 0;
 shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_sstatus = {-1, (void *)-1, 0, -1};
 shmem_seg shmem_stat = {-1, (void *)-1, 0, -1};
+shmem_seg shmem_aux_par = {-1, (void *)-1, 0, -1};
+
+AuxParams aux_pars;
 
 int id_mqueue_utenti = -1;
 int id_mqueue_operatori = -1;
@@ -125,9 +130,7 @@ int assegna_posto_lavoro(int posto) {
             
             operatore_contato = 1;
         }
-    } else if(semerr == SEM_ZERO_VAL_ERR) {
-        LOG_OPR("Postazione occupata, passo alla prossima!");
-    } else {
+    } else if(semerr == SEM_GENERIC_ERR) {
         LOG_ERROR("OPERATORE", "Impossibile bloccare il semaforo delle postazioni di lavoro della stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
         return 0;
     }
@@ -160,8 +163,6 @@ int decisione_pausa(void) {
         return 1;
     }
 
-    LOG_OPR("Vado in pausa dalla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-
     int operatori_attivi = 0;
     for(int i = 0; i < stazioni[stazione_assegnata].posti_lavoro_totali; i++) {
         semerr_t semerr = sem_lock_nowait(id_sem_seats_operatori, i);
@@ -185,6 +186,8 @@ int decisione_pausa(void) {
         LOG_OPR("Non posso andare in pausa perche' ci sono solo io alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
         return 1;
     }
+
+    LOG_OPR("Vado in pausa dalla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
 
     Statistiche stat;
     if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
@@ -285,7 +288,9 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
         // Aggiorna tempo di attesa alla cassa
         struct timespec now;
         clock_gettime(CLOCK_REALTIME, &now);
-        double tempo_attesa = (now.tv_sec - request->tempo_arrivo.tv_sec) + (now.tv_nsec - request->tempo_arrivo.tv_nsec) / 1e9;
+        double tempo_reale_sec = (now.tv_sec - request->tempo_arrivo.tv_sec) + (now.tv_nsec - request->tempo_arrivo.tv_nsec) / 1e9;
+        // Conversione tempo reale in minuti simulati
+        double tempo_attesa = (tempo_reale_sec / (aux_pars.n_nano_secs / 1e9)) * 60.0;
 
         stat.tempo_attesa_cassa_totale += tempo_attesa;
         stat.tempo_attesa_cassa_day += tempo_attesa;
@@ -330,7 +335,9 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
                 
                 struct timespec now;
                 clock_gettime(CLOCK_REALTIME, &now);
-                double tempo_attesa = (now.tv_sec - request->tempo_arrivo.tv_sec) + (now.tv_nsec - request->tempo_arrivo.tv_nsec) / 1e9;
+                double tempo_reale_sec = (now.tv_sec - request->tempo_arrivo.tv_sec) + (now.tv_nsec - request->tempo_arrivo.tv_nsec) / 1e9;
+                // Conversione tempo reale in minuti simulati
+                double tempo_attesa = (tempo_reale_sec / (aux_pars.n_nano_secs / 1e9)) * 60.0;
 
                 stat.tempo_attesa_primi_totale += tempo_attesa;
                 stat.tempo_attesa_primi_day += tempo_attesa;
@@ -345,7 +352,9 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
                 
                 struct timespec now;
                 clock_gettime(CLOCK_REALTIME, &now);
-                double tempo_attesa = (now.tv_sec - request->tempo_arrivo.tv_sec) + (now.tv_nsec - request->tempo_arrivo.tv_nsec) / 1e9;
+                double tempo_reale_sec = (now.tv_sec - request->tempo_arrivo.tv_sec) + (now.tv_nsec - request->tempo_arrivo.tv_nsec) / 1e9;
+                // Conversione tempo reale in minuti simulati
+                double tempo_attesa = (tempo_reale_sec / (aux_pars.n_nano_secs / 1e9)) * 60.0;
 
                 stat.tempo_attesa_secondi_totale += tempo_attesa;
                 stat.tempo_attesa_secondi_day += tempo_attesa;
@@ -360,7 +369,9 @@ int invia_risposta(OperatorResponse *response, const UserRequest *request) {
                 
                 struct timespec now;
                 clock_gettime(CLOCK_REALTIME, &now);
-                double tempo_attesa = (now.tv_sec - request->tempo_arrivo.tv_sec) + (now.tv_nsec - request->tempo_arrivo.tv_nsec) / 1e9;
+                double tempo_reale_sec = (now.tv_sec - request->tempo_arrivo.tv_sec) + (now.tv_nsec - request->tempo_arrivo.tv_nsec) / 1e9;
+                // Conversione tempo reale in minuti simulati
+                double tempo_attesa = (tempo_reale_sec / (aux_pars.n_nano_secs / 1e9)) * 60.0;
                 
                 stat.tempo_attesa_dolci_totale += tempo_attesa;
                 stat.tempo_attesa_dolci_day += tempo_attesa;

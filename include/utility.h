@@ -14,6 +14,9 @@
 // Lunghezza massima di una linea nel file .conf
 #define MAX_LINE_LEN 256
 
+// Lunghezza buffer support output log
+#define LOG_BUF_SIZE 4096
+
 // Valore timeout (secondi) per sem_wait_zero()
 #define TIMEOUT_VALUE_SEM 5
 
@@ -45,12 +48,14 @@
 #define LOG_OPR(fmt, ...) printf(LOG_COLOR_GREEN  "[%5d] OPERATORE: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); fflush(stdout)
 #define LOG_USR(fmt, ...) printf(LOG_COLOR_CYAN   "[%5d] UTENTE: "             fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); fflush(stdout)
 
-// Macro per verificare se due stringhe sono uguali
-#define equals(str1, str2) (strcmp(str1, str2) == 0)
+// Macro per gestione semplificata stringhe
+#define strequals(str1, str2) (strcmp(str1, str2) == 0)
+#define strconcat(dst, src, dst_size) (strncat(dst, src, (dst_size) * sizeof(char) - strlen(dst) - 1))
 
 // -- TIPI DI MESSAGGI PER LE CODE --
 #define MQUEUE_TYPE_STD_USER_ARRIVED         0x01
 #define MQUEUE_TYPE_POSTO_LAVORO_DISPONIBILE 0x02
+#define MQUEUE_TYPE_POSTO_TAVOLO_DISPONIBILE 0x03
 
 // -- IDENTIFICATORI RISORSE IPC PER ftok() --
 #define ID_SHMEM_STAT                  0x01
@@ -244,7 +249,7 @@ void inizializzazione_statistiche(Statistiche *stats);
 void aggiornamento_statistiche(Statistiche *stat);
 void azzeramento_statistiche_giornaliere(Statistiche *stat);
 void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno);
-//void stampa_statistiche(Statistiche *stat, FILE *file_stat);
+void stampa_statistiche(Statistiche *stat, FILE *file_stat);
 void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali);
 
 // Creazione file delle statistiche
