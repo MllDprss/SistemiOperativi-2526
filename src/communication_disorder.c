@@ -53,69 +53,73 @@ int main(void) {
 
 
 //In un secondo terminale, da linea di comando si manda un comando del tipo: ""./communication_disorder input/token.key STOP_DURATION"
-// parametri ausiliari
 
-int main(int argc, char *argv[]){
-    if(argc != 3) {
-        LOG_ERROR("COMMUNICATION DISORDER", "Numero di argomenti errato");
-    }
+#define _GNU_SOURCE
+#include <utility.h>
+#include <stazione_distribuzione.h>
+#include <ipc/semaphores.h>
+#include <ipc/shared_memory.h>
 
-    char *ftok_file_path = argv[1];
-    int stop_duration = 0;
-
-    if (!string_to_int(argv[2], &stop_duration) || stop_duration <= 0) {
-        LOG_ERROR("COMMUNICATION DISORDER", "Argomento stop_duration non valido");
-    }
-    
-    // Semaforo cassa
-    int id_sem_seats_cassa = sem_get(ftok_file_path, ID_SEM_SEATS_OPERATORI_CASSA);
-    if (id_sem_seats_cassa == -1) {
-        LOG_ERROR("COMMUNICATION DISORDER", "Impossibile recuperare semaforo operatori CASSA!");
+int main(int argc, char *argv[]) {
+    // Controllo argomenti con LOG_ERROR
+    if (argc != 4) {
+        LOG_ERROR("DISORDER", "Numero di argomenti errato! SINOSSI: %s <STOP_DURATION> <file_chiave> <n_nano_secs>", argv[0]);
         exit(EXIT_FAILURE);
     }
 
-    // Numero postazioni cassa dalla memoria condivisa
-    shmem_seg shmem_stazioni = {-1, (void *)-1, 0, -1};
+    int stop_duration = atoi(argv[1]);
+    char *ftok_path = argv[2];
+    long n_nano_secs = atol(argv[3]);
+
+    // Recupero del semaforo cassa
+    int id_sem_cassa = sem_get(ftok_path, GET_SEM_SEATS_OPERATORI_FTOK_ID(TS_CASSA));
+    if (id_sem_cassa == -1) {
+        LOG_ERROR("DISORDER", "Impossibile ottenere il semaforo postazioni della stazione CASSA!");
+        exit(EXIT_FAILURE);
+    }
+
+    // Lettura parametri ausiliari dalla memoria condivisa per n_nano_secs
+    shmem_seg shmem_aux = {-1, (void *)-1, 0, -1};
+    AuxParams aux;
+    if (shmem_get_ro(ftok_path, ID_SHMEM_AUX_PAR, &shmem_aux) != SHM_SUCCESS) {
+        LOG_ERROR("DISORDER", "Errore: simulazione non attiva o memoria condivisa non accessibile.");
+        exit(EXIT_FAILURE);
+    }
+    shmem_read(&aux, 1, sizeof(AuxParams), &shmem_aux);
+
+    // Lettura configurazione stazioni dalla memoria condivisa
+    shmem_seg shm_stazioni;
     Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
-
-    if (shmem_get_ro(ftok_file_path, ID_SHMEM_STAZIONI, &shmem_stazioni) != SHM_SUCCESS) {
-        LOG_ERROR("COMMUNICATION DISORDER", "Impossibile recuperare memoria condivisa stazioni!");
+    if (shmem_get_ro(ftok_path, ID_SHMEM_STAZIONI, &shm_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("DISORDER", "Impossibile ottenere la memoria condivisa delle stazioni!");
         exit(EXIT_FAILURE);
     }
+    shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shm_stazioni);
+    
+    int num_posti = stazioni[TS_CASSA].posti_lavoro_totali;
 
-    if (shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
-        LOG_ERROR("COMMUNICATION DISORDER", "Impossibile leggere memoria condivisa stazioni!");
-        exit(EXIT_FAILURE);
-    }
+    // ----- BLOCCO CASSA -----
+    LOG_ERROR("DISORDER", "ATTENZIONE: Guasto tecnico! Interruzione pagamenti per %d secondi...", stop_duration);
 
-    int num_postazione_cassa = stazioni[TS_CASSA].posti_lavoro_totali;
-
-    // ----- Blocco postazioni cassa ------
-    // LOG_ERROR solo perchè è rosso e si nota di più
-    LOG_ERROR("COMMUNICATION DISORDER", "Blocco postazioni cassa per %d secondi", stop_duration);
-
-    for(int i = 0; i < num_postazione_cassa; i++) {
-        if(sem_lock(id_sem_seats_cassa, i) != SEM_SUCCESS){
-            LOG_ERROR("COMMUNICATION DISORDER", "Impossibile bloccare postazione cassa %d", i);
-            exit(EXIT_FAILURE);
+    // Blocco della cassa: acquisizione forzata di tutte le postazioni
+    for (int i = 0; i < num_posti; i++) {
+        if (sem_lock(id_sem_cassa, i) != SEM_SUCCESS) {
+            LOG_ERROR("DISORDER", "Errore critico durante il blocco della postazione %d!", i);
         }
     }
-    
-    // Attesa con sleep
-    LOG_ERROR("COMMUNICATION DISORDER", "Cassa bloccata, attesa %d secondi", stop_duration);
-    sleep_ns(stop_duration * n_nano_secs);
 
-    // ----- Sblocco postazioni cassa ------
-    LOG_ERROR("COMMUNICATION DISORDER", "Sblocco postazioni cassa");
-    for(int i = 0; i < num_postazione_cassa; i++) {
-        if(sem_release(id_sem_seats_cassa, i) != SEM_SUCCESS) {
-            LOG_ERROR("COMMUNICATION DISORDER", "Impossibile sbloccare postazione cassa %d", i);
-            exit(EXIT_FAILURE);
+    // Attesa della durata STOP_DURATION (in secondi reali)
+    sleep_ns((time_t)stop_duration_minutes * aux.n_nano_secs);
+
+    // ----- RILASCIO CASSA -----
+    for (int i = 0; i < num_posti; i++) {
+        if (sem_release(id_sem_cassa, i) != SEM_SUCCESS) {
+            LOG_ERROR("DISORDER", "Errore critico durante il rilascio della postazione %d!", i);
         }
     }
+
+    LOG_ERROR("DISORDER", "Guasto risolto: le comunicazioni con la cassa sono state ripristinate.");
     
-    LOG_ERROR("COMMUNICATION DISORDER", "Postazioni cassa sbloccate");
-    
-    return EXIT_SUCCESS;
+    return 0;
 }
 */
