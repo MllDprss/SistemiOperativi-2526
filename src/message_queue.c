@@ -76,23 +76,6 @@ mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize) {
     return MQUEUE_SUCCESS;
 }
 
-/*
-mqerr_t mqueue_msg_count(int id, int *out_count) {
-    if(id == -1 || !out_count) {
-        return MQUEUE_GENERIC_ERR;
-    }
-
-    struct msqid_ds buf;
-    if(msgctl(id, IPC_STAT, &buf) == -1) {
-        return MQUEUE_GENERIC_ERR;
-    }
-
-    *out_count = buf.msg_qnum;
-
-    return MQUEUE_SUCCESS;
-}
-*/
-
 mqerr_t mqueue_destroy(int id) {
     if(id == -1) {
         return MQUEUE_GENERIC_ERR;

@@ -9,6 +9,31 @@
 
 #include <array_list.h>
 
+void strconcat(char *dst, const char *src, size_t n) {
+    if (!dst || !src || n == 0) {
+        return;
+    }
+
+    // Usa strnlen per evitare overflow se dst non è terminato
+    size_t dst_len = strnlen(dst, n);
+    
+    // Se dst è già pieno o corrotto, non fare nulla
+    if (dst_len >= n - 1) {
+        return;
+    }
+
+    size_t src_len = strlen(src);
+    size_t space_available = n - dst_len - 1;  // -1 per '\0'
+
+    // Se src non entra, non concatenare nulla
+    if (src_len > space_available) {
+        return;
+    }
+
+    // Usa strncat per sicurezza (anche se abbiamo già controllato)
+    strncat(dst, src, space_available);
+}
+
 // --- GLOBALI ---
 volatile int stato_simulazione = -1;
 
@@ -57,6 +82,18 @@ void signal_handler(int sig) {
     if(shmem_read((void *)&stato_simulazione, 1, sizeof(int), &shmem_sstatus) != SHM_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile leggere dalla memoria condivisa dello stato della simulazione!");
         termina_processo();
+    }
+
+    if(stato_simulazione == SSTATUS_END_DAY) {
+        switch(sem_lock_nowait(id_sem_ctrl_utenti, 0)) {
+            case SEM_SUCCESS:
+                break;
+            case SEM_ZERO_VAL_ERR:
+                break;
+            default:
+                LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo controllo utenti!");
+                termina_processo();
+        }
     }
 }
 
@@ -142,7 +179,7 @@ void scegli_piatti(int menu_scelto[], FiltroPiatto filtro) {
     for(TipoStazione s = TS_PRIMI; s <= TS_DESSERT; s++) {
         int num_piatti;
         char (*piatti)[MAX_LINE_LEN];
-        FiltroPiatto categoria;
+        FiltroPiatto categoria = FP_TUTTI;
 
         // Scelta array nomi piatti, num massimo piatti, categoria piatto list in base alla stazione
         switch(s) {
@@ -193,8 +230,10 @@ void scegli_piatti(int menu_scelto[], FiltroPiatto filtro) {
             }
         }
 
-        strconcat(log_output, piatti[menu_scelto[categoria]], LOG_BUF_SIZE);
-        strconcat(log_output, " - ", LOG_BUF_SIZE);
+        if(menu_scelto[categoria] != CODICE_PIATTO_NON_SCELTO && menu_scelto[categoria] != CODICE_CATEGORIA_FINITA) {
+            strconcat(log_output, piatti[menu_scelto[categoria]], LOG_BUF_SIZE);
+            strconcat(log_output, " - ", LOG_BUF_SIZE);
+        }
     }
 
     // Stampo solo se ha scelto l'intero menu' o almeno un piatto nuovo
@@ -254,6 +293,11 @@ int send_request(UserRequest *request, TipoStazione stazione) {
 }
 
 retcode_t receive_response(OperatorResponse *response, UserRequest *request, TipoStazione stazione) {
+    if(sem_release(id_sem_ctrl_utenti, 0) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile incrementare il semaforo controllo UTENTI!");
+        return RET_GENERIC_ERR;
+    }
+
     // Qui verifico sia MQUEUE_GENERIC_ERR sia MQUEUE_INT_ERR (causato da SIGUSR1, interrompe la receive)
     switch(mqueue_receive(id_mqueue_utenti[stazione], getpid(), response, sizeof(OperatorResponse))) {
         case MQUEUE_SUCCESS:
@@ -266,7 +310,12 @@ retcode_t receive_response(OperatorResponse *response, UserRequest *request, Tip
             return RET_GENERIC_ERR;
     }
 
-    char *piatto;
+    if(sem_lock(id_sem_ctrl_utenti, 0) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "debug receive Impossibile decrementare il semaforo controllo UTENTI!");
+        return RET_GENERIC_ERR;
+    }
+
+    char *piatto = NULL;
 
     if(stazione != TS_CASSA) {
         // Ricevuta risposta da altra stazione
@@ -300,6 +349,7 @@ retcode_t receive_response(OperatorResponse *response, UserRequest *request, Tip
 
                 // Condizione per lasciare la mensa se non ha trovato certi piatti
                 if(stazione == TS_SECONDI && request->menu[FP_PRIMO] == CODICE_CATEGORIA_FINITA) {
+                    LOG_USR("Non ho potuto prendere nessun PRIMO e nessun SECONDO!");
                     return RET_GIVE_UP;
                 }
 
@@ -376,6 +426,11 @@ retcode_t trova_posto_tavola(void) {
 
     LOG_USR("Non ci sono posti liberi, attendo!");
 
+    if(sem_release(id_sem_ctrl_utenti, 0) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile incrementare il semaforo controllo UTENTI!");
+        return RET_GENERIC_ERR;
+    }
+
     switch(mqueue_receive(id_mqueue_tavoli, MQUEUE_TYPE_POSTO_TAVOLO_DISPONIBILE, &posto, sizeof(int))) {
         case MQUEUE_SUCCESS:
             break;
@@ -387,20 +442,36 @@ retcode_t trova_posto_tavola(void) {
             return RET_GENERIC_ERR;
     }
 
+    if(sem_lock(id_sem_ctrl_utenti, 0) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "debug trova Impossibile decrementare il semaforo controllo UTENTI!");
+        return RET_GENERIC_ERR;
+    }
+
     LOG_USR("Si e' liberato il posto %d a tavola!", posto + 1);
 
     return consuma_pasto(posto) ? RET_SUCCESS : RET_GENERIC_ERR;
 }
 
 int aggiorna_statistiche(int *field) {
-    if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile leggere le statistiche!");
-        return 0;
-    }
+    shmerr_t shmerr;
+    do {
+        shmerr = shmem_read_lock(&stat, 1, sizeof(Statistiche), &shmem_stat);
+
+        switch(shmerr) {
+            case SHM_SUCCESS:
+                break;
+            case SHM_SEM_INT_ERR:
+                LOG_ERROR("DEBUG", "Richiedo nuovamente accesso alle statistiche!");
+                break;
+            default:
+                LOG_ERROR("UTENTE", "Impossibile leggere le statistiche!");
+                return 0;
+        }
+    } while(shmerr == SHM_SEM_INT_ERR);
 
     (*field)++;
 
-    if(shmem_write(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
+    if(shmem_write_release(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile scrivere le statistiche!");
         return 0;
     }

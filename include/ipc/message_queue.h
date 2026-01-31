@@ -22,7 +22,6 @@ int mqueue_create(const char *key_path, char key_id);
 int mqueue_get(const char *key_path, char key_id);
 mqerr_t mqueue_send(int id, long type, const void *payload, size_t psize);
 mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize);
-//mqerr_t mqueue_msg_count(int id, int *out_count)
 mqerr_t mqueue_destroy(int id);
 
 #endif // __MESSAGE_QUEUE_H__

@@ -185,6 +185,19 @@ semerr_t sem_release(int id, int i){
     return SEM_SUCCESS;
 }
 
+semerr_t sem_get_value(int id, int i, int *value) {
+    if(id == -1 || !value) {
+        return SEM_GENERIC_ERR;
+    }
+
+    *value = semctl(id, i, GETVAL);
+    if(*value == -1) {
+        return SEM_GENERIC_ERR;
+    }
+
+    return SEM_SUCCESS;
+}
+
 semerr_t sem_destroy(int id){
     if(id == -1) {
         return SEM_GENERIC_ERR;

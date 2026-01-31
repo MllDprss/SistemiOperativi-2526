@@ -47,6 +47,11 @@ int main(void) {
 }
 
 /*
+
+
+
+
+
 //In un secondo terminale, da linea di comando si manda un comando del tipo: ""./communication_disorder input/token.key STOP_DURATION"
 // parametri ausiliari
 

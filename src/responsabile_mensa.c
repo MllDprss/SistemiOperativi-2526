@@ -124,9 +124,6 @@ void signal_handler(int sig) {
         LOG_ERROR("RESPONSABILE MENSA", "Intercettato %s. Terminazione simulazione e rilascio risorse IPC!", str_sig);
     }
 
-    kill(-pgid_operatori, SIGKILL);
-    kill(-pgid_utenti, SIGKILL);
-
     exit(EXIT_FAILURE);
 }
 
@@ -715,7 +712,7 @@ int inizializza_utenti(void) {
 
 // Rifornisce le scorte di primi e di secondi
 int refill_stazioni_primi_secondi(const SimClock *clock) {
-    if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+    if(shmem_read_lock(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere dalla memoria condivisa delle stazioni!");
         return 0;
     }
@@ -751,7 +748,7 @@ int refill_stazioni_primi_secondi(const SimClock *clock) {
         stazioni[TS_DESSERT].quant_caffe[k] = QT_INFINITA_PIATTI;
     }
 
-    if(shmem_write(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
+    if(shmem_write_release(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere nella memoria condivisa delle stazioni!");
         return 0;
     }
@@ -937,6 +934,9 @@ int inizializza_risorse_ipc(void) {
 
 // Funzione che libera tutte le risorse: heap, IPC, file, ...
 void free_all_resources(void) {
+    kill(-pgid_operatori, SIGKILL);
+    kill(-pgid_utenti, SIGKILL);
+
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
         if(id_mqueue_utenti[s] != -1) {
             if(mqueue_destroy(id_mqueue_utenti[s]) != MQUEUE_SUCCESS) {
@@ -1121,6 +1121,10 @@ int resetta_semafori(void) {
 // Funzione che simula il passare del tempo della simulazione
 int simulazione_mensa(void) {
     SimClock clock = {.clock = 0, .day = 1, .ns_in_min = N_NANO_SECS};
+    int sovraccarico = 0;
+    int utenti_in_attesa;
+
+    static int __DEBUG__ATTESA = 0;
 
     do {
         if(compare_clock_time(&clock, 0, 0) == 0) {
@@ -1129,7 +1133,7 @@ int simulazione_mensa(void) {
             if(!resetta_semafori()) {
                 return 0;
             }
-        } else if(compare_clock_time(&clock, 7, 0) == 0) {
+        } else if(compare_clock_time(&clock, 10, 0) == 0) {
             LOG_RSP("(%02d:%02d) Tutti gli OPERATORI si rechino al lavoro!", get_clock_hours(&clock), get_clock_minutes(&clock));
             
             if(shmem_write(&(int){SSTATUS_START_DAY}, 1, sizeof(int), &shmem_sstatus) != SHM_SUCCESS) {
@@ -1138,7 +1142,7 @@ int simulazione_mensa(void) {
             }
 
             kill(-pgid_operatori, SIG_EVENTO_MENSA);
-        } else if(compare_clock_time(&clock, 10, 0) == 0) {
+        } else if(compare_clock_time(&clock, 12, 0) == 0) {
             LOG_RSP("(%02d:%02d) Apertura della mensa. Arrivano gli UTENTI!", get_clock_hours(&clock), get_clock_minutes(&clock));
 
             if(shmem_write(&(int){SSTATUS_OPEN}, 1, sizeof(int), &shmem_sstatus) != SHM_SUCCESS) {
@@ -1148,81 +1152,38 @@ int simulazione_mensa(void) {
 
             kill(-pgid_operatori, SIG_EVENTO_MENSA);
             kill(-pgid_utenti, SIG_EVENTO_MENSA);
-        }
+        } else if(compare_clock_time(&clock, 12, 30) == 0) {
+            LOG_RSP("(%02d:%02d) Chiusura della mensa. Tutti gli OPERATORI lascino le postazioni!", get_clock_hours(&clock), get_clock_minutes(&clock));
 
-        if(in_range_clock_time(&clock, 10, 9, 50, 20, 20)) {
-            if(!refill_stazioni_primi_secondi(&clock)) {
+            // non conta correttamente tutti gli utenti in attesa
+
+            // Controllo sovraccarico
+            if(sem_get_value(id_sem_ctrl_utenti, 0, &utenti_in_attesa) != SEM_SUCCESS) {
+                LOG_ERROR("RESPONSABILE MENSA", "Impossibile ottenere il valore del semaforo controllo UTENTI!");
                 return 0;
             }
-        }
 
-        /*if(compare_clock_time(&clock, 20, 30) == 0) {
-            LOG_RSP("(%02d:%02d) Chiusura della mensa. Tutti gli OPERATORI lascino le postazioni!", get_clock_hours(&clock), get_clock_minutes(&clock));
-            shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
+            if(utenti_in_attesa > OVERLOAD_THRESHOLD) {
+                sovraccarico = 1;
+            }
+
+            __DEBUG__ATTESA += utenti_in_attesa;
+            LOG_ERROR("DEBUG", "Utenti in attesa %d", __DEBUG__ATTESA);
+
+            if(shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus) != SHM_SUCCESS) {
+                LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere nella memoria dello stato della simulazione!");
+                return 0;
+            }
+
             kill(-pgid_operatori, SIG_EVENTO_MENSA);
             kill(-pgid_utenti, SIG_EVENTO_MENSA);
-        }*/
 
-        if(compare_clock_time(&clock, 20, 30) == 0) {
-            LOG_RSP("(%02d:%02d) Chiusura della mensa. Tutti gli OPERATORI lascino le postazioni!", get_clock_hours(&clock), get_clock_minutes(&clock));
-            
+            sleep_ns(100000000);
+
             // Conta i piatti avanzati prima della fine giornata
             if(!conta_piatti_avanzati()) {
-                exit(EXIT_FAILURE);
-            }
-
-            
-            //----- GESTIONE OVERLOAD -----
-            int utenti_in_attesa = 0;
-
-            // Controllo delle code
-            // if forse da implementare in message_queue.c
-            for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++){
-                struct msqid_ds coda;
-                if(msgctl(id_mqueue_utenti[s], IPC_STAT, &coda) == -1){
-                    LOG_ERROR("RESPONSABILE MENSA", "Impossibile controllare la coda messaggi degli UTENTI (stazione %s)!", STAZIONE_TO_STR(s));
-                    exit(EXIT_FAILURE);
-                }
-                utenti_in_attesa += coda.msg_qnum;
-            }
-            
-            LOG_RSP("Utenti in attesa: %d", utenti_in_attesa);
-
-            // Controllo della condizione di overload
-            if(utenti_in_attesa > OVERLOAD_THRESHOLD) {
-                LOG_RSP("--- TERMINAZIONE PER OVERLOAD ---");
-                LOG_RSP("Numero utenti in attesa (%d) > soglia (%d)", utenti_in_attesa, OVERLOAD_THRESHOLD);
-                
-                shmem_write(&(int){SSTATUS_END_SIM}, 1, sizeof(int), &shmem_sstatus);
-                kill(-pgid_operatori, SIG_EVENTO_MENSA);
-                kill(-pgid_utenti, SIG_EVENTO_MENSA);
-
-                sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS);
-                sem_set_value(id_sem_ctrl_utenti, 0, NOF_USERS);
-                
-                sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM);
-                LOG_RSP("Tutti gli OPERATORI sono stati terminati!");
-                
-                kill(-pgid_utenti, SIG_EVENTO_MENSA);
-                sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM);
-                LOG_RSP("Tutti gli UTENTI sono stati terminati!");
-                
-                //ci sono già fuori dalla funzione simulazione_mensa
-                // Stampa statistiche finali
-                /*Statistiche stat_finale;
-                if(shmem_read(&stat_finale, 1, sizeof(Statistiche), &shmem_stat) == SHM_SUCCESS) {
-                    stampa_statistiche_finali(&stat_finale, clock.day);
-                    salva_statistiche_finali_txt("output/statistiche.txt", &stat_finale, clock.day);
-                    salva_statistiche_finali_csv("output/statistiche_finali.csv", &stat_finale, clock.day);
-                }*/
-                
                 return 0;
             }
-
-            // aggiungere controllo errore
-            shmem_write(&(int){SSTATUS_END_DAY}, 1, sizeof(int), &shmem_sstatus);
-            kill(-pgid_operatori, SIG_EVENTO_MENSA);
-            kill(-pgid_utenti, SIG_EVENTO_MENSA);
             
             // Leggi e stampa statistiche giornaliere
             Statistiche stat_day;
@@ -1237,12 +1198,31 @@ int simulazione_mensa(void) {
             }
         }
 
-        step_clock_time(&clock);
-    } while(clock.day <= SIM_DURATION);
+        // Refill
+        if(in_range_clock_time(&clock, 10, 11, 50, 14, 20)) {
+            if(!refill_stazioni_primi_secondi(&clock)) {
+                return 0;
+            }
+        }
 
-    //----- GESTIONE TIMEOUT -----
-    LOG_RSP("--- TERMINAZIONE PER TIMEOUT ---");
-    LOG_RSP("Durata simulazione (%d giorni) > durata massima (%d giorni)", clock.day, SIM_DURATION);
+        step_clock_time(&clock);
+    } while(clock.day <= SIM_DURATION && !sovraccarico);
+
+    if(sovraccarico) {
+        LOG_RSP("Fine simulazione causa SOVRACCARICO, numero utenti in attesa (%d) > soglia (%d)!", utenti_in_attesa, OVERLOAD_THRESHOLD);
+    } else {
+        LOG_RSP("Fine simulazione causa TIMEOUT, durata della simulazione %d giorni!", clock.day - 1);
+    }
+
+    if(shmem_write(&(int){SSTATUS_END_SIM}, 1, sizeof(int), &shmem_sstatus) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere nella memoria dello stato della simulazione!");
+        return 0;
+    }
+
+    kill(-pgid_operatori, SIG_EVENTO_MENSA);
+    kill(-pgid_utenti, SIG_EVENTO_MENSA);
+
+    sleep_ns(100000000);
 
     return 1;
 }
@@ -1307,9 +1287,6 @@ int main(int argc, char *argv[]) {
     }
     LOG_RSP("File contenente il menu aperto e caricato correttamente!");
 
-    // Lettura delle statistiche
-    // ...
-
     // -- INIZIALIZZAZIONE RISORSE --
     // Inizializzazione delle risorse IPC
     if(!inizializza_risorse_ipc()) {
@@ -1356,8 +1333,10 @@ int main(int argc, char *argv[]) {
     inizializza_file_output("output/statistiche.txt");
     inizializza_file_output_csv("output/statistiche_giornaliere.csv");
     
-    simulazione_mensa();
-        
+    if(!simulazione_mensa()) {
+        exit(EXIT_FAILURE);
+    }
+
     // Stampa statistiche finali
     Statistiche stat_finale;
     if(shmem_read(&stat_finale, 1, sizeof(Statistiche), &shmem_stat) == SHM_SUCCESS) {
@@ -1367,21 +1346,39 @@ int main(int argc, char *argv[]) {
     }
 
     // -- FINE SIMULAZIONE --
-    LOG_RSP("Fine simulazione!");
+    if(sem_set_value(id_sem_ctrl_utenti, 0, NOF_USERS) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo controllo UTENTI!");
+        exit(EXIT_FAILURE);
+    }
+    if(sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo controllo OPERATORI!");
+        exit(EXIT_FAILURE);
+    }
 
-    sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS);
-    sem_set_value(id_sem_ctrl_utenti, 0, NOF_USERS);
+    switch(sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM)) {
+        case SEM_SUCCESS:
+            LOG_RSP("Tutti gli UTENTI sono stati terminati!");
+            break;
+        case SEM_TIMEOUT_ERR:
+            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati terminati tutti gli UTENTI, timeout raggiunto!");
+            exit(EXIT_FAILURE);
+        default:
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo UTENTI!");
+            perror("problema");
+            exit(EXIT_FAILURE);
+    }
 
-    shmem_write(&(int){SSTATUS_END_SIM}, 1, sizeof(int), &shmem_sstatus);
-    kill(-pgid_operatori, SIG_EVENTO_MENSA);
-
-    sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM);
-    LOG_RSP("Tutti gli OPERATORI sono stati terminati!");
-
-    kill(-pgid_utenti, SIG_EVENTO_MENSA);
-
-    sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM);
-    LOG_RSP("Tutti gli UTENTI sono stati terminati!");
+    switch(sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM)) {
+        case SEM_SUCCESS:
+            LOG_RSP("Tutti gli OPERATORI sono stati terminati!");
+            break;
+        case SEM_TIMEOUT_ERR:
+            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati terminati tutti gli OPERATORI, timeout raggiunto!");
+            exit(EXIT_FAILURE);
+        default:
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo OPERATORI!");
+            exit(EXIT_FAILURE);
+    }
 
     return EXIT_SUCCESS;
 }

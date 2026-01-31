@@ -54,7 +54,7 @@
 
 // Macro per gestione semplificata stringhe
 #define strequals(str1, str2) (strcmp(str1, str2) == 0)
-#define strconcat(dst, src, dst_size) (strncat(dst, src, (dst_size) * sizeof(char) - strlen(dst) - 1))
+//#define strconcat(dst, src, dst_size) snprintf(dst + strlen(dst), (dst_size) - strlen(dst), "%s", src)
 
 // -- TIPI DI MESSAGGI PER LE CODE --
 #define MQUEUE_TYPE_STD_USER_ARRIVED         0x01

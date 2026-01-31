@@ -5,8 +5,8 @@
 ========================================
 
 --- UTENTI ---
-  Utenti serviti:      1
-  Utenti non serviti:  0
+  Utenti serviti:      94
+  Utenti non serviti:  106
 
 --- PIATTI DISTRIBUITI ---
   Totali:              0
@@ -15,24 +15,24 @@
   Dolci/Caffe':        0
 
 --- TEMPI DI ATTESA MEDI (OGGI) ---
-  Complessivo:         8.843160 s
+  Complessivo:         10.911253 s
   Primi:               0.000000 s
   Secondi:             0.000000 s
   Dolci:               0.000000 s
-  Cassa:               8.843160 s
+  Cassa:               10.911253 s
 
 --- PIATTI AVANZATI ---
-  Totali:              11
-  Primi:               6
-  Secondi:             5
+  Totali:              46
+  Primi:               0
+  Secondi:             46
   Dolci:               0
 
 --- OPERATORI ---
-  Operatori attivi:    8
-  Pause effettuate:    1
+  Operatori attivi:    4
+  Pause effettuate:    0
 
 --- INCASSO ---
-  Incasso giornaliero: 26.00 EUR
+  Incasso giornaliero: 1498.00 EUR
 
 
 ========================================
@@ -52,7 +52,7 @@
   Stazione PRIMI:                 0.000000 s
   Stazione SECONDI:               0.000000 s
   Stazione DESSERT:               0.000000 s
-  Stazione CASSA:                 8.843160 s
+  Stazione CASSA:                 10.911253 s
 
 --- PIATTI DISTRIBUITI (TOTALI) ---
   Totali:                         0
@@ -61,9 +61,9 @@
   Dolci/Caffe':                   0
 
 --- PIATTI AVANZATI (TOTALI) ---
-  Totali:                         11
-  Primi:                          6
-  Secondi:                        5
+  Totali:                         46
+  Primi:                          0
+  Secondi:                        46
   Dolci:                          0
 
 --- OPERATORI ---
@@ -72,6 +72,6 @@
   Pause medie giornaliere:        0.00
 
 --- INCASSO ---
-  Incasso totale:                 26.00 EUR
-  Incasso medio giornaliero:      26.00 EUR
+  Incasso totale:                 1498.00 EUR
+  Incasso medio giornaliero:      1498.00 EUR
 

@@ -143,11 +143,13 @@ shmerr_t shmem_write(const void *data, size_t n, size_t size, shmem_seg *shm) {
         return SHM_SIZE_ERR;
     }
 
-    semerr_t semerr = sem_lock(shm->id_sem, 0);
-    if(semerr == SEM_INT_ERR) {
-        return SHM_SEM_INT_ERR;
-    } else if(semerr != SEM_SUCCESS) {
-        return SHM_LOCK_ERR;
+    switch(sem_lock(shm->id_sem, 0)) {
+        case SEM_SUCCESS:
+            break;
+        case SEM_INT_ERR:
+            return SHM_SEM_INT_ERR;
+        default:
+            return SHM_LOCK_ERR;
     }
 
     if(!memcpy(shm->segment, data, n * size)) {
@@ -170,11 +172,13 @@ shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm) {
         return SHM_SIZE_ERR;
     }
 
-    semerr_t semerr = sem_lock(shm->id_sem, 0);
-    if(semerr == SEM_INT_ERR) {
-        return SHM_SEM_INT_ERR;
-    } else if(semerr != SEM_SUCCESS) {
-        return SHM_LOCK_ERR;
+    switch(sem_lock(shm->id_sem, 0)) {
+        case SEM_SUCCESS:
+            break;
+        case SEM_INT_ERR:
+            return SHM_SEM_INT_ERR;
+        default:
+            return SHM_LOCK_ERR;
     }
 
     if(!memcpy(data, shm->segment, n * size)) {
@@ -183,6 +187,51 @@ shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm) {
 
     if(sem_release(shm->id_sem, 0) != SEM_SUCCESS) {
         return SHM_RELEASE_ERR;
+    }
+
+    return SHM_SUCCESS;
+}
+
+shmerr_t shmem_write_release(const void *data, size_t n, size_t size, shmem_seg *shm) {
+    if(!data || n == 0 || size == 0 || !shm) {
+        return SHM_GENERIC_ERR;
+    }
+
+    if(n * size > shm->size) {
+        return SHM_SIZE_ERR;
+    }
+
+    if(!memcpy(shm->segment, data, n * size)) {
+        return SHM_WRITE_ERR;
+    }
+
+    if(sem_release(shm->id_sem, 0) != SEM_SUCCESS) {
+        return SHM_RELEASE_ERR;
+    }
+
+    return SHM_SUCCESS;
+}
+
+shmerr_t shmem_read_lock(void *data, size_t n, size_t size, shmem_seg *shm) {
+    if(!data || n == 0 || size == 0 || !shm) {
+        return SHM_GENERIC_ERR;
+    }
+
+    if(n * size > shm->size) {
+        return SHM_SIZE_ERR;
+    }
+
+    switch(sem_lock(shm->id_sem, 0)) {
+        case SEM_SUCCESS:
+            break;
+        case SEM_INT_ERR:
+            return SHM_SEM_INT_ERR;
+        default:
+            return SHM_LOCK_ERR;
+    }
+
+    if(!memcpy(data, shm->segment, n * size)) {
+        return SHM_READ_ERR;
     }
 
     return SHM_SUCCESS;
