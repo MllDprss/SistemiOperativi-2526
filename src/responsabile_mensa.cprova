@@ -712,6 +712,11 @@ int inizializza_utenti(void) {
 
 // Rifornisce le scorte di primi e di secondi
 int refill_stazioni_primi_secondi(const SimClock *clock) {
+    /*
+    int minuti_attesa = genera_valore_intervallo(AVG_REFILL_TIME, 20);
+    LOG_RSP("(%02d:%02d) Inizio preparazione per refill (attesa stimata: %d min)", get_clock_hours(clock), get_clock_minutes(clock), minuti_attesa);
+    sleep_ns((time_t)minuti_attesa * N_NANO_SECS);
+    */
     if(shmem_read_lock(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere dalla memoria condivisa delle stazioni!");
         return 0;
