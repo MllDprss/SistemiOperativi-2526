@@ -444,6 +444,109 @@ void salva_statistiche_finali_txt(const char *filename, const Statistiche *stat,
     fclose(f);
 }
 
+void inizializza_file_output_csv(const char *filename){
+    FILE *f = fopen(filename, "w"); // non c'è bisogno del controllo per l'intestazione perchè apro in w
+    if (f == NULL) return;
+
+    fprintf(f, "Giorno,UtentiServiti,UtentiNonServiti,"
+               "PiattiTot,Primi,Secondi,Dolci,"
+               "AttesaMediaTot,AttesaPrimi,AttesaSecondi,AttesaDolci,AttesaCassa,"
+               "AvanziTot,AvanziPrimi,AvanziSecondi,AvanziDolci,"
+               "OperatoriAttivi,Pause,"
+               "Incasso\n");
+
+    fclose(f);
+}
+
+void salva_statistiche_giornaliere_csv(const char *filename, const Statistiche *stat, int giorno) {
+    if (!stat) return;
+
+    FILE *f = fopen(filename, "a");
+    if (f == NULL) return;
+    
+
+    double avg_day = (stat->num_utenti_serviti_day > 0) ? (stat->tempo_attesa_day / stat->num_utenti_serviti_day) : 0.0;
+    double avg_primi = (stat->num_servizi_primi_day > 0) ? (stat->tempo_attesa_primi_day / stat->num_servizi_primi_day) : 0.0;
+    double avg_secondi = (stat->num_servizi_secondi_day > 0) ? (stat->tempo_attesa_secondi_day / stat->num_servizi_secondi_day) : 0.0;
+    double avg_dolci = (stat->num_servizi_dolci_day > 0) ? (stat->tempo_attesa_dolci_day / stat->num_servizi_dolci_day) : 0.0;
+    double avg_cassa = (stat->num_servizi_cassa_day > 0) ? (stat->tempo_attesa_cassa_day / stat->num_servizi_cassa_day) : 0.0;
+
+    // Scrittura dei dati in una singola riga
+    fprintf(f, "%d,%d,%d,%d,%d,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%d,%d,%d,%d,%d,%d,%.2f\n",
+            giorno,
+            stat->num_utenti_serviti_day,
+            stat->num_utenti_non_serviti_day,
+            stat->num_piatti_day,
+            stat->num_primi_piatti_day,
+            stat->num_secondi_piatti_day,
+            stat->num_dolci_day,
+            avg_day,
+            avg_primi,
+            avg_secondi,
+            avg_dolci,
+            avg_cassa,
+            stat->num_piatti_avanzati_day,
+            stat->num_primi_piatti_avanzati_day,
+            stat->num_secondi_piatti_avanzati_day,
+            stat->num_dolci_avanzati_day,
+            stat->num_operatori_attivi_day,
+            stat->num_pause_day,
+            stat->incasso_day
+            );
+
+    fclose(f);
+}
+
+void salva_statistiche_finali_csv(const char *filename, const Statistiche *stat, int giorni_totali) {
+    //non ho bisogno di una inizializzazione preventiva, faccio tutto insieme
+    if (!stat || giorni_totali <= 0) return;
+
+    FILE *f = fopen(filename, "w");
+    if (f == NULL) return;
+
+    fprintf(f,  "Giorno,UtentiServiti,UtentiNonServiti,"
+                "PiattiTot,Primi,Secondi,Dolci,"
+                "AttesaMediaTot,AttesaPrimi,AttesaSecondi,AttesaDolci,AttesaCassa,"
+                "AvanziTot,AvanziPrimi,AvanziSecondi,AvanziDolci,"
+                "OperatoriAttivi,Pause,"
+                "Incasso\n");
+
+    double avg_tot = (stat->num_utenti_serviti_tot > 0) ? (stat->tempo_attesa_totale / stat->num_utenti_serviti_tot) : 0.0;
+    double avg_primi = (stat->num_servizi_primi_tot > 0) ? (stat->tempo_attesa_primi_totale / stat->num_servizi_primi_tot) : 0.0;
+    double avg_secondi = (stat->num_servizi_secondi_tot > 0) ? (stat->tempo_attesa_secondi_totale / stat->num_servizi_secondi_tot) : 0.0;
+    double avg_dolci = (stat->num_servizi_dolci_tot > 0) ? (stat->tempo_attesa_dolci_totale / stat->num_servizi_dolci_tot) : 0.0;
+    double avg_cassa = (stat->num_servizi_cassa_tot > 0) ? (stat->tempo_attesa_cassa_totale / stat->num_servizi_cassa_tot) : 0.0;
+
+    // Scrittura riga unica finale
+    fprintf(f, "%d,%d,%d,%.2f,%.2f,%.6f,%.6f,%.6f,%.6f,%.6f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f\n",
+            giorni_totali,
+            stat->num_utenti_serviti_tot,
+            stat->num_utenti_non_serviti_tot,
+            (double)stat->num_utenti_serviti_tot / giorni_totali,     // media utenti giornalieri
+            (double)stat->num_utenti_non_serviti_tot / giorni_totali, // media persi giornalieri
+            avg_tot,
+            avg_primi,
+            avg_secondi,
+            avg_dolci,
+            avg_cassa,
+            stat->num_piatti_tot,
+            stat->num_primi_piatti_tot,
+            stat->num_secondi_piatti_tot,
+            stat->num_dolci_tot,
+            stat->num_piatti_avanzati_tot,
+            stat->num_primi_piatti_avanzati_tot,
+            stat->num_secondi_piatti_avanzati_tot,
+            stat->num_dolci_avanzati_tot,
+            stat->num_operatori_attivi_tot,
+            stat->num_pause_tot,
+            (double)stat->num_pause_tot / giorni_totali, // media pause giornaliere
+            stat->incasso_tot,
+            stat->incasso_tot / giorni_totali // incasso medio
+            );
+
+    fclose(f);
+}
+
 int string_to_int(const char *s, int *i) {
     char *endptr;
 
@@ -472,10 +575,10 @@ int string_to_real(const char *s, double *d) {
 
 int genera_valore_intervallo(int val, int percent) {
     int valp = val + val * percent / 100.f;
-    int valn = val - val * percent / 100.f; 
+    int valn = val - val * percent / 100.f;
 
     // 0 <> 32.000 % (valp + 1 - valn) = 0 <> (valp - valn) + valn = valn <> valp
-    return rand() % (valp + 1 - valn) + valn;
+    return (rand() % (valp + 1 - valn)) + valn;
 }
 
 void sleep_ns(time_t ns) {

@@ -1,13 +1,22 @@
 - PRIMI -
 Spaghetti
 Rigatoni
+Tortellini in brodo
+Riso in bianco
 
 - SECONDI -
 Milanese e Patatine
-Riso in bianco
+Scaloppine e Spinaci
+Verzolini
 
 - DOLCI -
 Torta della nonna
+Macedonia
+Sacher
 
 - CAFFE' -
-Caffe' normale
+Espresso
+Macchiato
+Decaffeinato
+Ginseng
+Cappuccino

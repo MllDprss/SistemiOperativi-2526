@@ -99,6 +99,19 @@
 #define SIG_EVENTO_MENSA SIGUSR1
 #define SIG_FIGLIO_INT   SIGUSR2
 
+// -- MACRO PER UTENTI E OPERATORI --
+#define PROB_PRENDI_DESSERT 70
+#define PROB_PRENDI_CAFFE 50
+#define PROB_VA_IN_PAUSA 30
+
+#define GENERA_PROBABILITA(percent) (rand() % 100 < (percent))
+
+#define NUM_MIN_CONSUMAZIONE_PASTO 10
+#define PERCENT_CONSUMAZIONE_PASTO 30
+
+#define NUM_MIN_PERIODO_PAUSA 15
+#define PERCENT_PERIODO_PAUSA 30
+
 // --- GESTIONE PARAMETRI AUSILIARI ---
 typedef struct AuxParams {
     int n_nano_secs;
@@ -108,22 +121,34 @@ typedef struct AuxParams {
 } AuxParams;
 
 // --- COMUNICAZIONE UTENTE OPERATORE ---
-typedef struct MenuScelto {
-    int primo, secondo, dolce, caffe;
-} MenuScelto;
+#define NUM_CATEGORIE_PIATTI 4
+
+#define CODICE_CATEGORIA_FINITA -1
+#define CODICE_PIATTO_NON_SCELTO -2
 
 typedef enum FiltroPiatto {
-    FP_TUTTI = 0,
-    FP_PRIMO,
-    FP_SECONDO,
-    FP_DOLCE,
-    FP_CAFFE
+    FP_NESSUNO = -1, // Usato per indicare piatto non scelto
+    FP_PRIMO = 0,    // Usato per indicare il primo
+    FP_SECONDO = 1,  // Usato per indicare il secondo
+    FP_DOLCE = 2,    // Usato per indicare il dolce
+    FP_CAFFE = 3,    // Usato per indicare il caffe'
+    FP_TUTTI = 4     // Usato per la cassa (considera tutti i piatti)
 } FiltroPiatto;
+
+#define CATEGORIA_TO_STR(c) ( \
+    (c) == FP_PRIMO ? "PRIMI" : ( \
+        (c) == FP_SECONDO ? "SECONDI" : ( \
+            (c) == FP_DOLCE ? "DOLCI" : ( \
+                (c) == FP_CAFFE ? "CAFFE'" : "NESSUNA" \
+            ) \
+        ) \
+    ) \
+)
 
 typedef struct UserRequest {
     pid_t user_pid;
     FiltroPiatto filter;
-    MenuScelto menu;
+    int menu[NUM_CATEGORIE_PIATTI];
     struct timespec tempo_arrivo;
 } UserRequest;
 
@@ -152,14 +177,24 @@ int get_clock_hours(const SimClock *clock);
 // Struct delle statistiche
 typedef struct {
     // --- UTENTI ---
-    int num_utenti_serviti_tot;
-    int num_utenti_non_serviti_tot;
+    int num_utenti_serviti_tot;     // Hanno ricevuto primo, secondo (1 o entrambi) e hanno mangiato
+    int num_utenti_non_serviti_tot; // Non hanno ricevuto ne primo ne secondo
+    int num_utenti_rinuncia_tot;    // Sono stati serviti ma non hanno mangiato
     
     int num_utenti_serviti_day;
     int num_utenti_non_serviti_day;
-    
+    int num_utenti_rinuncia_day;
+
     int num_utenti_serviti_avg_day;
     int num_utenti_non_serviti_avg_day;
+    int num_utenti_rinuncia_avg_day;
+
+    // --- OPERATORI E PAUSE ---
+    int num_operatori_attivi_tot;   // Numero di operatori che hanno lavorato almeno una volta
+    int num_pause_tot;
+
+    int num_operatori_attivi_day;
+    int num_pause_day;
 
     // --- PIATTI DISTRIBUITI ---
     int num_piatti_tot;
@@ -235,12 +270,6 @@ typedef struct {
     double tempo_attesa_medio_secondi_avg_day;
     double tempo_attesa_medio_dolci_avg_day;
 
-    // --- OPERATORI E PAUSE ---
-    int num_operatori_attivi_day;
-    int num_operatori_attivi_tot;
-    int num_pause_day;
-    int num_pause_tot;
-
     // --- INCASSO ---
     double incasso_day;
     double incasso_tot;
@@ -256,10 +285,15 @@ void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno);
 void stampa_statistiche(Statistiche *stat, FILE *file_stat);
 void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali);
 
-// Creazione file delle statistiche
+// Creazione file .txt delle statistiche
 void inizializza_file_output(const char *filename);
 void salva_statistiche_giornaliere_txt(const char *filename, const Statistiche *stat, int giorno);
 void salva_statistiche_finali_txt(const char *filename, const Statistiche *stat, int giorni_totali);
+
+// Creazione file .csv delle statistiche
+void inizializza_file_output_csv(const char *filename);
+void salva_statistiche_giornaliere_csv(const char *filename, const Statistiche *stat, int giorno);
+void salva_statistiche_finali_csv(const char *filename, const Statistiche *stat, int giorni_totali);
 
 // --- UTILITÀ GENERALI ---
 // Funzioni per convertire stringhe in numeri interi/reali

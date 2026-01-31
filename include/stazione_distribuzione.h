@@ -17,6 +17,9 @@
 // Numero minimo di piatti per DESSERT
 #define MIN_DISHES_DESSERT 1
 
+// Valore simbolico quantita' infinita di piatti
+#define QT_INFINITA_PIATTI -99
+
 typedef enum {
     TS_PRIMI = 0, TS_SECONDI = 1, TS_DESSERT = 2, TS_CASSA = 3, TS_NESSUNA = 4
 } TipoStazione;
@@ -66,6 +69,16 @@ typedef enum {
         (s) == TS_SECONDI ? ID_SEM_SRVC_UTENTI_SECONDI : ( \
             (s) == TS_DESSERT ? ID_SEM_SRVC_UTENTI_DESSERT : ( \
                 (s) == TS_CASSA ? ID_SEM_SRVC_UTENTI_CASSA : -1 \
+            ) \
+        ) \
+    ) \
+)
+
+#define GET_PERCENT_AVG_SRVC(s) ( \
+    (s) == TS_PRIMI ? 50 : ( \
+        (s) == TS_SECONDI ? 50 : ( \
+            (s) == TS_DESSERT ? 80 : ( \
+                (s) == TS_CASSA ? 20 : 0 \
             ) \
         ) \
     ) \

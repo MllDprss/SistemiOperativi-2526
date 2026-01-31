@@ -1,0 +1,77 @@
+--- LOG SIMULAZIONE MENSA ---
+
+========================================
+    STATISTICHE GIORNO 1
+========================================
+
+--- UTENTI ---
+  Utenti serviti:      1
+  Utenti non serviti:  0
+
+--- PIATTI DISTRIBUITI ---
+  Totali:              0
+  Primi:               0
+  Secondi:             0
+  Dolci/Caffe':        0
+
+--- TEMPI DI ATTESA MEDI (OGGI) ---
+  Complessivo:         8.843160 s
+  Primi:               0.000000 s
+  Secondi:             0.000000 s
+  Dolci:               0.000000 s
+  Cassa:               8.843160 s
+
+--- PIATTI AVANZATI ---
+  Totali:              11
+  Primi:               6
+  Secondi:             5
+  Dolci:               0
+
+--- OPERATORI ---
+  Operatori attivi:    8
+  Pause effettuate:    1
+
+--- INCASSO ---
+  Incasso giornaliero: 26.00 EUR
+
+
+========================================
+    STATISTICHE FINALI SIMULAZIONE
+========================================
+
+--- UTENTI (TOTALI) ---
+  Utenti serviti:                 0
+  Utenti non serviti:             0
+
+--- UTENTI (MEDIA GIORNALIERA) ---
+  Utenti serviti:                 0.00
+  Utenti non serviti:             0.00
+
+--- TEMPI DI ATTESA MEDI (TUTTA LA SIMULAZIONE) ---
+  Complessivo:                    0.000000 s
+  Stazione PRIMI:                 0.000000 s
+  Stazione SECONDI:               0.000000 s
+  Stazione DESSERT:               0.000000 s
+  Stazione CASSA:                 8.843160 s
+
+--- PIATTI DISTRIBUITI (TOTALI) ---
+  Totali:                         0
+  Primi:                          0
+  Secondi:                        0
+  Dolci/Caffe':                   0
+
+--- PIATTI AVANZATI (TOTALI) ---
+  Totali:                         11
+  Primi:                          6
+  Secondi:                        5
+  Dolci:                          0
+
+--- OPERATORI ---
+  Operatori attivi (totali):      0
+  Pause totali:                   0
+  Pause medie giornaliere:        0.00
+
+--- INCASSO ---
+  Incasso totale:                 26.00 EUR
+  Incasso medio giornaliero:      26.00 EUR
+
