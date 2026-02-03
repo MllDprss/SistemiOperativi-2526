@@ -2,6 +2,7 @@
 #define __SHARED_MEMORY_H__
 
 #include <stddef.h>
+#include <stdint.h>
 
 // Segmento di memoria condivisa con semaforo di controllo
 typedef struct {
@@ -33,13 +34,21 @@ typedef enum {
     SHM_GENERIC_ERR
 } shmerr_t;
 
+#define EMPTY_SHMEM_SEG {-1, (void *)-1, 0, -1}
+
 shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, shmem_seg *shm);
+shmerr_t shmem_destroy(shmem_seg *shm);
+
 shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm);
 shmerr_t shmem_get_ro(const char *key_path, char key_id, shmem_seg *shm);
-shmerr_t shmem_write(const void *data, size_t n, size_t size, shmem_seg *shm);
-shmerr_t shmem_read(void *data, size_t n, size_t size, shmem_seg *shm);
-shmerr_t shmem_write_release(const void *data, size_t n, size_t size, shmem_seg *shm);
-shmerr_t shmem_read_lock(void *data, size_t n, size_t size, shmem_seg *shm);
-shmerr_t shmem_destroy(shmem_seg *shm);
+
+shmerr_t shmem_write(const void *data, shmem_seg *shm);
+shmerr_t shmem_read(void *data, shmem_seg *shm);
+
+shmerr_t shmem_write_release(const void *data, shmem_seg *shm);
+shmerr_t shmem_read_lock(void *data, shmem_seg *shm);
+
+shmerr_t shmem_read_raw(uint8_t *byte, size_t offset, shmem_seg *shm);
+shmerr_t shmem_write_raw(uint8_t byte, size_t offset, shmem_seg *shm);
 
 #endif // __SHARED_MEMORY_H__

@@ -76,6 +76,46 @@ mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize) {
     return MQUEUE_SUCCESS;
 }
 
+mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize) {
+    if(id == -1 || type <= 0 || !payload) {
+        return MQUEUE_GENERIC_ERR;
+    }
+
+    if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
+        return MQUEUE_GENERIC_ERR;
+    }
+
+    struct mqueue_buf msg;
+
+    if(msgrcv(id, &msg, psize, type, IPC_NOWAIT) == -1) {
+        if(errno == ENOMSG) {
+            return MQUEUE_NO_MSG_ERR;
+        }
+
+        return MQUEUE_GENERIC_ERR;
+    }
+
+    memcpy(payload, msg.payload, psize);
+
+    return MQUEUE_SUCCESS;
+}
+
+mqerr_t mqueue_msg_count(int id, int *count) {
+    if(id == -1 || !count) {
+        return MQUEUE_GENERIC_ERR;
+    }
+
+    struct msqid_ds buf;
+
+    if(msgctl(id, IPC_STAT, &buf) == -1) {
+        return MQUEUE_GENERIC_ERR;
+    }
+
+    *count = buf.msg_qnum;
+
+    return MQUEUE_SUCCESS;
+}
+
 mqerr_t mqueue_destroy(int id) {
     if(id == -1) {
         return MQUEUE_GENERIC_ERR;

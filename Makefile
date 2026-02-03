@@ -14,7 +14,7 @@ BIN_DIR=bin
 INCLUDE_DIR=include
 INPUT_FILE_DIR=input
 
-PROCESSES=responsabile_mensa operatore utente communication_disorder
+PROCESSES=responsabile_mensa operatore utente
 PROCESS_SRCS=$(addsuffix .c, $(PROCESSES))
 
 COMMON_SRCS=$(filter-out $(PROCESS_SRCS),$(notdir $(wildcard $(SRC_DIR)/*.c)))

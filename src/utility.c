@@ -6,11 +6,11 @@
 // Ritorna: -1 se clock < hh:mm, 0 se uguale, 1 se clock > hh:mm
 int compare_clock_time(const SimClock *clock, int hh, int mm) {
     if(!clock) {
-        return 0;
+        return -99;
     }
 
     // Converti hh:mm in nanosecondi dalla mezzanotte
-    time_t target_time = (hh * 60 + mm) * clock->ns_in_min;
+    uint64_t target_time = ((uint64_t)hh * 60ULL + (uint64_t)mm) * clock->n_nano_secs;
 
     if(clock->clock > target_time) {
         return 1;
@@ -34,9 +34,13 @@ int in_range_clock_time(const SimClock *clock, int mm, int shh, int smm, int ehh
         return 0;
     }
 
+    if(mm == 0) {
+        return 1;
+    }
+
     // Verifica se siamo su un multiplo di mm minuti
-    time_t minutes_from_midnight = clock->clock / clock->ns_in_min;
-    return (minutes_from_midnight % mm) == 0;
+    uint64_t minutes_from_midnight = clock->clock / clock->n_nano_secs;
+    return (minutes_from_midnight % (uint64_t)mm) == 0;
 }
 
 // Avanza il clock di un minuto simulato, gestendo il cambio giorno
@@ -46,13 +50,13 @@ void step_clock_time(SimClock *clock) {
     }
 
     // Dormi per il tempo necessario
-    sleep_ns(clock->ns_in_min);
+    sleep_ns(clock->n_nano_secs);
 
     // Incrementa il clock di un minuto
-    clock->clock += clock->ns_in_min;
+    clock->clock += clock->n_nano_secs;
 
     // Gestisci il cambio giorno (24 ore = 1440 minuti)
-    time_t nanoseconds_per_day = 24 * 60 * clock->ns_in_min;
+    uint64_t nanoseconds_per_day = 24ULL * 60ULL * clock->n_nano_secs;
     if(clock->clock >= nanoseconds_per_day) {
         clock->clock = clock->clock % nanoseconds_per_day;
         clock->day++;
@@ -64,7 +68,7 @@ int get_clock_minutes(const SimClock *clock) {
         return -1;
     }
 
-    return (clock->clock / clock->ns_in_min) % 60;
+    return (clock->clock / clock->n_nano_secs) % 60ULL;
 }
 
 int get_clock_hours(const SimClock *clock) {
@@ -72,7 +76,7 @@ int get_clock_hours(const SimClock *clock) {
         return -1;
     }
 
-    return (clock->clock / (clock->ns_in_min * 60)) % 24;
+    return (clock->clock / (clock->n_nano_secs * 60ULL)) % 24ULL;
 }
 
 void inizializzazione_statistiche(Statistiche *stat){
@@ -581,14 +585,23 @@ int genera_valore_intervallo(int val, int percent) {
     return (rand() % (valp + 1 - valn)) + valn;
 }
 
-void sleep_ns(time_t ns) {
-    struct timespec delay = {
-        .tv_sec  = ns / 1e9,
-        .tv_nsec = ns % (long)1e9
-    };
+void sleep_ns(uint64_t ns) {
+    struct timespec delay;
+
+    delay.tv_sec  = (time_t)(ns / 1000000000ULL);
+    delay.tv_nsec = (long)(ns % 1000000000ULL);
 
     nanosleep(&delay, NULL);
 }
+
+// void sleep_ns(uint64_t ns) {
+//     struct timespec delay = {
+//         .tv_sec  = ns / 1000000000L,
+//         .tv_nsec = ns % 1000000000L
+//     };
+
+//     nanosleep(&delay, NULL);
+// }
 
 void handle_signal(int sig, void (*handler)(int)) {
     struct sigaction sa;
@@ -598,4 +611,14 @@ void handle_signal(int sig, void (*handler)(int)) {
     sa.sa_flags = 0;
 
     sigaction(sig, &sa, NULL);
+}
+
+void remove_crlf_from_line(char *line) {
+    size_t line_len = strlen(line);
+
+    // Rimuoviamo i caratteri di a capo (\n e \r) indipendentemente dal sistema operativo
+    while(line_len > 0 && (line[line_len - 1] == '\n' || line[line_len - 1] == '\r')) {
+        line[line_len - 1] = '\0';
+        line_len--;
+    }
 }
