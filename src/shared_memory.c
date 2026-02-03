@@ -226,35 +226,3 @@ shmerr_t shmem_write_release(const void *data, shmem_seg *shm) {
 
     return SHM_SUCCESS;
 }
-
-shmerr_t shmem_read_raw(uint8_t *byte, size_t offset, shmem_seg *shm) {
-    if(!byte || !shm) {
-        return SHM_GENERIC_ERR;
-    }
-
-    if(offset >= shm->size) {
-        return SHM_SIZE_ERR;
-    }
-
-    if(!memcpy(byte, (uint8_t *)shm->segment + offset, sizeof(uint8_t))) {
-        return SHM_READ_ERR;
-    }
-
-    return SHM_SUCCESS;
-}
-
-shmerr_t shmem_write_raw(uint8_t byte, size_t offset, shmem_seg *shm) {
-    if(!shm) {
-        return SHM_GENERIC_ERR;
-    }
-
-    if(offset >= shm->size) {
-        return SHM_SIZE_ERR;
-    }
-
-    if(!memcpy((uint8_t *)shm->segment + offset, &byte, sizeof(uint8_t))) {
-        return SHM_WRITE_ERR;
-    }
-
-    return SHM_SUCCESS;
-}

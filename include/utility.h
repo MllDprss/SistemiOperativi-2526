@@ -10,13 +10,12 @@
 #include <unistd.h>
 #include <signal.h>
 #include <sys/wait.h>
-//#include <sys/file.h>
 
 // --- MACRO GLOBALI ---
 // Lunghezza massima di una linea nel file .conf
 #define MAX_LINE_LEN 256
 
-// Lunghezza buffer support output log
+// Lunghezza buffer supporto output log
 #define LOG_BUF_SIZE 4096
 
 // Valore timeout (secondi) per sem_wait_zero()
@@ -25,8 +24,9 @@
 // Macro per numero di argomenti per ogni processo
 #define ARG_COUNT_RESPONSABILE_MENSA 4
 #define ARG_COUNT_OPERATORE 3
-#define ARG_COUNT_UTENTE 3
+#define ARG_COUNT_UTENTE 2
 
+// -- LOG SU CONSOLE --
 // Macro per i colori dei log
 #ifdef LOG_COLOR
 #define LOG_COLOR_END    "\033[0m"
@@ -42,105 +42,78 @@
 #define LOG_COLOR_CYAN   ""
 #endif // LOG_COLOR
 
-// Macro per il logging su console
-#define LOG(process, fmt, ...) { \
-        /* flock(STDOUT_FILENO, LOCK_EX); */\
-        fprintf(stderr, "[%5d] " process ": " fmt "\n", getpid(), ##__VA_ARGS__); \
-        fflush(stdout); \
-        /* flock(STDOUT_FILENO, LOCK_UN); \*/\
-    }
+// Macro per il logging su console (stampa su stderr perche' non e' bufferizzato)
+#define LOG(process, fmt, ...)       fprintf(stderr,                  "[%5d] " process ": "        fmt "\n",               getpid(), ##__VA_ARGS__)
+#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED    "[%5d] " process ": "        fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_RSP(fmt, ...)            fprintf(stderr, LOG_COLOR_YELLOW "[%5d] RESPONSABILE MENSA: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_OPR(fmt, ...)            fprintf(stderr, LOG_COLOR_GREEN  "[%5d] OPERATORE: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_USR(fmt, ...)            fprintf(stderr, LOG_COLOR_CYAN   "[%5d] UTENTE: "             fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
 
-#define LOG_ERROR(process, fmt, ...) { \
-        /* flock(STDOUT_FILENO, LOCK_EX);*/\
-        fprintf(stderr, LOG_COLOR_RED "[%5d] " process ": " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); \
-        fflush(stdout); \
-        /* flock(STDOUT_FILENO, LOCK_UN); */\
-    }
-
-#define LOG_RSP(fmt, ...) { \
-        /* flock(STDOUT_FILENO, LOCK_EX); */\
-        fprintf(stderr, LOG_COLOR_YELLOW "[%5d] RESPONSABILE MENSA: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); \
-        fflush(stdout); \
-        /* flock(STDOUT_FILENO, LOCK_UN); */\
-    }
-
-#define LOG_OPR(fmt, ...) { \
-        /* flock(STDOUT_FILENO, LOCK_EX); */\
-        fprintf(stderr, LOG_COLOR_GREEN  "[%5d] OPERATORE: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); \
-        fflush(stdout); \
-        /* flock(STDOUT_FILENO, LOCK_UN); */\
-    }
-
-#define LOG_USR(fmt, ...) { \
-        /* flock(STDOUT_FILENO, LOCK_EX); */\
-        fprintf(stderr, LOG_COLOR_CYAN   "[%5d] UTENTE: "             fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__); \
-        fflush(stdout); \
-        /* flock(STDOUT_FILENO, LOCK_UN); */\
-    }
-
+// -- UTILITY MACRO --
 // Macro per gestione semplificata stringhe
 #define strequals(str1, str2) (strcmp(str1, str2) == 0)
 #define strconcat(dst, src, max_len) strncat(dst, src, max_len - strlen(dst) - 1)
 
 // -- TIPI DI MESSAGGI PER LE CODE --
-#define MQUEUE_TYPE_UTENTE_ATTESA_STAZIONE   0x01
-#define MQUEUE_TYPE_UTENTE_ATTESA_TAVOLI     0x02
-#define MQUEUE_TYPE_POSTO_LAVORO_DISPONIBILE 0x03
-
-// -- IDENTIFICATORI RISORSE IPC PER ftok() --
-#define ID_SHMEM_STAT                  0x01
-#define ID_SHMEM_STAZIONI              0x02
-#define ID_SHMEM_SSTATUS               0x03
-#define ID_SHMEM_AUX_PAR               0x04
-#define ID_SHMEM_STATO_USR             0x05
-
-#define ID_SEM_CTRL_OPERATORI          0x11
-#define ID_SEM_CTRL_UTENTI             0x12
-#define ID_SEM_SEATS_OPERATORI_PRIMI   0x13
-#define ID_SEM_SEATS_OPERATORI_SECONDI 0x14
-#define ID_SEM_SEATS_OPERATORI_CAFFE 0x15
-#define ID_SEM_SEATS_OPERATORI_CASSA   0x16
-#define ID_SEM_SRVC_UTENTI_PRIMI       0x17
-#define ID_SEM_SRVC_UTENTI_SECONDI     0x18
-#define ID_SEM_SRVC_UTENTI_CAFFE     0x19
-#define ID_SEM_SRVC_UTENTI_CASSA       0x1A
-#define ID_SEM_TABLE_SEATS             0x1B
-
-#define ID_MQUEUE_UTENTI_PRIMI         0x21
-#define ID_MQUEUE_UTENTI_PRIMI_PID     0x22
-#define ID_MQUEUE_UTENTI_SECONDI       0x23
-#define ID_MQUEUE_UTENTI_SECONDI_PID   0x24
-#define ID_MQUEUE_UTENTI_CAFFE       0x25
-#define ID_MQUEUE_UTENTI_CAFFE_PID   0x26
-#define ID_MQUEUE_UTENTI_CASSA         0x27
-#define ID_MQUEUE_UTENTI_CASSA_PID     0x28
-#define ID_MQUEUE_OPERATORI_PRIMI      0x29
-#define ID_MQUEUE_OPERATORI_SECONDI    0x2A
-#define ID_MQUEUE_OPERATORI_CAFFE    0x2B
-#define ID_MQUEUE_OPERATORI_CASSA      0x2C
-#define ID_MQUEUE_TABLE_SEATS          0x2D
-#define ID_MQUEUE_TABLE_SEATS_PID      0x2E
+// Protocollo code stazioni/tavoli
+#define MQUEUE_PROT_TERMINA_RICEZIONE  0x01                                // Priorita' piu' alta
+#define MQUEUE_PROT_COMMUN_DISORDER    (MQUEUE_PROT_TERMINA_RICEZIONE + 1)
+#define MQUEUE_PROT_PROCESSO_IN_ATTESA (MQUEUE_PROT_COMMUN_DISORDER   + 2) // Priorita' piu' bassa
 
 // -- STATI DELLA SIMULAZIONE --
-#define SSTATUS_START_DAY 0x00
-#define SSTATUS_OPEN      0x01
-#define SSTATUS_CLOSE     0x02
-#define SSTATUS_END_DAY   0x03
-#define SSTATUS_END_SIM   0x04
+#define SIM_STATUS_START_DAY            0x00
+#define SIM_STATUS_OPEN                 0x01
+#define SIM_STATUS_CLOSE                0x02
+#define SIM_STATUS_END_DAY              0x03
+#define SIM_STATUS_END_SIM              0x04
+
+// -- CHIAVI RISORSE IPC PER ftok() --
+// Segmenti di memoria condivisa
+#define KEY_SHMEM_STATISTICHE           0x01
+#define KEY_SHMEM_STAZIONI              0x02
+#define KEY_SHMEM_PARAMETRI_AUSILIARI   0x03
+#define KEY_SHMEM_SIM_STATUS            0x04
+
+// Semafori
+#define KEY_SEM_CTRL_OPERATORI          0x12
+#define KEY_SEM_CTRL_UTENTI             0x13
+#define KEY_SEM_TABLE_SEATS             0x14
+#define KEY_SEM_SEATS_OPERATORI_PRIMI   0x15
+#define KEY_SEM_SEATS_OPERATORI_SECONDI 0x16
+#define KEY_SEM_SEATS_OPERATORI_CAFFE   0x17
+#define KEY_SEM_SEATS_OPERATORI_CASSA   0x18
+#define KEY_SEM_SRVC_UTENTI_PRIMI       0x19
+#define KEY_SEM_SRVC_UTENTI_SECONDI     0x1A
+#define KEY_SEM_SRVC_UTENTI_CAFFE       0x1B
+#define KEY_SEM_SRVC_UTENTI_CASSA       0x1C
+
+// Code di messaggi
+#define KEY_MQUEUE_TABLE_SEATS          0x22
+#define KEY_MQUEUE_UTENTI_PRIMI         0x23
+#define KEY_MQUEUE_UTENTI_SECONDI       0x24
+#define KEY_MQUEUE_UTENTI_CAFFE         0x25
+#define KEY_MQUEUE_UTENTI_CASSA         0x26
+#define KEY_MQUEUE_OPERATORI_PRIMI      0x27
+#define KEY_MQUEUE_OPERATORI_SECONDI    0x28
+#define KEY_MQUEUE_OPERATORI_CAFFE      0x29
+#define KEY_MQUEUE_OPERATORI_CASSA      0x2A
 
 // -- SEGNALI PERSONALIZZATI --
-#define SIG_EVENTO_MENSA SIGUSR1
-#define SIG_FIGLIO_INT   SIGUSR2
+#define SIG_FIGLIO_TERMINATO SIGUSR1
 
 // -- MACRO PER UTENTI E OPERATORI --
+// Valori percentuali probabilita'
 #define PROB_PRENDI_CAFFE 70
 #define PROB_VA_IN_PAUSA 30
 
+// Macro per generare un probabilita'
 #define GENERA_PROBABILITA(percent) (rand() % 100 < (percent))
 
+// Tempo consumazione pasto MIN +/- PERCENTUALE
 #define NUM_MIN_CONSUMAZIONE_PASTO 30
 #define PERCENT_CONSUMAZIONE_PASTO 30
 
+// tempo della pausa MIN +/- PERCENTUALE
 #define NUM_MIN_PERIODO_PAUSA 15
 #define PERCENT_PERIODO_PAUSA 30
 

@@ -15,16 +15,17 @@ struct mqueue_buf {
 typedef enum {
     MQUEUE_SUCCESS = 0,
     MQUEUE_INT_ERR,
-    MQUEUE_NO_MSG_ERR,
+    MQUEUE_EMPTY_ERR,
     MQUEUE_GENERIC_ERR
 } mqerr_t;
 
 int mqueue_create(const char *key_path, char key_id);
 int mqueue_get(const char *key_path, char key_id);
 mqerr_t mqueue_send(int id, long type, const void *payload, size_t psize);
-mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize);
-mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize);
-mqerr_t mqueue_msg_count(int id, int *count);
+mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize, long *received_type);
+mqerr_t mqueue_broadcast(int id, long type, void *payload, size_t psize, int n);
+mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize, long *received_type);
+mqerr_t mqueue_flush(int id);
 mqerr_t mqueue_destroy(int id);
 
 #endif // __MESSAGE_QUEUE_H__

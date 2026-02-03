@@ -38,56 +38,6 @@ typedef enum {
     ) \
 )
 
-#define GET_MQUEUE_UTENTI_FTOK_ID(s) ( \
-    (s) == TS_PRIMI ? ID_MQUEUE_UTENTI_PRIMI : ( \
-        (s) == TS_SECONDI ? ID_MQUEUE_UTENTI_SECONDI : ( \
-            (s) == TS_CAFFE ? ID_MQUEUE_UTENTI_CAFFE : ( \
-                (s) == TS_CASSA ? ID_MQUEUE_UTENTI_CASSA : -1 \
-            ) \
-        ) \
-    ) \
-)
-
-#define GET_MQUEUE_UTENTI_PID_FTOK_ID(s) ( \
-    (s) == TS_PRIMI ? ID_MQUEUE_UTENTI_PRIMI_PID : ( \
-        (s) == TS_SECONDI ? ID_MQUEUE_UTENTI_SECONDI_PID : ( \
-            (s) == TS_CAFFE ? ID_MQUEUE_UTENTI_CAFFE_PID : ( \
-                (s) == TS_CASSA ? ID_MQUEUE_UTENTI_CASSA_PID : -1 \
-            ) \
-        ) \
-    ) \
-)
-
-#define GET_MQUEUE_OPERATORI_FTOK_ID(s) ( \
-    (s) == TS_PRIMI ? ID_MQUEUE_OPERATORI_PRIMI : ( \
-        (s) == TS_SECONDI ? ID_MQUEUE_OPERATORI_SECONDI : ( \
-            (s) == TS_CAFFE ? ID_MQUEUE_OPERATORI_CAFFE : ( \
-                (s) == TS_CASSA ? ID_MQUEUE_OPERATORI_CASSA : -1 \
-            ) \
-        ) \
-    ) \
-)
-
-#define GET_SEM_SEATS_OPERATORI_FTOK_ID(s) ( \
-    (s) == TS_PRIMI ? ID_SEM_SEATS_OPERATORI_PRIMI : ( \
-        (s) == TS_SECONDI ? ID_SEM_SEATS_OPERATORI_SECONDI : ( \
-            (s) == TS_CAFFE ? ID_SEM_SEATS_OPERATORI_CAFFE : ( \
-                (s) == TS_CASSA ? ID_SEM_SEATS_OPERATORI_CASSA : -1 \
-            ) \
-        ) \
-    ) \
-)
-
-#define GET_SEM_SRVC_UTENTI_FTOK_ID(s) ( \
-    (s) == TS_PRIMI ? ID_SEM_SRVC_UTENTI_PRIMI : ( \
-        (s) == TS_SECONDI ? ID_SEM_SRVC_UTENTI_SECONDI : ( \
-            (s) == TS_CAFFE ? ID_SEM_SRVC_UTENTI_CAFFE : ( \
-                (s) == TS_CASSA ? ID_SEM_SRVC_UTENTI_CASSA : -1 \
-            ) \
-        ) \
-    ) \
-)
-
 #define GET_PERCENT_AVG_SRVC(s) ( \
     (s) == TS_PRIMI ? 50 : ( \
         (s) == TS_SECONDI ? 50 : ( \
@@ -98,8 +48,50 @@ typedef enum {
     ) \
 )
 
+#define GET_SEM_SEATS_OPERATORI_KEY(s) ( \
+    (s) == TS_PRIMI ? KEY_SEM_SEATS_OPERATORI_PRIMI : ( \
+        (s) == TS_SECONDI ? KEY_SEM_SEATS_OPERATORI_SECONDI : ( \
+            (s) == TS_CAFFE ? KEY_SEM_SEATS_OPERATORI_CAFFE : ( \
+                (s) == TS_CASSA ? KEY_SEM_SEATS_OPERATORI_CASSA : -1 \
+            ) \
+        ) \
+    ) \
+)
+
+#define GET_SEM_SRVC_UTENTI_KEY(s) ( \
+    (s) == TS_PRIMI ? KEY_SEM_SRVC_UTENTI_PRIMI : ( \
+        (s) == TS_SECONDI ? KEY_SEM_SRVC_UTENTI_SECONDI : ( \
+            (s) == TS_CAFFE ? KEY_SEM_SRVC_UTENTI_CAFFE : ( \
+                (s) == TS_CASSA ? KEY_SEM_SRVC_UTENTI_CASSA : -1 \
+            ) \
+        ) \
+    ) \
+)
+
+#define GET_MQUEUE_UTENTI_KEY(s) ( \
+    (s) == TS_PRIMI ? KEY_MQUEUE_UTENTI_PRIMI : ( \
+        (s) == TS_SECONDI ? KEY_MQUEUE_UTENTI_SECONDI : ( \
+            (s) == TS_CAFFE ? KEY_MQUEUE_UTENTI_CAFFE : ( \
+                (s) == TS_CASSA ? KEY_MQUEUE_UTENTI_CASSA : -1 \
+            ) \
+        ) \
+    ) \
+)
+
+#define GET_MQUEUE_OPERATORI_KEY(s) ( \
+    (s) == TS_PRIMI ? KEY_MQUEUE_OPERATORI_PRIMI : ( \
+        (s) == TS_SECONDI ? KEY_MQUEUE_OPERATORI_SECONDI : ( \
+            (s) == TS_CAFFE ? KEY_MQUEUE_OPERATORI_CAFFE : ( \
+                (s) == TS_CASSA ? KEY_MQUEUE_OPERATORI_CASSA : -1 \
+            ) \
+        ) \
+    ) \
+)
+
 // --- COMUNICAZIONE UTENTE OPERATORE ---
 #define NUM_CATEGORIE_PIATTI (NUM_STAZIONI_DISTRIBUZIONE - 1)
+
+#define CODICE_TERMINA_ATTESA_IN_CODA -99
 
 #define CODICE_PIATTO_SCELTO -1
 #define CODICE_PIATTO_NON_SCELTO -2

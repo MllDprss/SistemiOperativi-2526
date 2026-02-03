@@ -48,7 +48,4 @@ shmerr_t shmem_read(void *data, shmem_seg *shm);
 shmerr_t shmem_write_release(const void *data, shmem_seg *shm);
 shmerr_t shmem_read_lock(void *data, shmem_seg *shm);
 
-shmerr_t shmem_read_raw(uint8_t *byte, size_t offset, shmem_seg *shm);
-shmerr_t shmem_write_raw(uint8_t byte, size_t offset, shmem_seg *shm);
-
 #endif // __SHARED_MEMORY_H__

@@ -52,8 +52,8 @@ mqerr_t mqueue_send(int id, long type, const void *payload, size_t psize) {
     return MQUEUE_SUCCESS;
 }
 
-mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize) {
-    if(id == -1 || type <= 0 || !payload) {
+mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize, long *received_type) {
+    if(id == -1 || !payload) {
         return MQUEUE_GENERIC_ERR;
     }
 
@@ -73,11 +73,38 @@ mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize) {
 
     memcpy(payload, msg.payload, psize);
 
+    if(received_type) {
+        *received_type = msg.type;
+    }
+
     return MQUEUE_SUCCESS;
 }
 
-mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize) {
-    if(id == -1 || type <= 0 || !payload) {
+mqerr_t mqueue_broadcast(int id, long type, void *payload, size_t psize, int n) {
+    if(id == -1 || type <= 0 || !payload || n <= 0) {
+        return MQUEUE_GENERIC_ERR;
+    }
+
+    if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
+        return MQUEUE_GENERIC_ERR;
+    }
+
+    struct mqueue_buf msg;
+
+    msg.type = type;
+    memcpy(msg.payload, payload, psize);
+
+    for(int i = 0; i < n; i++) {
+        if(msgsnd(id, &msg, psize, 0) == -1) {
+            return MQUEUE_GENERIC_ERR;
+        }
+    }
+
+    return MQUEUE_SUCCESS;
+}
+
+mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize, long *received_type) {
+    if(id == -1 || !payload) {
         return MQUEUE_GENERIC_ERR;
     }
 
@@ -89,7 +116,7 @@ mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize) {
 
     if(msgrcv(id, &msg, psize, type, IPC_NOWAIT) == -1) {
         if(errno == ENOMSG) {
-            return MQUEUE_NO_MSG_ERR;
+            return MQUEUE_EMPTY_ERR;
         }
 
         return MQUEUE_GENERIC_ERR;
@@ -97,21 +124,25 @@ mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize) {
 
     memcpy(payload, msg.payload, psize);
 
+    if(received_type) {
+        *received_type = msg.type;
+    }
+
     return MQUEUE_SUCCESS;
 }
 
-mqerr_t mqueue_msg_count(int id, int *count) {
-    if(id == -1 || !count) {
+mqerr_t mqueue_flush(int id) {
+    if(id == -1) {
         return MQUEUE_GENERIC_ERR;
     }
 
-    struct msqid_ds buf;
+    struct mqueue_buf msg;
 
-    if(msgctl(id, IPC_STAT, &buf) == -1) {
+    while(msgrcv(id, &msg, 1, 0, IPC_NOWAIT | MSG_NOERROR) != -1);
+
+    if(errno != ENOMSG) {
         return MQUEUE_GENERIC_ERR;
     }
-
-    *count = buf.msg_qnum;
 
     return MQUEUE_SUCCESS;
 }
