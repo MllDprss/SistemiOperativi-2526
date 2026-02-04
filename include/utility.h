@@ -25,6 +25,7 @@
 #define ARG_COUNT_RESPONSABILE_MENSA 4
 #define ARG_COUNT_OPERATORE 3
 #define ARG_COUNT_UTENTE 2
+#define ARG_COUNT_COMM_DISORDER 3
 
 // -- LOG SU CONSOLE --
 // Macro per i colori dei log
@@ -34,20 +35,23 @@
 #define LOG_COLOR_YELLOW "\033[0;33m"
 #define LOG_COLOR_RED    "\033[0;31m"
 #define LOG_COLOR_CYAN   "\033[0;36m"
+#define LOG_COLOR_PURPLE "\033[0;35m"
 #else
 #define LOG_COLOR_END    ""
 #define LOG_COLOR_GREEN  ""
 #define LOG_COLOR_YELLOW ""
 #define LOG_COLOR_RED    ""
 #define LOG_COLOR_CYAN   ""
+#define LOG_COLOR_PURPLE ""
 #endif // LOG_COLOR
 
 // Macro per il logging su console (stampa su stderr perche' non e' bufferizzato)
-#define LOG(process, fmt, ...)       fprintf(stderr,                  "[%5d] " process ": "        fmt "\n",               getpid(), ##__VA_ARGS__)
-#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED    "[%5d] " process ": "        fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_RSP(fmt, ...)            fprintf(stderr, LOG_COLOR_YELLOW "[%5d] RESPONSABILE MENSA: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_OPR(fmt, ...)            fprintf(stderr, LOG_COLOR_GREEN  "[%5d] OPERATORE: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_USR(fmt, ...)            fprintf(stderr, LOG_COLOR_CYAN   "[%5d] UTENTE: "             fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG(process, fmt, ...)       fprintf(stderr,                  "[%6d] " process ": "            fmt "\n",               getpid(), ##__VA_ARGS__)
+#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED    "[%6d] " process ": "            fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_RSP(fmt, ...)            fprintf(stderr, LOG_COLOR_YELLOW "[%6d] RESPONSABILE MENSA: "     fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_OPR(fmt, ...)            fprintf(stderr, LOG_COLOR_GREEN  "[%6d] OPERATORE: "              fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_USR(fmt, ...)            fprintf(stderr, LOG_COLOR_CYAN   "[%6d] UTENTE: "                 fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
+#define LOG_COMM_DIS(fmt, ...)       fprintf(stderr, LOG_COLOR_PURPLE "[%6d] COMMUNICATION DISORDER: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
 
 // -- UTILITY MACRO --
 // Macro per gestione semplificata stringhe
@@ -57,8 +61,8 @@
 // -- TIPI DI MESSAGGI PER LE CODE --
 // Protocollo code stazioni/tavoli
 #define MQUEUE_PROT_TERMINA_RICEZIONE  0x01                                // Priorita' piu' alta
-#define MQUEUE_PROT_COMMUN_DISORDER    (MQUEUE_PROT_TERMINA_RICEZIONE + 1)
-#define MQUEUE_PROT_PROCESSO_IN_ATTESA (MQUEUE_PROT_COMMUN_DISORDER   + 2) // Priorita' piu' bassa
+#define MQUEUE_PROT_COMM_DISORDER      (MQUEUE_PROT_TERMINA_RICEZIONE + 1)
+#define MQUEUE_PROT_PROCESSO_IN_ATTESA (MQUEUE_PROT_COMM_DISORDER     + 2) // Priorita' piu' bassa
 
 // -- STATI DELLA SIMULAZIONE --
 #define SIM_STATUS_START_DAY            0x00

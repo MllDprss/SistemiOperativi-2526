@@ -992,11 +992,11 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
 
     // -- UTENTI --
     // Fermo gli utenti che vogliono comunicare posti liberi ai tavoli
-    mqueue_broadcast(id_mqueue_table_seats, MQUEUE_PROT_TERMINA_RICEZIONE, &(int){0}, sizeof(pid_t), NOF_USERS);
+    mqueue_broadcast(id_mqueue_table_seats, MQUEUE_PROT_TERMINA_RICEZIONE, &(int){0}, sizeof(int), NOF_USERS);
 
     // Fermo gli operatori in modo che non accettino piu' utenti
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
-        mqueue_broadcast(id_mqueue_utenti[s], MQUEUE_PROT_TERMINA_RICEZIONE, &(int){0}, sizeof(pid_t), NOF_USERS);
+        mqueue_broadcast(id_mqueue_utenti[s], MQUEUE_PROT_TERMINA_RICEZIONE, &(int){0}, sizeof(int), NOF_USERS);
     }
 
     // Conto gli utenti in attesa ai tavoli

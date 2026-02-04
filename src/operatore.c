@@ -184,10 +184,12 @@ retcode_t process_request(void) {
     }
 
     if(stazione_assegnata == TS_CASSA) {
-        if(received_type == MQUEUE_PROT_COMMUN_DISORDER) {
-            // interrompi
-            // log
-            // sleep
+        if(received_type == MQUEUE_PROT_COMM_DISORDER) {
+            LOG_COMM_DIS("Interruzione servizio della stazione CASSA per %d secondi!", request.piatto);
+
+            sleep_ns((uint64_t)request.piatto * par_aux.n_nano_secs / 60ULL);
+
+            return RET_SUCCESS;
         }
 
         LOG_OPR("Si e' presentato l'utente %d alla %s!", request.user_pid, STAZIONE_TO_STR(stazione_assegnata));
