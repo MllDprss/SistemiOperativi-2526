@@ -31,6 +31,7 @@ typedef enum {
     SHM_RELEASE_ERR,
     SHM_WRITE_ERR,
     SHM_READ_ERR,
+    SHM_NOTINIT_ERR,
     SHM_GENERIC_ERR
 } shmerr_t;
 

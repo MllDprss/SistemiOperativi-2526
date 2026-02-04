@@ -16,6 +16,7 @@ typedef enum {
     MQUEUE_SUCCESS = 0,
     MQUEUE_INT_ERR,
     MQUEUE_EMPTY_ERR,
+    MQUEUE_NOTINIT_ERR,
     MQUEUE_GENERIC_ERR
 } mqerr_t;
 

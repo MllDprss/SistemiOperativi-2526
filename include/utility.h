@@ -65,11 +65,13 @@
 #define MQUEUE_PROT_PROCESSO_IN_ATTESA (MQUEUE_PROT_COMM_DISORDER     + 2) // Priorita' piu' bassa
 
 // -- STATI DELLA SIMULAZIONE --
-#define SIM_STATUS_START_DAY            0x00
-#define SIM_STATUS_OPEN                 0x01
-#define SIM_STATUS_CLOSE                0x02
-#define SIM_STATUS_END_DAY              0x03
-#define SIM_STATUS_END_SIM              0x04
+#define SIM_STATUS_INIT_RESPONSABILE    0xFF
+#define SIM_STATUS_MIDNIGHT             0x00
+#define SIM_STATUS_START_DAY            0x01
+#define SIM_STATUS_OPEN                 0x02
+#define SIM_STATUS_CLOSE                0x03
+#define SIM_STATUS_END_DAY              0x04
+#define SIM_STATUS_END_SIM              0x05
 
 // -- CHIAVI RISORSE IPC PER ftok() --
 // Segmenti di memoria condivisa
@@ -77,8 +79,10 @@
 #define KEY_SHMEM_STAZIONI              0x02
 #define KEY_SHMEM_PARAMETRI_AUSILIARI   0x03
 #define KEY_SHMEM_SIM_STATUS            0x04
+#define KEY_SHMEM_NEW_USERS             0x05
 
 // Semafori
+#define KEY_SEM_SIM_STATUS              0x11
 #define KEY_SEM_CTRL_OPERATORI          0x12
 #define KEY_SEM_CTRL_UTENTI             0x13
 #define KEY_SEM_TABLE_SEATS             0x14
@@ -92,15 +96,15 @@
 #define KEY_SEM_SRVC_UTENTI_CASSA       0x1C
 
 // Code di messaggi
-#define KEY_MQUEUE_TABLE_SEATS          0x22
-#define KEY_MQUEUE_UTENTI_PRIMI         0x23
-#define KEY_MQUEUE_UTENTI_SECONDI       0x24
-#define KEY_MQUEUE_UTENTI_CAFFE         0x25
-#define KEY_MQUEUE_UTENTI_CASSA         0x26
-#define KEY_MQUEUE_OPERATORI_PRIMI      0x27
-#define KEY_MQUEUE_OPERATORI_SECONDI    0x28
-#define KEY_MQUEUE_OPERATORI_CAFFE      0x29
-#define KEY_MQUEUE_OPERATORI_CASSA      0x2A
+#define KEY_MQUEUE_TABLE_SEATS          0x21
+#define KEY_MQUEUE_UTENTI_PRIMI         0x22
+#define KEY_MQUEUE_UTENTI_SECONDI       0x23
+#define KEY_MQUEUE_UTENTI_CAFFE         0x24
+#define KEY_MQUEUE_UTENTI_CASSA         0x25
+#define KEY_MQUEUE_OPERATORI_PRIMI      0x26
+#define KEY_MQUEUE_OPERATORI_SECONDI    0x27
+#define KEY_MQUEUE_OPERATORI_CAFFE      0x28
+#define KEY_MQUEUE_OPERATORI_CASSA      0x29
 
 // -- SEGNALI PERSONALIZZATI --
 #define SIG_FIGLIO_TERMINATO SIGUSR1

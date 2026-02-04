@@ -18,6 +18,7 @@ typedef enum {
     SEM_MALLOC_ERR,
     SEM_ZERO_VAL_ERR,
     SEM_INT_ERR,
+    SEM_NOTINIT_ERR,
     SEM_GENERIC_ERR
 } semerr_t;
 
