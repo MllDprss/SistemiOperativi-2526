@@ -54,6 +54,10 @@ shmerr_t shmem_destroy(shmem_seg *shm) {
         return SHM_GENERIC_ERR;
     }
 
+    if(shm->id == -1) {
+        return SHM_NOTINIT_ERR;
+    }
+
     shmerr_t shm_err = SHM_SUCCESS;
     if(shmdt(shm->segment) == -1) {
         shm_err = SHM_DETACH_ERR;

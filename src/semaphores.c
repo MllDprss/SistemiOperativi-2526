@@ -200,7 +200,7 @@ semerr_t sem_get_value(int id, int i, int *value) {
 
 semerr_t sem_destroy(int id){
     if(id == -1) {
-        return SEM_GENERIC_ERR;
+        return SEM_NOTINIT_ERR;
     }
 
     if(semctl(id, 0, IPC_RMID) == -1) {

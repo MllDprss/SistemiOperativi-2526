@@ -52,7 +52,7 @@ mqerr_t mqueue_send(int id, long type, const void *payload, size_t psize) {
     return MQUEUE_SUCCESS;
 }
 
-mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize, long *received_type) {
+mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize) {
     if(id == -1 || !payload) {
         return MQUEUE_GENERIC_ERR;
     }
@@ -72,10 +72,6 @@ mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize, long *rec
     }
 
     memcpy(payload, msg.payload, psize);
-
-    if(received_type) {
-        *received_type = msg.type;
-    }
 
     return MQUEUE_SUCCESS;
 }
@@ -103,7 +99,7 @@ mqerr_t mqueue_broadcast(int id, long type, void *payload, size_t psize, int n) 
     return MQUEUE_SUCCESS;
 }
 
-mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize, long *received_type) {
+mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize) {
     if(id == -1 || !payload) {
         return MQUEUE_GENERIC_ERR;
     }
@@ -123,10 +119,6 @@ mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize, lo
     }
 
     memcpy(payload, msg.payload, psize);
-
-    if(received_type) {
-        *received_type = msg.type;
-    }
 
     return MQUEUE_SUCCESS;
 }
@@ -149,7 +141,7 @@ mqerr_t mqueue_flush(int id) {
 
 mqerr_t mqueue_destroy(int id) {
     if(id == -1) {
-        return MQUEUE_GENERIC_ERR;
+        return MQUEUE_NOTINIT_ERR;
     }
 
     if(msgctl(id, IPC_RMID, NULL) == -1) {

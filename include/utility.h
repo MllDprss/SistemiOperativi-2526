@@ -101,6 +101,7 @@
 #define KEY_MQUEUE_SRVC_UTENTI_SECONDI     0x29
 #define KEY_MQUEUE_SRVC_UTENTI_CAFFE       0x2A
 #define KEY_MQUEUE_SRVC_UTENTI_CASSA       0x2B
+#define KEY_MQUEUE_ASSEGNAZIONE_OPERATORI  0x2C
 
 
 
@@ -113,6 +114,24 @@
 #define SIM_STATUS_CLOSE             0x03
 #define SIM_STATUS_END_DAY           0x04
 #define SIM_STATUS_END_SIM           0x05
+
+// Macro per stabilire se si puo' inviare il COMMUNICATION DISORDER
+// return 1 in caso affermativo, 0 altrimenti
+#define CHECK_SIM_STATUS_FOR_COMM_DISRD(ss) ( \
+    (ss) == SIM_STATUS_START_DAY ? 1 : ( \
+        (ss) == SIM_STATUS_OPEN ? 1 : 0 \
+    ) \
+)
+
+// Macro per stabilire se si possono creare nuovi UTENTI
+// return 1 in caso affermativo, 0 altrimenti
+#define CHECK_SIM_STATUS_FOR_NEW_USRS(ss) ( \
+    (ss) == SIM_STATUS_MIDNIGHT ? 1 : ( \
+        (ss) == SIM_STATUS_START_DAY ? 1 : ( \
+            (ss) == SIM_STATUS_OPEN ? 1 : 0 \
+        ) \
+    ) \
+)
 
 // Numero tipo di processi a cui segnalare lo stato
 #define NUM_TIPO_PROCESSI 2
@@ -171,10 +190,8 @@ typedef struct SIPResponse {
     long type;
     pid_t server;
     int64_t status_code;
-    union {
-        int id_sem;
-        double price;
-    };
+    int i_sem;
+    double price;
 } SIPResponse;
 
 // - Tipi di richiesta (da priorità più alta a più bassa) -
@@ -186,6 +203,14 @@ typedef struct SIPResponse {
 #define SIP_CODE_AVAILABLE 0x00
 #define SIP_CODE_FINISHED  0x01
 #define SIP_CODE_STOP_WAIT 0x02
+
+// - Gestione bitwise del payload per le categorie scelte
+#define SIP_BW_FIRST_CAT 01
+#define SIP_BW_SECOND_CAT 02
+#define SIP_BW_COFFEE_CAT 04
+
+#define SIP_BW_CHOOSE_CAT(payload, category) ((payload) | (category))
+#define SIP_BW_IS_CHOSEN_CAT(payload, category) ((payload) & (category))
 
 /**
  * -- Protocollo TNP (Table Notification Protocol) --
@@ -201,7 +226,7 @@ typedef struct TNPResponse {
     long type;
     pid_t server;
     int64_t status_code;
-    int id_sem;
+    int i_sem;
 } TNPResponse;
 
 // - Tipi di richiesta (da priorità più alta a più bassa) -
@@ -231,6 +256,20 @@ typedef TNPResponse WNPResponse;
 // - Codici di stato della risposta -
 #define WNP_CODE_AVAILABLE 0x00
 #define WNP_CODE_STOP_WAIT 0x01
+
+/**
+ * -- Protocollo OSP (Operator Scheduling Protocol) --
+ * 
+ * Usato dagli OPERATORI per determinare a che stazione
+ * sono stati assegnati dal RESPONSABILE.
+ * Non è un protocollo che prevede una richiesta/risposta,
+ * il RESPONSABILE invia un ordine.
+ */
+// - Formato richiesta -
+typedef MCPRequest OSPRequest;
+
+// - Tipi di richiesta (da priorità più alta a più bassa) -
+#define OSP_TYP_ASSIGN_OPR 0xF5
 
 
 

@@ -8,6 +8,8 @@
 
 // Numero di stazioni di distribuzione
 #define NUM_STAZIONI_DISTRIBUZIONE 4
+// Numero di categorie dei piatti (numero di stazioni tranne la cassa)
+#define NUM_CATEGORIE_PIATTI (NUM_STAZIONI_DISTRIBUZIONE - 1)
 // Numero minimo di piatti per PRIMI-SECONDI
 #define MIN_DISHES_PRIMI_SECONDI 2
 // Numero minimo di piatti per dolci
@@ -22,7 +24,7 @@
 typedef enum {
     TS_PRIMI   = 0,
     TS_SECONDI = 1,
-    TS_CAFFE = 2,
+    TS_CAFFE   = 2,
     TS_CASSA   = 3,
     TS_NESSUNA = 4    // Usato nelle iterazioni per indicarne la fine
 } TipoStazione;
@@ -68,51 +70,25 @@ typedef enum {
     ) \
 )
 
-#define GET_MQUEUE_UTENTI_KEY(s) ( \
-    (s) == TS_PRIMI ? KEY_MQUEUE_UTENTI_PRIMI : ( \
-        (s) == TS_SECONDI ? KEY_MQUEUE_UTENTI_SECONDI : ( \
-            (s) == TS_CAFFE ? KEY_MQUEUE_UTENTI_CAFFE : ( \
-                (s) == TS_CASSA ? KEY_MQUEUE_UTENTI_CASSA : -1 \
+#define GET_MQUEUE_SRVC_UTENTI_KEY(s) ( \
+    (s) == TS_PRIMI ? KEY_MQUEUE_SRVC_UTENTI_PRIMI : ( \
+        (s) == TS_SECONDI ? KEY_MQUEUE_SRVC_UTENTI_SECONDI : ( \
+            (s) == TS_CAFFE ? KEY_MQUEUE_SRVC_UTENTI_CAFFE : ( \
+                (s) == TS_CASSA ? KEY_MQUEUE_SRVC_UTENTI_CASSA : -1 \
             ) \
         ) \
     ) \
 )
 
-#define GET_MQUEUE_OPERATORI_KEY(s) ( \
-    (s) == TS_PRIMI ? KEY_MQUEUE_OPERATORI_PRIMI : ( \
-        (s) == TS_SECONDI ? KEY_MQUEUE_OPERATORI_SECONDI : ( \
-            (s) == TS_CAFFE ? KEY_MQUEUE_OPERATORI_CAFFE : ( \
-                (s) == TS_CASSA ? KEY_MQUEUE_OPERATORI_CASSA : -1 \
+#define GET_MQUEUE_SEATS_OPERATORI_KEY(s) ( \
+    (s) == TS_PRIMI ? KEY_MQUEUE_SEATS_OPERATORI_PRIMI : ( \
+        (s) == TS_SECONDI ? KEY_MQUEUE_SEATS_OPERATORI_SECONDI : ( \
+            (s) == TS_CAFFE ? KEY_MQUEUE_SEATS_OPERATORI_CAFFE : ( \
+                (s) == TS_CASSA ? KEY_MQUEUE_SEATS_OPERATORI_CASSA : -1 \
             ) \
         ) \
     ) \
 )
-
-// --- COMUNICAZIONE UTENTE OPERATORE ---
-#define NUM_CATEGORIE_PIATTI (NUM_STAZIONI_DISTRIBUZIONE - 1)
-
-#define CODICE_TERMINA_ATTESA_IN_CODA -99
-
-#define CODICE_PIATTO_SCELTO -1
-#define CODICE_PIATTO_NON_SCELTO -2
-#define CODICE_CATEGORIA_FINITA -3
-
-typedef struct UORequest {
-    pid_t user_pid;
-    union {
-        int piatto;
-        uint8_t categorie_scelte[NUM_CATEGORIE_PIATTI]; 
-    };
-    struct timespec tempo_arrivo;
-} UORequest;
-
-typedef struct UOResponse {
-    int sem_idx;
-    union {
-        int available;
-        double price;
-    };
-} UOResponse;
 
 // --- STRUCT STAZIONE DI DISTRIBUZIONE ---
 typedef struct {

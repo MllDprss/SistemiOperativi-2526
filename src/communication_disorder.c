@@ -54,7 +54,7 @@ int main(int argc, char *argv[]) {
     // Attendo risposta dal RESPONSABILE
     MCPResponse response;
 
-    if(mqueue_receive(id_mqueue_comunicazioni_resp, getpid(), &response, sizeof(MCPResponse), NULL) != MQUEUE_SUCCESS) {
+    if(mqueue_receive(id_mqueue_comunicazioni_resp, getpid(), &response, sizeof(MCPResponse)) != MQUEUE_SUCCESS) {
         LOG_ERROR("COMMUNICATION DISORDER", "Impossibile ricevere messaggi dalla coda per la comunicazione con il RESPONSABILE MENSA!");
         exit(EXIT_FAILURE);
     }

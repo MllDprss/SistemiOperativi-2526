@@ -622,3 +622,25 @@ void remove_crlf_from_line(char *line) {
         line_len--;
     }
 }
+
+int crea_sub_processo(const char *process, char *const *argv, pid_t *pgid) {
+    pid_t pid = fork();
+    switch(pid) {
+        case -1:
+            return 0;
+
+        case 0:
+            setpgid(pid, *pgid);
+            execve(process, argv, NULL);
+            return 0;
+
+        default:
+            setpgid(pid, *pgid);
+
+            if(*pgid == 0) {
+                *pgid = pid;
+            }
+    }
+
+    return 1;
+}
