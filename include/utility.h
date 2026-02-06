@@ -195,8 +195,9 @@ typedef struct SIPResponse {
 } SIPResponse;
 
 // - Tipi di richiesta (da priorità più alta a più bassa) -
-#define SIP_TYP_INT_SRVC   0xFA
-#define SIP_TYP_COMM_DISRD 0xFB
+#define SIP_TYP_INT_SRVC   0xF9
+#define SIP_TYP_COMM_DISRD 0xFA
+#define SIP_TYP_PROC_RETR  0xFB
 #define SIP_TYP_PROC_WAIT  0xFC
 
 // - Codici di stato della risposta -
@@ -230,8 +231,8 @@ typedef struct TNPResponse {
 } TNPResponse;
 
 // - Tipi di richiesta (da priorità più alta a più bassa) -
-#define TNP_TYP_INT_RECV   0xF8
-#define TNP_TYP_PROC_WAIT  0xF9
+#define TNP_TYP_INT_RECV   0xF7
+#define TNP_TYP_PROC_WAIT  0xF8
 
 // - Codici di stato della risposta -
 #define TNP_CODE_AVAILABLE 0x00
@@ -250,8 +251,8 @@ typedef MCPRequest WNPRequest;
 typedef TNPResponse WNPResponse;
 
 // - Tipi di richiesta (da priorità più alta a più bassa) -
-#define WNP_TYP_INT_RECV   0xF6
-#define WNP_TYP_PROC_WAIT  0xF7
+#define WNP_TYP_INT_RECV   0xF5
+#define WNP_TYP_PROC_WAIT  0xF6
 
 // - Codici di stato della risposta -
 #define WNP_CODE_AVAILABLE 0x00
@@ -269,7 +270,7 @@ typedef TNPResponse WNPResponse;
 typedef MCPRequest OSPRequest;
 
 // - Tipi di richiesta (da priorità più alta a più bassa) -
-#define OSP_TYP_ASSIGN_OPR 0xF5
+#define OSP_TYP_ASSIGN_OPR 0xF4
 
 
 
@@ -282,8 +283,10 @@ typedef MCPRequest OSPRequest;
 #define GENERA_PROBABILITA(percent) (rand() % 100 < (percent))
 
 // Tempo consumazione pasto MIN +/- PERCENTUALE
-#define NUM_MIN_CONSUMAZIONE_PASTO 30
-#define PERCENT_CONSUMAZIONE_PASTO 30
+#define NUM_MIN_CONSUMAZIONE_PRIMO   10
+#define NUM_MIN_CONSUMAZIONE_SECONDO 15
+#define NUM_MIN_CONSUMAZIONE_CAFFE    5
+#define PERCENT_CONSUMAZIONE_PASTO   30
 
 // tempo della pausa MIN +/- PERCENTUALE
 #define NUM_MIN_PERIODO_PAUSA 15
@@ -307,6 +310,7 @@ typedef struct SimClock {
     uint64_t n_nano_secs;
 } SimClock;
 
+void set_clock_time(SimClock *clock, int hh, int mm);
 int compare_clock_time(const SimClock *clock, int hh, int mm);
 int in_range_clock_time(const SimClock *clock, int mm, int shh, int smm, int ehh, int emm);
 void step_clock_time(SimClock *clock);

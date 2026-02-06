@@ -168,10 +168,10 @@ retcode_t process_request(void) {
     switch(request.type) {
         case SIP_TYP_INT_SRVC:
             // Il RESPONSABILE ha ordinato di non ricevere più UTENTI
-            LOG_OPR("La mensa sta chiudendo, lascio la postazione %d alla stazione %s!", posto_assegnato - 1, STAZIONE_TO_STR(stazione_assegnata));
+            LOG_OPR("La mensa sta chiudendo, lascio la postazione %d alla stazione %s!", posto_assegnato + 1, STAZIONE_TO_STR(stazione_assegnata));
             return RET_INTERR;
         case SIP_TYP_COMM_DISRD:
-            // Non viene controllata 'stazione_assegnata per una futura generalizzazione.
+            // Non viene controllata stazione_assegnata per una futura generalizzazione.
             // Al momento il responsabile invia solo alla CASSA il segnale.
             LOG_COMM_DIS("Non è possibile effettuare i pagamenti automatici!");
 
@@ -179,22 +179,23 @@ retcode_t process_request(void) {
             sleep_ns((uint64_t)request.payload * par_aux.n_nano_secs / 60ULL);
 
             return RET_SUCCESS;
+        case SIP_TYP_PROC_WAIT:
+            if(stazione_assegnata == TS_CASSA) {
+                LOG_OPR("Si è presentato l'utente %d alla %s!", request.client, STAZIONE_TO_STR(stazione_assegnata));
+            } else {
+                LOG_OPR(
+                    "Si è presentato l'utente %d alla stazione %s, il quale ha ordinato '%s'!",
+                    request.client,
+                    STAZIONE_TO_STR(stazione_assegnata),
+                    stazioni[stazione_assegnata].piatti[request.payload]
+                );
+            }
+            break;
         default:
             break;
     }
 
     // Processo la richiesta
-    if(stazione_assegnata == TS_CASSA) {
-        LOG_OPR("Si è presentato l'utente %d alla %s!", request.client, STAZIONE_TO_STR(stazione_assegnata));
-    } else {
-        LOG_OPR(
-            "Si è presentato l'utente %d alla stazione %s, il quale ha ordinato '%s'!",
-            request.client,
-            STAZIONE_TO_STR(stazione_assegnata),
-            stazioni[stazione_assegnata].piatti[request.payload]
-        );
-    }
-
     if(shmem_read_lock(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
         LOG_ERROR("OPERATORE", "Impossibile leggere dal segmento di memoria delle stazioni!");
         return RET_GENERIC_ERR;
@@ -209,8 +210,6 @@ retcode_t process_request(void) {
     };
 
     if(stazione_assegnata == TS_CASSA) {
-        response.i_sem = posto_assegnato;
-
         if(SIP_BW_IS_CHOSEN_CAT(request.payload, SIP_BW_FIRST_CAT)) {
             response.price += stazioni[stazione_assegnata].prezzi[TS_PRIMI];
         }
@@ -254,9 +253,11 @@ retcode_t process_request(void) {
             LOG_ERROR("OPERATORE", "Impossibile rilasciare il semaforo della postazione %d (servizio UTENTI) alla stazione %s!", posto_assegnato + 1, STAZIONE_TO_STR(stazione_assegnata));
             return RET_GENERIC_ERR;
         }
-    }
 
-    LOG_OPR("L'utente %d ha lasciato la stazione %s!", request.client, STAZIONE_TO_STR(stazione_assegnata));
+        LOG_OPR("L'utente %d ha lasciato la stazione %s!", request.client, STAZIONE_TO_STR(stazione_assegnata));
+    } else {
+        sem_lock(id_sem_srvc_utenti, posto_assegnato);
+    }
 
     return RET_SUCCESS;
 }

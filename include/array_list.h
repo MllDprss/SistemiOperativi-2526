@@ -6,10 +6,11 @@
 typedef struct ArrayList ArrayList;
 
 ArrayList *arraylist_create(size_t n);
-int arraylist_build(ArrayList *array, size_t n);
+int arraylist_push(ArrayList *array, int data);
 int arraylist_random_choice(const ArrayList *array, int *data);
 int arraylist_remove(ArrayList *array, int data);
-int arraylist_length(const ArrayList *array);
+size_t arraylist_length(const ArrayList *array);
+int arraylist_at(const ArrayList *array, size_t i);
 void arraylist_free(ArrayList **array);
 
 #endif // __ARRAY_LIST_H__

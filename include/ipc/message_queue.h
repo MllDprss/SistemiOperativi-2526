@@ -26,6 +26,7 @@ mqerr_t mqueue_send(int id, long type, const void *payload, size_t psize);
 mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize);
 mqerr_t mqueue_broadcast(int id, long type, void *payload, size_t psize, int n);
 mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize);
+mqerr_t mqueue_msg_count(int id, size_t *count);
 mqerr_t mqueue_flush(int id);
 mqerr_t mqueue_destroy(int id);
 

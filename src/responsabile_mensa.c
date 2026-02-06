@@ -16,8 +16,8 @@
 #define MAX_N_NANO_SECS 1000000000
 
 // Ora di inizio lavoro OPERATORI
-#define CLK_START_DAY_HH 10
-#define CLK_START_DAY_MM  0
+#define CLK_START_DAY_HH 11
+#define CLK_START_DAY_MM 30
 // Ora di apertura della mensa
 #define CLK_OPEN_HH 12
 #define CLK_OPEN_MM  0
@@ -25,11 +25,11 @@
 #define CLK_CLOSE_HH 14
 #define CLK_CLOSE_MM  0
 // Ora di fine lavoro OPERATORI
-#define CLK_END_DAY_HH 16
-#define CLK_END_DAY_MM  0
+#define CLK_END_DAY_HH 15
+#define CLK_END_DAY_MM 30
 // Range orario refill
-#define CLK_REFILL_START_HH 11
-#define CLK_REFILL_START_MM 50
+#define CLK_REFILL_START_HH 12
+#define CLK_REFILL_START_MM 00
 #define CLK_REFILL_END_HH   13
 #define CLK_REFILL_END_MM   50
 #define CLK_REFILL_STEP_MM  10
@@ -853,7 +853,8 @@ int inizializza_utenti(int nof_users) {
 }
 
 // Rifornisce le scorte di PRIMI e SECONDI
-int refill_stazioni_primi_secondi(const SimClock *clock) {
+int refill_stazioni_primi_secondi(SimClock *clock) {
+    //return 1;
     if(shmem_read_lock(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere dalla memoria condivisa delle stazioni!");
         return 0;
@@ -879,6 +880,11 @@ int refill_stazioni_primi_secondi(const SimClock *clock) {
     }
 
     if(shmem_write_release(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
+        uint64_t t_refill = (uint64_t)genera_valore_intervallo(AVG_REFILL_TIME, 20) * N_NANO_SECS / 60ULL;
+        sleep_ns(t_refill);
+
+        clock->clock += t_refill;
+
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere nella memoria condivisa delle stazioni!");
         return 0;
     }
@@ -889,50 +895,6 @@ int refill_stazioni_primi_secondi(const SimClock *clock) {
 
     return 1;
 }
-
-// Conta i piatti avanzati e aggiorna le statistiche
-// int conta_piatti_avanzati(void) {
-//     Statistiche stat;
-    
-//     if(shmem_read(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
-//         LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere le statistiche!");
-//         return 0;
-//     }
-    
-//     if(shmem_read(stazioni, NUM_STAZIONI_DISTRIBUZIONE, sizeof(Stazione), &shmem_stazioni) != SHM_SUCCESS) {
-//         LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere le stazioni!");
-//         return 0;
-//     }
-    
-//     // PRIMI
-//     for(int i = 0; i < stazioni[TS_PRIMI].num_piatti; i++) {
-//         int avanzati = stazioni[TS_PRIMI].quant[i];
-//         if(avanzati > 0) {
-//             stat.num_primi_piatti_avanzati_tot += avanzati;
-//             stat.num_primi_piatti_avanzati_day += avanzati;
-//             stat.num_piatti_avanzati_tot += avanzati;
-//             stat.num_piatti_avanzati_day += avanzati;
-//         }
-//     }
-    
-//     // SECONDI
-//     for(int i = 0; i < stazioni[TS_SECONDI].num_piatti; i++) {
-//         int avanzati = stazioni[TS_SECONDI].quant[i];
-//         if(avanzati > 0) {
-//             stat.num_secondi_piatti_avanzati_tot += avanzati;
-//             stat.num_secondi_piatti_avanzati_day += avanzati;
-//             stat.num_piatti_avanzati_tot += avanzati;
-//             stat.num_piatti_avanzati_day += avanzati;
-//         }
-//     }
-    
-//     if(shmem_write(&stat, 1, sizeof(Statistiche), &shmem_stat) != SHM_SUCCESS) {
-//         LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere le statistiche!");
-//         return 0;
-//     }
-    
-//     return 1;
-// }
 
 // Funzione che resetta i valori dei semafori delle stazioni e dei tavoli
 int resetta_semafori(void) {
@@ -997,7 +959,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     *num_utenti_attesa = 0;
 
     // -- CONTEGGIO UTENTI --
-    // Fermo gli utenti che vogliono comunicare posti liberi ai tavoli
+    // Fermo gli UTENTI che vogliono comunicare posti liberi ai tavoli
     TNPRequest fake_tnp_request = {
         .type = TNP_TYP_INT_RECV,
         .client = getpid(),
@@ -1006,7 +968,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
 
     mqueue_broadcast(id_mqueue_table_seats, fake_tnp_request.type, &fake_tnp_request, sizeof(TNPRequest), NOF_USERS);
 
-    // Fermo gli operatori in modo che non accettino più utenti alle stazioni
+    // Fermo gli OPERATORI in modo che non accettino più utenti alle stazioni
     SIPRequest fake_sip_request = {
         .type = SIP_TYP_INT_SRVC,
         .client = getpid(),
@@ -1021,7 +983,10 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     TNPRequest tnp_request;
     TNPResponse fake_tnp_response;
 
-    while(mqueue_receive_nowait(id_mqueue_table_seats, TNP_TYP_PROC_WAIT, &tnp_request, sizeof(TNPRequest)) != MQUEUE_EMPTY_ERR) {
+    mqerr_t err;
+    while((err = mqueue_receive_nowait(id_mqueue_table_seats, TNP_TYP_PROC_WAIT, &tnp_request, sizeof(TNPRequest))) != MQUEUE_EMPTY_ERR) {
+        if(err == MQUEUE_GENERIC_ERR) return 0;
+        
         // Comunico all'utente di lasciare la coda
         fake_tnp_response = (TNPResponse){
             .type = tnp_request.client,
@@ -1040,7 +1005,9 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
         // Conto gli utenti in attesa alla stazione s
-        while(mqueue_receive_nowait(id_mqueue_srvc_utenti[s], SIP_TYP_PROC_WAIT, &sip_request, sizeof(SIPRequest)) != MQUEUE_EMPTY_ERR) {
+        while((err = mqueue_receive_nowait(id_mqueue_srvc_utenti[s], SIP_TYP_PROC_WAIT, &sip_request, sizeof(SIPRequest))) != MQUEUE_EMPTY_ERR) {
+            if(err == MQUEUE_GENERIC_ERR) return 0;
+            
             // Comunico all'utente di lasciare la coda
             fake_sip_response = (SIPResponse) {
                 .type = sip_request.client,
@@ -1076,17 +1043,6 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     }
 
     return 1;
-}
-
-void set_sim_time(SimClock *clock, int hour, int minute)
-{
-    if (!clock) return;
-    if (hour < 0 || hour > 23) return;
-    if (minute < 0 || minute > 59) return;
-
-    uint64_t total_minutes = (uint64_t)hour * 60ULL + (uint64_t)minute;
-
-    clock->clock = total_minutes * clock->n_nano_secs;
 }
 
 int attendi_inizializzazione_utenti(int nof_users) {
@@ -1209,6 +1165,8 @@ int simulazione_mensa(void) {
 
     inizializza_array_assegnazioni(assegnazioni, NOF_WORKERS);
 
+    set_clock_time(&clock, CLK_START_DAY_HH, CLK_START_DAY_MM);
+
     do {
         if(!gestione_comunicazioni_in_entrata()) {
             return 0;
@@ -1222,6 +1180,13 @@ int simulazione_mensa(void) {
             }
 
             LOG_RSP("(%02d:%02d) Inizio del giorno %d!", get_clock_hours(&clock), get_clock_minutes(&clock), clock.day);
+        }
+
+        if(compare_clock_time(&clock, CLK_START_DAY_HH, CLK_START_DAY_MM) == 0) {
+            // Inizio orario di lavoro degli OPERATORI
+            shmem_write(&(int){SIM_STATUS_START_DAY}, &shmem_sim_status);
+
+            LOG_RSP("(%02d:%02d) Tutti gli OPERATORI si rechino al lavoro!", get_clock_hours(&clock), get_clock_minutes(&clock));
 
             if(!resetta_semafori()) {
                 return 0;
@@ -1236,27 +1201,12 @@ int simulazione_mensa(void) {
                 mqueue_flush(id_mqueue_seats_operatori[s]);
             }
 
-            if(N_NANO_SECS == 1000000000)
-            {set_sim_time(&clock, CLK_START_DAY_HH, CLK_START_DAY_MM);
-            sleep_ns(10000000);}
-        }
-
-        if(compare_clock_time(&clock, CLK_START_DAY_HH, CLK_START_DAY_MM) == 0) {
-            // Inizio orario di lavoro degli OPERATORI
-            shmem_write(&(int){SIM_STATUS_START_DAY}, &shmem_sim_status);
-
-            LOG_RSP("(%02d:%02d) Tutti gli OPERATORI si rechino al lavoro!", get_clock_hours(&clock), get_clock_minutes(&clock));
-
             if(!assegna_operatori(assegnazioni, NOF_WORKERS)) {
                 return 0;
             }
 
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
-
-            if(N_NANO_SECS == 1000000000)
-            {set_sim_time(&clock, CLK_OPEN_HH, CLK_OPEN_MM);
-            sleep_ns(10000000);}
         }
 
         if(compare_clock_time(&clock, CLK_OPEN_HH, CLK_OPEN_MM) == 0) {
@@ -1297,23 +1247,6 @@ int simulazione_mensa(void) {
             if(num_utenti_attesa > OVERLOAD_THRESHOLD) {
                 sovraccarico = 1;
             }
-
-            // Conta i piatti avanzati prima della fine giornata
-            // if(!conta_piatti_avanzati()) {
-            //     return 0;
-            // }
-            
-            // Leggi e stampa statistiche giornaliere
-            // Statistiche stat_day;
-            // if(shmem_read(&stat_day, 1, sizeof(Statistiche), &shmem_stat) == SHM_SUCCESS) {
-            //     stampa_statistiche_giornaliere(&stat_day, clock.day);
-            //     salva_statistiche_giornaliere_txt("output/statistiche.txt", &stat_day, clock.day);
-            //     salva_statistiche_giornaliere_csv("output/statistiche_giornaliere.csv", &stat_day, clock.day);
-                
-            //     // Azzera statistiche giornaliere per il giorno successivo
-            //     azzeramento_statistiche_giornaliere(&stat_day);
-            //     shmem_write(&stat_day, 1, sizeof(Statistiche), &shmem_stat);
-            // }
         }
 
         if(compare_clock_time(&clock, CLK_END_DAY_HH, CLK_END_DAY_MM) == 0) {
@@ -1527,7 +1460,6 @@ int main(int argc, char *argv[]) {
             exit(EXIT_FAILURE);
         default:
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo UTENTI!");
-            perror("problema");
             exit(EXIT_FAILURE);
     }
 

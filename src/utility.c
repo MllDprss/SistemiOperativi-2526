@@ -2,6 +2,24 @@
 
 #include <utility.h>
 
+void set_clock_time(SimClock *clock, int hh, int mm) {
+    if(!clock) {
+        return;
+    }
+
+    if(hh < 0 || hh > 23) {
+        return;
+    }
+
+    if(mm < 0 || mm > 59) {
+        return;
+    }
+
+    uint64_t total_minutes = (uint64_t)hh * 60ULL + (uint64_t)mm;
+
+    clock->clock = total_minutes * clock->n_nano_secs;
+}
+
 // Confronta il clock corrente con un orario specifico (hh:mm)
 // Ritorna: -1 se clock < hh:mm, 0 se uguale, 1 se clock > hh:mm
 int compare_clock_time(const SimClock *clock, int hh, int mm) {

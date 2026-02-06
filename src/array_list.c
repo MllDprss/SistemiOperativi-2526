@@ -25,18 +25,23 @@ ArrayList *arraylist_create(size_t n) {
         return NULL;
     }
 
+    al->length = 0;
+    al->capacity = n;
+
     return al;
 }
 
-int arraylist_build(ArrayList *array, size_t n) {
-    if(!array || n == 0) {
+int arraylist_push(ArrayList *array, int data) {
+    if(!array) {
         return 0;
     }
 
-    for(size_t i = 0; i < n; i++) {
-        array->array[i] = i;
+    if(array->length >= array->capacity) {
+        return 0;
     }
-    array->length = n;
+
+    array->array[array->length] = data;
+    array->length++;
 
     return 1;
 }
@@ -71,12 +76,24 @@ int arraylist_remove(ArrayList *array, int data) {
     return 0;
 }
 
-int arraylist_length(const ArrayList *array) {
+size_t arraylist_length(const ArrayList *array) {
     if(!array) {
         return 0;
     }
 
     return array->length;
+}
+
+int arraylist_at(const ArrayList *array, size_t i) {
+    if(!array) {
+        return -1; // Indice non valido
+    }
+
+    if(i >= array->length) {
+        return -1;
+    }
+
+    return array->array[i];
 }
 
 void arraylist_free(ArrayList **array) {
