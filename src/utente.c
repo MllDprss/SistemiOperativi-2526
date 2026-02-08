@@ -206,7 +206,7 @@ retcode_t controlla_stato_simulazione(void) {
 }
 
 // Permette all'UTENTE di timbrare il ticket
-int vidima_ticket(void) {
+int timbra_ticket(void) {
     UTMPRequest request;
     UTMPResponse response;
 
@@ -268,7 +268,7 @@ retcode_t validazione_biglietto(void) {
     // Controllo se il timbratrice è libera
     switch(sem_lock_nowait(id_sem_ticket_utenti, 0)) {
         case SEM_SUCCESS:
-            return vidima_ticket() ? RET_SUCCESS : RET_GENERIC_ERR;
+            return timbra_ticket() ? RET_SUCCESS : RET_GENERIC_ERR;
         case SEM_ZERO_VAL_ERR:
             break;
         default:
@@ -315,7 +315,13 @@ retcode_t validazione_biglietto(void) {
         return RET_INTERR;
     }
 
-    return vidima_ticket() ? RET_SUCCESS : RET_GENERIC_ERR;
+    // L'UTENTE blocca il semaforo liberando il posto
+    if(sem_lock(id_sem_ticket_utenti, 0) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo di controllo della timbratrice!");
+        return 0;
+    }
+
+    return timbra_ticket() ? RET_SUCCESS : RET_GENERIC_ERR;
 }
 
 // Permette all'UTENTE di scegliere il menù o un singolo piatto
