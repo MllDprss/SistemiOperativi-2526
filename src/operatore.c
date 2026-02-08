@@ -404,9 +404,6 @@ int main(int argc, char *argv[]) {
     handle_signal(SIGHUP, signal_handler);
     handle_signal(SIGPIPE, SIG_IGN);
 
-    // DEBUG: Rendo stdout non bufferizzato
-    setvbuf(stdout, NULL, _IONBF, 0);
-
     // Impostazione seme numeri casuali
     srand(time(NULL) ^ getpid());
 

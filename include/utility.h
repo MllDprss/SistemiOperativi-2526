@@ -24,7 +24,7 @@
 // Macro per numero di argomenti per ogni processo
 #define ARG_COUNT_RESPONSABILE_MENSA 4
 #define ARG_COUNT_OPERATORE 2
-#define ARG_COUNT_UTENTE 3
+#define ARG_COUNT_UTENTE 4
 #define ARG_COUNT_COMM_DISORDER 3
 #define ARG_COUNT_ADD_NEW_USERS 3
 
@@ -75,19 +75,20 @@ void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 #define KEY_SHMEM_SIM_STATUS               0x04
 
 // Semafori
-#define KEY_SEM_STDOUT                     0x10
-#define KEY_SEM_SIM_STATUS                 0x11
-#define KEY_SEM_CTRL_OPERATORI             0x12
-#define KEY_SEM_CTRL_UTENTI                0x13
-#define KEY_SEM_TABLE_SEATS                0x14
-#define KEY_SEM_SEATS_OPERATORI_PRIMI      0x15
-#define KEY_SEM_SEATS_OPERATORI_SECONDI    0x16
-#define KEY_SEM_SEATS_OPERATORI_CAFFE      0x17
-#define KEY_SEM_SEATS_OPERATORI_CASSA      0x18
-#define KEY_SEM_SRVC_UTENTI_PRIMI          0x19
-#define KEY_SEM_SRVC_UTENTI_SECONDI        0x1A
-#define KEY_SEM_SRVC_UTENTI_CAFFE          0x1B
-#define KEY_SEM_SRVC_UTENTI_CASSA          0x1C
+#define KEY_SEM_STDOUT                     0x11
+#define KEY_SEM_SIM_STATUS                 0x12
+#define KEY_SEM_CTRL_OPERATORI             0x13
+#define KEY_SEM_CTRL_UTENTI                0x14
+#define KEY_SEM_TICKET_UTENTI              0x15
+#define KEY_SEM_TABLE_SEATS                0x16
+#define KEY_SEM_SEATS_OPERATORI_PRIMI      0x17
+#define KEY_SEM_SEATS_OPERATORI_SECONDI    0x18
+#define KEY_SEM_SEATS_OPERATORI_CAFFE      0x19
+#define KEY_SEM_SEATS_OPERATORI_CASSA      0x1A
+#define KEY_SEM_SRVC_UTENTI_PRIMI          0x1B
+#define KEY_SEM_SRVC_UTENTI_SECONDI        0x1C
+#define KEY_SEM_SRVC_UTENTI_CAFFE          0x1D
+#define KEY_SEM_SRVC_UTENTI_CASSA          0x1E
 
 // Code di messaggi
 #define KEY_MQUEUE_COMUNICAZIONI_RESP      0x21
@@ -264,6 +265,29 @@ typedef MCPResponse OSPResponse;
 
 // - Codici di stato della risposta -
 #define OSP_CODE_SUCCESS   0x00
+
+/**
+ * -- Protocollo UTMP (User Ticket Management Protocol) --
+ * 
+ * Usato per gestire la validatrice dei ticket degli UTENTI.
+ * Il RESPONSABILE invia un messaggi per sbloccare il primo
+ * UTENTE. Quando ogni UTENTE termina invia un messaggio
+ * Per sbloccare il successivo.
+ */
+
+// - Formato richiesta -
+typedef MCPRequest UTMPRequest;
+
+// - Formato risposta -
+typedef MCPResponse UTMPResponse;
+
+// - Tipi di richiesta (da priorità più alta a più bassa) -
+#define UTMP_TYP_INT_RECV   0xF2
+#define UTMP_TYP_PROC_WAIT  0xF3
+
+// - Codici di stato della risposta -
+#define UTMP_CODE_ENDRS_TCK 0x00
+#define UTMP_CODE_STOP_WAIT 0x01
 
 
 

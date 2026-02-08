@@ -95,6 +95,7 @@ int id_sem_stdout                                      = -1;
 int id_sem_sim_status                                  = -1;
 int id_sem_ctrl_operatori                              = -1;
 int id_sem_ctrl_utenti                                 = -1;
+int id_sem_ticket_utenti                               = -1;
 int id_sem_table_seats                                 = -1;
 int id_sem_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
 int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
@@ -642,6 +643,8 @@ int inizializza_risorse_ipc(void) {
     
     id_sem_ctrl_utenti = sem_create(1, ftok_file_path, KEY_SEM_CTRL_UTENTI);
 
+    id_sem_ticket_utenti = sem_create(1, ftok_file_path, KEY_SEM_TICKET_UTENTI);
+
     id_sem_table_seats = sem_create(NOF_TABLE_SEATS, ftok_file_path, KEY_SEM_TABLE_SEATS);
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
@@ -705,6 +708,7 @@ void libera_risorse_ipc(void) {
     sem_destroy(id_sem_sim_status);
     sem_destroy(id_sem_ctrl_operatori);
     sem_destroy(id_sem_ctrl_utenti);
+    sem_destroy(id_sem_ticket_utenti);
     sem_destroy(id_sem_table_seats);
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
@@ -1048,7 +1052,15 @@ int gestione_comunicazioni_in_entrata(void) {
 int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     *num_utenti_attesa = 0;
 
-    // -- CONTEGGIO UTENTI --
+    // Fermo gli UTENTI che vogliono comunicare la liberazione del vidimatore
+    UTMPRequest fake_utmp_request = {
+        .type = UTMP_TYP_INT_RECV,
+        .client = getpid(),
+        .payload = 0
+    };
+
+    mqueue_broadcast(id_mqueue_ticket_utenti, fake_utmp_request.type, &fake_utmp_request, sizeof(UTMPRequest), NOF_USERS);
+
     // Fermo gli UTENTI che vogliono comunicare posti liberi ai tavoli
     TNPRequest fake_tnp_request = {
         .type = TNP_TYP_INT_RECV,
@@ -1069,15 +1081,35 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
         mqueue_broadcast(id_mqueue_srvc_utenti[s], fake_sip_request.type, &fake_sip_request, sizeof(SIPRequest), NOF_WORKERS);
     }
 
-    // Conto gli utenti in attesa ai tavoli
+    // -- CONTEGGIO UTENTI --
+    // Conto gli UTENTI in attesa alla coda dei ticket
+    UTMPRequest utmp_request;
+    UTMPResponse fake_utmp_response;
+
+    mqerr_t err;
+    while((err = mqueue_receive_nowait(id_mqueue_ticket_utenti, UTMP_TYP_PROC_WAIT, &utmp_request, sizeof(UTMPRequest))) != MQUEUE_EMPTY_ERR) {
+        if(err == MQUEUE_GENERIC_ERR) return 0;
+        
+        // Comunico all'UTENTE di lasciare la coda
+        fake_utmp_response = (UTMPResponse){
+            .type = utmp_request.client,
+            .server = getpid(),
+            .status_code = UTMP_CODE_STOP_WAIT,
+        };
+
+        mqueue_send(id_mqueue_ticket_utenti, fake_utmp_response.type, &fake_utmp_response, sizeof(UTMPResponse));
+
+        (*num_utenti_attesa)++;
+    }
+
+    // Conto gli UTENTI in attesa ai tavoli
     TNPRequest tnp_request;
     TNPResponse fake_tnp_response;
 
-    mqerr_t err;
     while((err = mqueue_receive_nowait(id_mqueue_table_seats, TNP_TYP_PROC_WAIT, &tnp_request, sizeof(TNPRequest))) != MQUEUE_EMPTY_ERR) {
         if(err == MQUEUE_GENERIC_ERR) return 0;
         
-        // Comunico all'utente di lasciare la coda
+        // Comunico all'UTENTE di lasciare la coda
         fake_tnp_response = (TNPResponse){
             .type = tnp_request.client,
             .server = getpid(),
@@ -1094,11 +1126,11 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     SIPResponse fake_sip_response;
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
-        // Conto gli utenti in attesa alla stazione s
+        // Conto gli UTENTI in attesa alla stazione s
         while((err = mqueue_receive_nowait(id_mqueue_srvc_utenti[s], SIP_TYP_PROC_WAIT, &sip_request, sizeof(SIPRequest))) != MQUEUE_EMPTY_ERR) {
             if(err == MQUEUE_GENERIC_ERR) return 0;
             
-            // Comunico all'utente di lasciare la coda
+            // Comunico all'UTENTE di lasciare la coda
             fake_sip_response = (SIPResponse) {
                 .type = sip_request.client,
                 .server = getpid(),
@@ -1111,8 +1143,6 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
             (*num_utenti_attesa)++;
         }
     }
-
-    //LOG_ERROR("DEBUG", "UTENTI IN ATTESA: %d", *num_utenti_attesa);
 
     // -- CONGEDO OPERATORI --
     WNPRequest wnp_request;
@@ -1138,6 +1168,8 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
 // Funzione che resetta i valori dei semafori delle stazioni e dei tavoli
 int resetta_ipc_nuovo_giorno(void) {
     // -- SEMAFORI --
+    sem_set_value(id_sem_ticket_utenti, 0, 1);
+
     sem_set_all(id_sem_table_seats, NOF_TABLE_SEATS, 1);
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
@@ -1147,8 +1179,11 @@ int resetta_ipc_nuovo_giorno(void) {
 
     // -- CODE MESSAGGI --
     mqueue_flush(id_mqueue_comunicazioni_resp);
+
     mqueue_flush(id_mqueue_ticket_utenti);
-    mqueue_flush(id_sem_table_seats);
+
+    mqueue_flush(id_mqueue_table_seats);
+
     mqueue_flush(id_mqueue_assegnazione_operatori);
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
@@ -1186,7 +1221,7 @@ int simulazione_mensa(void) {
 
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
-            //debug sem_wait_zero(id_sem_sim_status, IDX_SEGNALA_OPERATORI, TIMEOUT_VALUE_SEM);
+            sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS);
 
             if(!assegna_operatori(NOF_WORKERS)) {
                 return 0;
@@ -1232,6 +1267,7 @@ int simulazione_mensa(void) {
 
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
+            sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS);
 
             if(sovraccarico) {
                 break;
@@ -1282,9 +1318,6 @@ int main(int argc, char *argv[]) {
     handle_signal(SIGQUIT, signal_handler);
     handle_signal(SIGHUP, signal_handler);
     handle_signal(SIGPIPE, SIG_IGN);
-
-    // Rendo stdout non bufferizzato
-    setvbuf(stdout, NULL, _IONBF, 0);
 
     // Generazione dell seed per numeri casuali
     srand(time(NULL) ^ getpid());
