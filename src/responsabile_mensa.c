@@ -1052,7 +1052,7 @@ int gestione_comunicazioni_in_entrata(void) {
 int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     *num_utenti_attesa = 0;
 
-    // Fermo gli UTENTI che vogliono comunicare la liberazione del vidimatore
+    // Fermo gli UTENTI che vogliono comunicare la liberazione della timbratrice
     UTMPRequest fake_utmp_request = {
         .type = UTMP_TYP_INT_RECV,
         .client = getpid(),
@@ -1272,6 +1272,9 @@ int simulazione_mensa(void) {
             if(sovraccarico) {
                 break;
             }
+
+            set_clock_time(&clock, 0, 0);
+            clock.day++;
         }
 
         // Gestione refill stazioni PRIMI e SECONDI
