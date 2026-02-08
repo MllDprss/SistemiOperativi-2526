@@ -14,6 +14,8 @@
 #define MIN_N_NANO_SECS 60
 // Numero massimo di nanosecondi in un minuto di simulazione (tempi non fattibili oltre la soglia)
 #define MAX_N_NANO_SECS 1000000000
+// Percentuale UTENTI con ticket (80%)
+#define PRECENT_USR_W_TICKET .8
 
 // Ora di inizio lavoro OPERATORI
 #define CLK_START_DAY_HH 11
@@ -89,6 +91,7 @@ shmem_seg shmem_par_aux     = EMPTY_SHMEM_SEG;
 shmem_seg shmem_sim_status  = EMPTY_SHMEM_SEG;
 
 // Id dei semafori
+int id_sem_stdout                                      = -1;
 int id_sem_sim_status                                  = -1;
 int id_sem_ctrl_operatori                              = -1;
 int id_sem_ctrl_utenti                                 = -1;
@@ -127,17 +130,8 @@ void signal_handler(int sig) {
         case SIGHUP:
             str_sig = "SIGHUP";
             break;
-        case SIGSEGV:
-            str_sig = "SIGSEGV";
-            break;
-        case SIGBUS:
-            str_sig = "SIGBUS";
-            break;
-        case SIGABRT:
-            str_sig = "SIGABRT";
-            break;
         default:
-            break;
+            str_sig = "(NULL)";
     }
 
     LOG_ERROR("RESPONSABILE MENSA", "Intercettato %s. Terminazione simulazione e rilascio risorse IPC!", str_sig);
@@ -339,7 +333,7 @@ int recupero_dati(FILE *file){
         }
     }
 
-    // Controllo che tutti i parametri necessaria siano stati inizializzati
+    // Controllo che tutti i parametri necessari siano stati inizializzati
     if(parameter_count != PARAMETER_NUM) {
         LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tutti i parametri!");
         return 0;
@@ -617,7 +611,6 @@ void inizializza_stazioni(void) {
 
     stazioni[TS_CASSA].tempo_medio_servizio = AVG_SRVC_CASSA;
     stazioni[TS_CASSA].posti_lavoro_totali = NOF_WK_SEATS_CASSA;
-    stazioni[TS_CASSA].ricavo_totale = 0;
     stazioni[TS_CASSA].prezzi[TS_PRIMI] = PRICE_PRIMI;
     stazioni[TS_CASSA].prezzi[TS_SECONDI] = PRICE_SECONDI;
     stazioni[TS_CASSA].prezzi[TS_CAFFE] = PRICE_COFFEE;
@@ -640,16 +633,16 @@ int inizializza_risorse_ipc(void) {
     shmem_write(&(int){SIM_STATUS_INIT_RESPONSABILE}, &shmem_sim_status);
 
     // -- SEMAFORI --
+    id_sem_stdout = sem_create(1, ftok_file_path, KEY_SEM_STDOUT);
+    sem_set_value(id_sem_stdout, 0, 1);
+
     id_sem_sim_status = sem_create(NUM_TIPO_PROCESSI, ftok_file_path, KEY_SEM_SIM_STATUS);
 
     id_sem_ctrl_operatori = sem_create(1, ftok_file_path, KEY_SEM_CTRL_OPERATORI);
-    sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS);
     
     id_sem_ctrl_utenti = sem_create(1, ftok_file_path, KEY_SEM_CTRL_UTENTI);
-    sem_set_value(id_sem_ctrl_utenti, 0, NOF_USERS);
 
     id_sem_table_seats = sem_create(NOF_TABLE_SEATS, ftok_file_path, KEY_SEM_TABLE_SEATS);
-    sem_set_all(id_sem_table_seats, NOF_TABLE_SEATS, 1);
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
         int n_sem;
@@ -671,10 +664,8 @@ int inizializza_risorse_ipc(void) {
         }
 
         id_sem_seats_operatori[s] = sem_create(n_sem, ftok_file_path, GET_SEM_SEATS_OPERATORI_KEY(s));
-        sem_set_all(id_sem_seats_operatori[s], n_sem, 1);
 
         id_sem_srvc_utenti[s] = sem_create(n_sem, ftok_file_path, GET_SEM_SRVC_UTENTI_KEY(s));
-        sem_set_all(id_sem_srvc_utenti[s], n_sem, 0);
     }
 
     // -- CODE DI MESSAGGI --
@@ -695,7 +686,7 @@ int inizializza_risorse_ipc(void) {
 // Funzione che libera tutte le risorse allocate e uccide i processi OPERATORE e UTENTI
 void libera_risorse_ipc(void) {
     // Invio segnale kill a OPERATORE e UTENTE (evita di lasciare processi zombi)
-    kill(-pgid_figli, SIGKILL);
+    kill(-pgid_figli, SIGTERM);
 
     // Rilascio allocazioni sull'heap
     if(assegnazioni) {
@@ -710,6 +701,7 @@ void libera_risorse_ipc(void) {
     shmem_destroy(&shmem_sim_status);
 
     // -- SEMAFORI --
+    sem_destroy(id_sem_stdout); id_sem_stdout = -1; // DEBUG IMPORTANTE!!!
     sem_destroy(id_sem_sim_status);
     sem_destroy(id_sem_ctrl_operatori);
     sem_destroy(id_sem_ctrl_utenti);
@@ -732,11 +724,11 @@ void libera_risorse_ipc(void) {
 
     mqueue_destroy(id_mqueue_assegnazione_operatori);
 
-    LOG_RSP("Tutte le risorse IPC sono state distrutte!");
+    LOG_RSP(id_sem_stdout, "Tutte le risorse IPC sono state distrutte!");
 }
 
 // Inizializza l'array delle assegnazioni
-void inizializza_array_assegnazioni(TipoStazione assegnazioni[], int nof_workers) {
+void inizializza_array_assegnazioni(int nof_workers) {
     // Assegnazione numero minimo di lavoratori per coprire tutte le postazioni
     int offset = 0;
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
@@ -787,17 +779,18 @@ void inizializza_array_assegnazioni(TipoStazione assegnazioni[], int nof_workers
 }
 
 // Mescola l'array delle assegnazioni e assegna gli OPERATORI
-int assegna_operatori(TipoStazione assegnazioni[], int nof_workers) {
+int assegna_operatori(int nof_workers) {
     OSPRequest request = {
         .type = OSP_TYP_ASSIGN_OPR,
         .client = getpid(),
         .payload = TS_NESSUNA
     };
+    OSPResponse response;
 
     // Mescola l'array
     for(int i = nof_workers - 1; i > 0; i--) {
         int random_index = rand() % (i + 1);
-
+        
         TipoStazione tmp = assegnazioni[i];
         assegnazioni[i] = assegnazioni[random_index];
         assegnazioni[random_index] = tmp;
@@ -809,6 +802,11 @@ int assegna_operatori(TipoStazione assegnazioni[], int nof_workers) {
 
         if(mqueue_send(id_mqueue_assegnazione_operatori, request.type, &request, sizeof(OSPRequest)) != MQUEUE_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile inviare messaggi nella coda assegnazioni OPERATORI!");
+            return 0;
+        }
+
+        if(mqueue_receive(id_mqueue_assegnazione_operatori, getpid(), &response, sizeof(OSPResponse)) != MQUEUE_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile ricevere messaggi dalla coda assegnazioni OPERATORI!");
             return 0;
         }
     }
@@ -836,10 +834,18 @@ int inizializza_operatori(int nof_workers) {
 
 // Crea i processi di tipo UTENTE
 int inizializza_utenti(int nof_users) {
+    char str_flag_ticket[MAX_LINE_LEN];
+    char str_id_gruppo[MAX_LINE_LEN];
+
     for(int k = 0; k < nof_users; k++) {
+        snprintf(str_flag_ticket, MAX_LINE_LEN, "%d", k < nof_users * PRECENT_USR_W_TICKET ? 1 : 0);
+        snprintf(str_id_gruppo, MAX_LINE_LEN, "0");
+
         char *argv_utente[ARG_COUNT_UTENTE + 1] = {
             "utente",
             ftok_file_path,
+            str_flag_ticket,
+            str_id_gruppo,
             NULL
         };
 
@@ -852,107 +858,191 @@ int inizializza_utenti(int nof_users) {
     return 1;
 }
 
-// Rifornisce le scorte di PRIMI e SECONDI
-int refill_stazioni_primi_secondi(SimClock *clock) {
-    //return 1;
-    if(shmem_read_lock(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere dalla memoria condivisa delle stazioni!");
+int attendi_inizializzazione_operatori(int nof_workers) {
+    if(sem_set_value(id_sem_ctrl_operatori, 0, nof_workers) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo di controllo degli OPERATORI!");
         return 0;
     }
 
-    int refill = 0;
-    for(int k = 0; k < stazioni[TS_PRIMI].num_piatti; k++) {
-        if(stazioni[TS_PRIMI].quant[k] < MAX_PORZIONI_PRIMI) {
-            stazioni[TS_PRIMI].quant[k] += genera_valore_intervallo(AVG_REFILL_PRIMI, 20);
-            refill = 1;
-        }
-    }
-
-    for(int k = 0; k < stazioni[TS_SECONDI].num_piatti; k++) {
-        if(stazioni[TS_SECONDI].quant[k] < MAX_PORZIONI_SECONDI) {
-            stazioni[TS_SECONDI].quant[k] += genera_valore_intervallo(AVG_REFILL_SECONDI, 20);
-            refill = 1;
-        }
-    }
-
-    for(int k = 0; k < stazioni[TS_CAFFE].num_piatti ; k++) {
-        stazioni[TS_CAFFE].quant[k] = QT_INFINITA_PIATTI;
-    }
-
-    if(shmem_write_release(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
-        uint64_t t_refill = (uint64_t)genera_valore_intervallo(AVG_REFILL_TIME, 20) * N_NANO_SECS / 60ULL;
-        sleep_ns(t_refill);
-
-        clock->clock += t_refill;
-
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere nella memoria condivisa delle stazioni!");
-        return 0;
-    }
-
-    if(refill) {
-        LOG_RSP("(%02d:%02d) Effettuato refill nelle stazioni PRIMI-SECONDI!" , get_clock_hours(clock), get_clock_minutes(clock));
+    switch(sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM)) {
+        case SEM_SUCCESS:
+            LOG_RSP(id_sem_stdout, "Tutti gli OPERATORI sono stati inizializzati!");
+            break;
+        case SEM_TIMEOUT_ERR:
+            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tutti gli OPERATORI!");
+            return 0;
+        default:
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo OPERATORI!");
+            return 0;
     }
 
     return 1;
 }
 
-// Funzione che resetta i valori dei semafori delle stazioni e dei tavoli
-int resetta_semafori(void) {
-    for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
-        int num_sem = 0;
-
-        switch(s) {
-            case TS_PRIMI:
-                num_sem = NOF_WK_SEATS_PRIMI;
-                break;
-            case TS_SECONDI:
-                num_sem = NOF_WK_SEATS_SECONDI;
-                break;
-            case TS_CAFFE:
-                num_sem = NOF_WK_SEATS_COFFEE;
-                break;
-            case TS_CASSA:
-                num_sem = NOF_WK_SEATS_CASSA;
-                break;
-            default:
-                break;
-        }
-
-        switch(sem_set_all(id_sem_seats_operatori[s], num_sem, 1)) {
-            case SEM_SUCCESS:
-                break;
-            case SEM_RANGE_ERR:
-                LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di lavoro alla stazione %s troppo elevato!", STAZIONE_TO_STR(s));
-                return 0;
-            default:
-                LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di lavoro (stazione %s)!", STAZIONE_TO_STR(s));
-                return 0;
-        }
-
-        switch(sem_set_all(id_sem_srvc_utenti[s], num_sem, 0)) {
-            case SEM_SUCCESS:
-                break;
-            case SEM_RANGE_ERR:
-                LOG_ERROR("RESPONSABILE MENSA", "Numero di posti di servizio alla stazione %s troppo elevato!", STAZIONE_TO_STR(s));
-                return 0;
-            default:
-                LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti di servizio (stazione %s)!", STAZIONE_TO_STR(s));
-                return 0;
-        }
+int attendi_inizializzazione_utenti(int nof_users) {
+    if(sem_set_value(id_sem_ctrl_utenti, 0, nof_users) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo di controllo degli UTENTI!");
+        return 0;
     }
 
-    switch(sem_set_all(id_sem_table_seats, NOF_TABLE_SEATS, 1)) {
+    switch(sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM)) {
         case SEM_SUCCESS:
+            LOG_RSP(id_sem_stdout, "Tutti gli UTENTI sono stati inizializzati!");
             break;
-        case SEM_RANGE_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Numero di posti delle stazioni di refezione troppo elevato!");
+        case SEM_TIMEOUT_ERR:
+            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tutti gli UTENTI!");
             return 0;
         default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare valore semaforo controllo posti stazioni di refezione!");
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo UTENTI!");
             return 0;
     }
 
     return 1;
+}
+
+// Rifornisce le scorte di PRIMI e SECONDI
+int refill_stazioni_primi_secondi(SimClock *clock) {
+    // Legge i valori delle stazioni e blocca la memoria
+    if(shmem_read_lock(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere dalla memoria condivisa delle stazioni!");
+        return 0;
+    }
+
+    int refill_primi = 0;
+    int refill_secondi = 0;
+    uint64_t t_refill;
+
+    // Refill stazione PRIMI
+    for(int k = 0; k < stazioni[TS_PRIMI].num_piatti; k++) {
+        if(stazioni[TS_PRIMI].quant[k] < MAX_PORZIONI_PRIMI) {
+            stazioni[TS_PRIMI].quant[k] += genera_valore_intervallo(AVG_REFILL_PRIMI, 20);
+            refill_primi = 1;
+        }
+    }
+
+    if(refill_primi) {
+        t_refill = (uint64_t)genera_valore_intervallo(AVG_REFILL_TIME, 20) * N_NANO_SECS / 60ULL;
+        sleep_ns(t_refill);
+
+        //clock->clock += t_refill;
+    }
+
+    // Refill stazione SECONDI
+    for(int k = 0; k < stazioni[TS_SECONDI].num_piatti; k++) {
+        if(stazioni[TS_SECONDI].quant[k] < MAX_PORZIONI_SECONDI) {
+            stazioni[TS_SECONDI].quant[k] += genera_valore_intervallo(AVG_REFILL_SECONDI, 20);
+            refill_secondi = 1;
+        }
+    }
+
+    if(refill_secondi) {
+        t_refill = (uint64_t)genera_valore_intervallo(AVG_REFILL_TIME, 20) * N_NANO_SECS / 60ULL;
+        sleep_ns(t_refill);
+
+        //clock->clock += t_refill;
+    }
+
+    // Refill stazione CAFFE'
+    for(int k = 0; k < stazioni[TS_CAFFE].num_piatti ; k++) {
+        stazioni[TS_CAFFE].quant[k] = QT_INFINITA_PIATTI;
+    }
+
+    // Aggiorna le stazioni e rilascia la memoria
+    if(shmem_write_release(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere nella memoria condivisa delle stazioni!");
+        return 0;
+    }
+
+    if(refill_primi || refill_secondi) {
+        LOG_RSP(id_sem_stdout, "(%02d:%02d) Effettuato refill nelle stazioni PRIMI-SECONDI!" , get_clock_hours(clock), get_clock_minutes(clock));
+    }
+
+    return 1;
+}
+
+// Funzione che gestisce le comunicazioni dirette al RESPONSABILE MENSA
+int gestione_comunicazioni_in_entrata(void) {
+    MCPRequest request;
+    MCPResponse response;
+
+    mqerr_t err = mqueue_receive_nowait(id_mqueue_comunicazioni_resp, -MCP_TYP_COMM_DISRD, &request, sizeof(MCPRequest));
+
+    if(err == MQUEUE_GENERIC_ERR) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile ricevere messaggi dalla coda per la comunicazione con il RESPONSABILE MENSA!");
+        return 0;
+    } else if(err == MQUEUE_EMPTY_ERR) {
+        return 1;
+    }
+
+    // Lettura dello stato della simulazione
+    int stato_simulazione;
+
+    if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere dalla memoria condivisa dello stato della simulazione!");
+        return 0;
+    }
+
+    response = (MCPResponse){
+        .type = request.client,
+        .server = getpid(),
+        .status_code = MCP_CODE_SUCCESS,
+    };
+
+    switch(request.type) {
+        case MCP_TYP_PROC_INT:
+            LOG_ERROR("RESPONSABILE MENSA", "Il processo figlio [%6d] si è interrotto inaspettatamente! Terminazione simulazione e rilascio risorse IPC!", request.client);
+            return 0;
+
+        case MCP_TYP_NEW_USRS:
+            if(!CHECK_SIM_STATUS_FOR_NEW_USRS(stato_simulazione)) {
+                response.status_code = MCP_CODE_OVERTIME;
+            } else if(!inizializza_utenti(request.payload)) {
+                response.status_code = MCP_CODE_ERROR;
+            } else {
+                if(!attendi_inizializzazione_utenti(request.payload)) {
+                    response.status_code = MCP_CODE_ERROR;
+                } else {
+                    NOF_USERS += request.payload;
+                    LOG_RSP(id_sem_stdout, "Sono stati creati %ld nuovi UTENTI!", request.payload);
+
+                    if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS) != SEM_SUCCESS) {
+                        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo dello stato della simulazione!");
+                        return 0;
+                    }
+                }
+            }
+            break;
+
+        case MCP_TYP_COMM_DISRD:
+            if(!CHECK_SIM_STATUS_FOR_COMM_DISRD(stato_simulazione)) {
+                response.status_code = MCP_CODE_OVERTIME;
+            } else {
+                SIPRequest fake_sip_request = {
+                    .type = SIP_TYP_COMM_DISRD,
+                    .client = request.client,
+                    .payload = request.payload
+                };
+
+                for(int i = 0; i < stazioni[TS_CASSA].posti_lavoro_totali; i++) {
+                    if(mqueue_send(id_mqueue_srvc_utenti[TS_CASSA], fake_sip_request.type, &fake_sip_request, sizeof(SIPRequest)) != MQUEUE_SUCCESS) {
+                        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inviare messaggi nella coda servizio UTENTI della stazione CASSA!");
+                        response.status_code = MCP_CODE_ERROR;
+                        break;
+                    }
+                }
+            }
+            break;
+
+        default:
+            break;
+    }
+
+    if(mqueue_send(id_mqueue_comunicazioni_resp, response.type, &response, sizeof(MCPResponse)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inviare messaggi nella coda per la comunicazione con il RESPONSABILE MENSA!");
+        return 0;
+    }
+
+    return (response.status_code != MCP_CODE_ERROR) ? 1 : 0;
 }
 
 int operazioni_chiusura_mensa(int *num_utenti_attesa) {
@@ -976,7 +1066,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     };
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
-        mqueue_broadcast(id_mqueue_srvc_utenti[s], fake_sip_request.type, &fake_sip_request, sizeof(SIPRequest), NOF_USERS);
+        mqueue_broadcast(id_mqueue_srvc_utenti[s], fake_sip_request.type, &fake_sip_request, sizeof(SIPRequest), NOF_WORKERS);
     }
 
     // Conto gli utenti in attesa ai tavoli
@@ -1022,7 +1112,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
         }
     }
 
-    LOG_ERROR("DEBUG", "UTENTI IN ATTESA: %d", *num_utenti_attesa);
+    //LOG_ERROR("DEBUG", "UTENTI IN ATTESA: %d", *num_utenti_attesa);
 
     // -- CONGEDO OPERATORI --
     WNPRequest wnp_request;
@@ -1045,107 +1135,28 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     return 1;
 }
 
-int attendi_inizializzazione_utenti(int nof_users) {
-    if(sem_set_value(id_sem_ctrl_utenti, 0, nof_users) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo di controllo degli UTENTI!");
-        return 0;
+// Funzione che resetta i valori dei semafori delle stazioni e dei tavoli
+int resetta_ipc_nuovo_giorno(void) {
+    // -- SEMAFORI --
+    sem_set_all(id_sem_table_seats, NOF_TABLE_SEATS, 1);
+
+    for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
+        sem_set_all(id_sem_seats_operatori[s], stazioni[s].posti_lavoro_totali, 1);
+        sem_set_all(id_sem_srvc_utenti[s], stazioni[s].posti_lavoro_totali, 0);
     }
 
-    switch(sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM)) {
-        case SEM_SUCCESS:
-            break;
+    // -- CODE MESSAGGI --
+    mqueue_flush(id_mqueue_comunicazioni_resp);
+    mqueue_flush(id_mqueue_ticket_utenti);
+    mqueue_flush(id_sem_table_seats);
+    mqueue_flush(id_mqueue_assegnazione_operatori);
 
-        case SEM_TIMEOUT_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tutti gli UTENTI!");
-            return 0;
-
-        default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo UTENTI!");
-            return 0;
+    for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
+        mqueue_flush(id_mqueue_seats_operatori[s]);
+        mqueue_flush(id_mqueue_srvc_utenti[s]);
     }
 
     return 1;
-}
-
-// Funzione che gestisce le comunicazioni dirette al RESPONSABILE MENSA
-int gestione_comunicazioni_in_entrata(void) {
-    MCPRequest request;
-    MCPResponse response;
-
-    mqerr_t err = mqueue_receive_nowait(id_mqueue_comunicazioni_resp, -MCP_TYP_COMM_DISRD, &request, sizeof(MCPRequest));
-
-    if(err == MQUEUE_GENERIC_ERR) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile ricevere messaggi dalla coda per la comunicazione con il RESPONSABILE MENSA!");
-        return 0;
-    } else if(err == MQUEUE_EMPTY_ERR) {
-        return 1;
-    }
-
-    // Lettura dello stato della simulazione
-    int stato_simulazione;
-
-    if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere dalla memoria condivisa dello stato della simulazione!");
-        return 0;
-    }
-
-    response = (MCPResponse){
-        .type = request.client,
-        .server = getpid(),
-        .status_code = MCP_CODE_SUCCESS,
-    };
-
-    switch(request.type) {
-        case MCP_TYP_PROC_INT:
-            LOG_ERROR("RESPONSABILE MENSA", "Il processo figlio [%6d] si è interrotto inaspettatamente! Terminazione simulazione e rilascio risorse IPC!", request.client);
-            return 0;
-
-        case MCP_TYP_NEW_USRS:
-            if(!CHECK_SIM_STATUS_FOR_NEW_USRS(stato_simulazione)) {
-                response.status_code = MCP_CODE_OVERTIME;
-            } else if(!inizializza_utenti(request.payload)) {
-                response.status_code = MCP_CODE_ERROR;
-                LOG_ERROR("RESPONSABILE MENSA", "Errore durante la creazione dei nuovi UTENTI!");
-            } else {
-                if(!attendi_inizializzazione_utenti(request.payload)) {
-                    response.status_code = MCP_CODE_ERROR;
-                } else {
-                    NOF_USERS += request.payload;
-                    LOG_RSP("Sono stati creati %ld nuovi UTENTI!", request.payload);
-                }
-            }
-            break;
-
-        case MCP_TYP_COMM_DISRD:
-            if(CHECK_SIM_STATUS_FOR_COMM_DISRD(stato_simulazione)) {
-                response.status_code = MCP_CODE_OVERTIME;
-            } else {
-                SIPRequest fake_sip_request = {
-                    .type = SIP_TYP_COMM_DISRD,
-                    .client = request.client,
-                    .payload = request.payload
-                };
-
-                for(int i = 0; i < stazioni[TS_CASSA].posti_lavoro_totali; i++) {
-                    if(mqueue_send(id_mqueue_srvc_utenti[TS_CASSA], fake_sip_request.type, &fake_sip_request, sizeof(SIPRequest)) != MQUEUE_SUCCESS) {
-                        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inviare messaggi nella coda servizio UTENTI della stazione CASSA!");
-                        response.status_code = MCP_CODE_ERROR;
-                        break;
-                    }
-                }
-            }
-            break;
-
-        default:
-            break;
-    }
-
-    if(mqueue_send(id_mqueue_comunicazioni_resp, response.type, &response, sizeof(MCPResponse)) != MQUEUE_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile inviare messaggi nella coda per la comunicazione con il RESPONSABILE MENSA!");
-        return 0;
-    }
-
-    return (response.status_code != MCP_CODE_ERROR) ? 1 : 0;
 }
 
 // Funzione per gestire la simulazione. Simula un orologio per scandire il tempo e invia segnali opportuni
@@ -1157,91 +1168,55 @@ int simulazione_mensa(void) {
     // Numero utenti in attesa alle code
     int num_utenti_attesa = 0;
 
-    assegnazioni = (TipoStazione *)malloc(NOF_WORKERS * sizeof(TipoStazione));
-    if(!assegnazioni) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile allocare l'array assegnazioni nell'heap!");
-        return 0;
-    }
-
-    inizializza_array_assegnazioni(assegnazioni, NOF_WORKERS);
-
-    set_clock_time(&clock, CLK_START_DAY_HH, CLK_START_DAY_MM);
-
     do {
-        if(!gestione_comunicazioni_in_entrata()) {
-            return 0;
-        }
-
         if(compare_clock_time(&clock, 0, 0) == 0) {
-            // Mezzanotte
-            if(shmem_write(&(int){SIM_STATUS_MIDNIGHT}, &shmem_sim_status) != SHM_SUCCESS) {
-                LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere nella memoria condivisa dello stato della simulazione!");
-                exit(EXIT_FAILURE);
-            }
-
-            LOG_RSP("(%02d:%02d) Inizio del giorno %d!", get_clock_hours(&clock), get_clock_minutes(&clock), clock.day);
+            set_clock_time(&clock, CLK_START_DAY_HH, CLK_START_DAY_MM);
         }
 
         if(compare_clock_time(&clock, CLK_START_DAY_HH, CLK_START_DAY_MM) == 0) {
             // Inizio orario di lavoro degli OPERATORI
+            if(!resetta_ipc_nuovo_giorno()) {
+                return 0;
+            }
+            sovraccarico = 0;
+
             shmem_write(&(int){SIM_STATUS_START_DAY}, &shmem_sim_status);
 
-            LOG_RSP("(%02d:%02d) Tutti gli OPERATORI si rechino al lavoro!", get_clock_hours(&clock), get_clock_minutes(&clock));
-
-            if(!resetta_semafori()) {
-                return 0;
-            }
-
-            // Svuoto le code da eventuali messaggi rimasti
-            mqueue_flush(id_mqueue_table_seats);
-            mqueue_flush(id_mqueue_ticket_utenti);
-
-            for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
-                mqueue_flush(id_mqueue_srvc_utenti[s]);
-                mqueue_flush(id_mqueue_seats_operatori[s]);
-            }
-
-            if(!assegna_operatori(assegnazioni, NOF_WORKERS)) {
-                return 0;
-            }
+            LOG_RSP(id_sem_stdout, "(%02d:%02d) Inizio giorno %d. Tutti gli OPERATORI si rechino al lavoro!", get_clock_hours(&clock), get_clock_minutes(&clock), clock.day);
 
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
+            //debug sem_wait_zero(id_sem_sim_status, IDX_SEGNALA_OPERATORI, TIMEOUT_VALUE_SEM);
+
+            if(!assegna_operatori(NOF_WORKERS)) {
+                return 0;
+            }
         }
 
         if(compare_clock_time(&clock, CLK_OPEN_HH, CLK_OPEN_MM) == 0) {
             // Orario di apertura della mensa agli UTENTI
             shmem_write(&(int){SIM_STATUS_OPEN}, &shmem_sim_status);
 
-            LOG_RSP("(%02d:%02d) Apertura della mensa. Arrivano gli UTENTI!", get_clock_hours(&clock), get_clock_minutes(&clock));
+            LOG_RSP(id_sem_stdout, "(%02d:%02d) Apertura della mensa. Arrivano gli UTENTI!", get_clock_hours(&clock), get_clock_minutes(&clock));
 
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS);
-        }
-
-        // Test debug error
-        if(compare_clock_time(&clock, CLK_OPEN_HH, CLK_OPEN_MM + 30) == 0) {
-            char *argv[ARG_COUNT_ADD_NEW_USERS + 1] = {
-                "add_new_users",
-                "./input/token.key",
-                "15",
-                NULL
-            };
-            crea_sub_processo("./bin/add_new_users", argv, &pgid_figli);
         }
 
         if(compare_clock_time(&clock, CLK_CLOSE_HH, CLK_CLOSE_MM) == 0) {
             // Orario di chiusura della mensa agli UTENTI
             shmem_write(&(int){SIM_STATUS_CLOSE}, &shmem_sim_status);
 
-            LOG_RSP("(%02d:%02d) Chiusura della mensa. Tutti gli UTENTI sono pregati di lasciare la mensa!", get_clock_hours(&clock), get_clock_minutes(&clock));
+            LOG_RSP(id_sem_stdout, "(%02d:%02d) Chiusura della mensa. Tutti gli UTENTI sono pregati di lasciare la mensa!", get_clock_hours(&clock), get_clock_minutes(&clock));
 
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS);
 
-            operazioni_chiusura_mensa(&num_utenti_attesa);
+            if(!operazioni_chiusura_mensa(&num_utenti_attesa)) {
+                return 0;
+            }
 
             // Controllo sovraccarico
             if(num_utenti_attesa > OVERLOAD_THRESHOLD) {
@@ -1253,7 +1228,7 @@ int simulazione_mensa(void) {
             // Fine orario lavoro OPERATORI
             shmem_write(&(int){SIM_STATUS_END_DAY}, &shmem_sim_status);
 
-            LOG_RSP("(%02d:%02d) Tutti gli OPERATORI lascino le postazioni di lavoro!", get_clock_hours(&clock), get_clock_minutes(&clock));
+            LOG_RSP(id_sem_stdout, "(%02d:%02d) Tutti gli OPERATORI lascino le postazioni di lavoro!", get_clock_hours(&clock), get_clock_minutes(&clock));
 
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
@@ -1270,15 +1245,20 @@ int simulazione_mensa(void) {
             }
         }
 
+        // Gestione comunicazioni dirette al RESPONSABILE
+        if(!gestione_comunicazioni_in_entrata()) {
+            return 0;
+        }
+
         // Avanzamento orologio
         step_clock_time(&clock);
     } while(clock.day <= SIM_DURATION);
 
     // Stampa messaggio causa terminazione
     if(sovraccarico) {
-        LOG_RSP("Fine simulazione causa SOVRACCARICO, numero utenti in attesa (%d) > soglia (%d)!", num_utenti_attesa, OVERLOAD_THRESHOLD);
+        LOG_RSP(id_sem_stdout, "Fine simulazione causa SOVRACCARICO, numero utenti in attesa (%d) > soglia (%d)!", num_utenti_attesa, OVERLOAD_THRESHOLD);
     } else {
-        LOG_RSP("Fine simulazione causa TIMEOUT, durata della simulazione %d giorni!", clock.day - 1);
+        LOG_RSP(id_sem_stdout, "Fine simulazione causa TIMEOUT, durata della simulazione %d giorni!", clock.day - 1);
     }
 
     return 1;
@@ -1301,9 +1281,6 @@ int main(int argc, char *argv[]) {
     handle_signal(SIGTSTP, signal_handler);
     handle_signal(SIGQUIT, signal_handler);
     handle_signal(SIGHUP, signal_handler);
-    handle_signal(SIGSEGV, signal_handler);
-    handle_signal(SIGBUS, signal_handler);
-    handle_signal(SIGABRT, signal_handler);
     handle_signal(SIGPIPE, SIG_IGN);
 
     // Rendo stdout non bufferizzato
@@ -1336,7 +1313,7 @@ int main(int argc, char *argv[]) {
     if(!controllo_parametri()) {
         exit(EXIT_FAILURE);
     }
-    LOG_RSP("File di configurazione aperto e parametri caricati correttamente!");
+    LOG_RSP(id_sem_stdout, "File di configurazione aperto e parametri caricati correttamente!");
 
     // Lettura del file menù
     if(!apertura_file(&file_menu, argv[3], "rt")) {
@@ -1348,13 +1325,13 @@ int main(int argc, char *argv[]) {
     if(!chiusura_file(file_menu)) {
         exit(EXIT_FAILURE);
     }
-    LOG_RSP("File contenente il menu aperto e caricato correttamente!");
+    LOG_RSP(id_sem_stdout, "File contenente il menu aperto e caricato correttamente!");
 
     // -- INIZIALIZZAZIONE RISORSE IPC --
     if(!inizializza_risorse_ipc()) {
         exit(EXIT_FAILURE);
     }
-    LOG_RSP("Tutte le risorse IPC sono state inizializzate!");
+    LOG_RSP(id_sem_stdout, "Tutte le risorse IPC sono state inizializzate!");
 
     // -- CREAZIONE PROCESSI UTENTE E OPERATORE --
     // Creazione processi OPERATORE
@@ -1362,17 +1339,8 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
     // Controllo che tutti gli OPERATORI siano stati inizializzati
-    switch(sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM)) {
-        case SEM_SUCCESS:
-            LOG_RSP("Tutti gli OPERATORI sono stati inizializzati correttamente!");
-            break;
-        case SEM_TIMEOUT_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tuti gli OPERATORI, timeout raggiunto!");
-            exit(EXIT_FAILURE);
-            break;
-        default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo OPERATORI!");
-            exit(EXIT_FAILURE);
+    if(!attendi_inizializzazione_operatori(NOF_WORKERS)) {
+        exit(EXIT_FAILURE);
     }
 
     // Creazione processi UTENTE
@@ -1380,37 +1348,25 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
     // Controllo che tutti gli UTENTI siano stati inizializzati
-    switch(sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM)) {
-        case SEM_SUCCESS:
-            LOG_RSP("Tutti gli UTENTI sono stati inizializzati correttamente!");
-            break;
-        case SEM_TIMEOUT_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tutti gli UTENTI, timeout raggiunto!");
-            exit(EXIT_FAILURE);
-        default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo UTENTI!");
-            exit(EXIT_FAILURE);
+    if(!attendi_inizializzazione_utenti(NOF_USERS)) {
+        exit(EXIT_FAILURE);
     }
 
     // -- INIZIO SIMULAZIONE --
-    LOG_RSP("Inizio simulazione!");
+    LOG_RSP(id_sem_stdout, "Inizio simulazione!");
 
-    // inizializza_file_output("output/statistiche.txt");
-    // inizializza_file_output_csv("output/statistiche_giornaliere.csv");
-    
+    assegnazioni = (TipoStazione *)malloc(NOF_WORKERS * sizeof(TipoStazione));
+    if(!assegnazioni) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile allocare l'array assegnazioni nell'heap!");
+        return 0;
+    }
+
+    inizializza_array_assegnazioni(NOF_WORKERS);
+
     // Lancio simulazione
     if(!simulazione_mensa()) {
         exit(EXIT_FAILURE);
     }
-
-    // -- SALVATAGGIO STATISTICHE --
-    // Stampa statistiche finali
-    // Statistiche stat_finale;
-    // if(shmem_read(&stat_finale, 1, sizeof(Statistiche), &shmem_stat) == SHM_SUCCESS) {
-    //     stampa_statistiche_finali(&stat_finale, SIM_DURATION);
-    //     salva_statistiche_finali_txt("output/statistiche.txt", &stat_finale, SIM_DURATION);
-    //     salva_statistiche_finali_csv("output/statistiche_finali.csv", &stat_finale, SIM_DURATION);
-    // }
 
     // -- FINE SIMULAZIONE --
     // Impostazione dello stato in memoria condivisa
@@ -1431,7 +1387,7 @@ int main(int argc, char *argv[]) {
     // Controllo terminazione processi OPERATORE
     switch(sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM)) {
         case SEM_SUCCESS:
-            LOG_RSP("Tutti gli OPERATORI sono stati terminati!");
+            LOG_RSP(id_sem_stdout, "Tutti gli OPERATORI sono stati terminati!");
             break;
         case SEM_TIMEOUT_ERR:
             LOG_ERROR("RESPONSABILE MENSA", "Non sono stati terminati tutti gli OPERATORI, timeout raggiunto!");
@@ -1453,7 +1409,7 @@ int main(int argc, char *argv[]) {
     // Controllo terminazione processi UTENTE
     switch(sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM)) {
         case SEM_SUCCESS:
-            LOG_RSP("Tutti gli UTENTI sono stati terminati!");
+            LOG_RSP(id_sem_stdout, "Tutti gli UTENTI sono stati terminati!");
             break;
         case SEM_TIMEOUT_ERR:
             LOG_ERROR("RESPONSABILE MENSA", "Non sono stati terminati tutti gli UTENTI, timeout raggiunto!");

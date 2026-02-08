@@ -2,6 +2,114 @@
 
 #include <utility.h>
 
+#include <stdarg.h>
+
+#include <ipc/semaphores.h>
+
+static int reserve_stdout(int id, int i) {
+    semerr_t err;
+
+    do {
+        err = sem_lock(id, i);
+    } while(err == SEM_INT_ERR);
+
+    return err == SEM_SUCCESS;
+}
+
+void LOG_RSP(int id_sem, const char *fmt, ...) {
+    va_list args;
+
+    if(id_sem != -1) {
+        if(!reserve_stdout(id_sem, 0)) {
+            return;
+        }
+    }
+
+    printf(LOG_COLOR_YELLOW "[%6d] RESPONSABILE MENSA: ", getpid());
+
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+
+    printf(LOG_COLOR_END "\n");
+
+    if(id_sem != -1) {
+        sem_release(id_sem, 0);
+    }
+}
+
+void LOG_OPR(int id_sem, const char *fmt, ...) {
+    va_list args;
+
+    if(!reserve_stdout(id_sem, 0)) {
+        return;
+    }
+
+    printf(LOG_COLOR_GREEN "[%6d] OPERATORE: ", getpid());
+
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+
+    printf(LOG_COLOR_END "\n");
+
+    sem_release(id_sem, 0);
+}
+
+void LOG_USR(int id_sem, const char *fmt, ...) {
+    va_list args;
+
+    if(!reserve_stdout(id_sem, 0)) {
+        return;
+    }
+
+    printf(LOG_COLOR_CYAN "[%6d] UTENTE: ", getpid());
+
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+
+    printf(LOG_COLOR_END "\n");
+
+    sem_release(id_sem, 0);
+}
+
+void LOG_COMM_DIS(int id_sem, const char *fmt, ...) {
+    va_list args;
+
+    if(!reserve_stdout(id_sem, 0)) {
+        return;
+    }
+
+    printf(LOG_COLOR_PURPLE "[%6d] COMMUNICATION DISORDER: ", getpid());
+
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+
+    printf(LOG_COLOR_END "\n");
+
+    sem_release(id_sem, 0);
+}
+
+void LOG_NEW_USRS(int id_sem, const char *fmt, ...) {
+    va_list args;
+
+    if(!reserve_stdout(id_sem, 0)) {
+        return;
+    }
+
+    printf(LOG_COLOR_BLUE "[%6d] ADD NEW USERS: ", getpid());
+
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+
+    printf(LOG_COLOR_END "\n");
+
+    sem_release(id_sem, 0);
+}
+
 void set_clock_time(SimClock *clock, int hh, int mm) {
     if(!clock) {
         return;

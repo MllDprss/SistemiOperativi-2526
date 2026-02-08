@@ -24,9 +24,16 @@
 // Macro per numero di argomenti per ogni processo
 #define ARG_COUNT_RESPONSABILE_MENSA 4
 #define ARG_COUNT_OPERATORE 2
-#define ARG_COUNT_UTENTE 2
+#define ARG_COUNT_UTENTE 3
 #define ARG_COUNT_COMM_DISORDER 3
 #define ARG_COUNT_ADD_NEW_USERS 3
+
+
+
+// --- UTILITY STRINGHE ---
+// Macro per gestione semplificata stringhe
+#define strequals(str1, str2) (strcmp(str1, str2) == 0)
+#define strconcat(dst, src, max_len) strncat(dst, src, max_len - strlen(dst) - 1)
 
 
 
@@ -50,21 +57,13 @@
 #define LOG_COLOR_BLUE   ""
 #endif // LOG_COLOR
 
-// Macro per il logging su console
-#define LOG(process, fmt, ...)       printf(                 "[%6d] " process ": "            fmt "\n",               getpid(), ##__VA_ARGS__)
-#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED    "[%6d] " process ": "            fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_RSP(fmt, ...)            printf(LOG_COLOR_YELLOW "[%6d] RESPONSABILE MENSA: "     fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_OPR(fmt, ...)            printf(LOG_COLOR_GREEN  "[%6d] OPERATORE: "              fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_USR(fmt, ...)            printf(LOG_COLOR_CYAN   "[%6d] UTENTE: "                 fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_COMM_DIS(fmt, ...)       printf(LOG_COLOR_PURPLE "[%6d] COMMUNICATION DISORDER: " fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-#define LOG_NEW_USR(fmt, ...)        printf(LOG_COLOR_BLUE   "[%6d] ADD NEW USERS: "          fmt "\n" LOG_COLOR_END, getpid(), ##__VA_ARGS__)
-
-
-
-// --- UTILITY STRINGHE ---
-// Macro per gestione semplificata stringhe
-#define strequals(str1, str2) (strcmp(str1, str2) == 0)
-#define strconcat(dst, src, max_len) strncat(dst, src, max_len - strlen(dst) - 1)
+// Utilita' per il logging su console
+#define LOG_ERROR(process, fmt, ...) fprintf(stderr, LOG_COLOR_RED "[%6d] " process ": " fmt LOG_COLOR_END "\n", getpid(), ##__VA_ARGS__)
+void LOG_RSP(int id_sem, const char *fmt, ...);
+void LOG_OPR(int id_sem, const char *fmt, ...);
+void LOG_USR(int id_sem, const char *fmt, ...);
+void LOG_COMM_DIS(int id_sem, const char *fmt, ...);
+void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 
 
 
@@ -76,6 +75,7 @@
 #define KEY_SHMEM_SIM_STATUS               0x04
 
 // Semafori
+#define KEY_SEM_STDOUT                     0x10
 #define KEY_SEM_SIM_STATUS                 0x11
 #define KEY_SEM_CTRL_OPERATORI             0x12
 #define KEY_SEM_CTRL_UTENTI                0x13
@@ -108,30 +108,17 @@
 // --- CODICI PER STATO DELLA SIMULAZIONE ---
 // Stati della simulazione
 #define SIM_STATUS_INIT_RESPONSABILE 0xFF
-#define SIM_STATUS_MIDNIGHT          0x00
-#define SIM_STATUS_START_DAY         0x01
-#define SIM_STATUS_OPEN              0x02
-#define SIM_STATUS_CLOSE             0x03
-#define SIM_STATUS_END_DAY           0x04
-#define SIM_STATUS_END_SIM           0x05
+#define SIM_STATUS_START_DAY         0x00
+#define SIM_STATUS_OPEN              0x01
+#define SIM_STATUS_CLOSE             0x02
+#define SIM_STATUS_END_DAY           0x03
+#define SIM_STATUS_END_SIM           0x04
 
 // Macro per stabilire se si puo' inviare il COMMUNICATION DISORDER
-// return 1 in caso affermativo, 0 altrimenti
-#define CHECK_SIM_STATUS_FOR_COMM_DISRD(ss) ( \
-    (ss) == SIM_STATUS_START_DAY ? 1 : ( \
-        (ss) == SIM_STATUS_OPEN ? 1 : 0 \
-    ) \
-)
+#define CHECK_SIM_STATUS_FOR_COMM_DISRD(ss) ((ss) == SIM_STATUS_START_DAY || (ss) == SIM_STATUS_OPEN)
 
 // Macro per stabilire se si possono creare nuovi UTENTI
-// return 1 in caso affermativo, 0 altrimenti
-#define CHECK_SIM_STATUS_FOR_NEW_USRS(ss) ( \
-    (ss) == SIM_STATUS_MIDNIGHT ? 1 : ( \
-        (ss) == SIM_STATUS_START_DAY ? 1 : ( \
-            (ss) == SIM_STATUS_OPEN ? 1 : 0 \
-        ) \
-    ) \
-)
+#define CHECK_SIM_STATUS_FOR_NEW_USRS(ss) ((ss) == SIM_STATUS_START_DAY || (ss) == SIM_STATUS_OPEN)
 
 // Numero tipo di processi a cui segnalare lo stato
 #define NUM_TIPO_PROCESSI 2
@@ -165,7 +152,7 @@ typedef struct MCPResponse {
 
 // - Tipi di richiesta (da priorità più alta a più bassa) -
 #define MCP_TYP_PROC_INT   0xFD
-#define MCP_TYP_NEW_USRS   0xFE
+#define MCP_TYP_NEW_USRS   0xFE // Lavoro più lento da eseguire
 #define MCP_TYP_COMM_DISRD 0xFF
 
 // - Codici di stato della risposta -
@@ -269,8 +256,14 @@ typedef TNPResponse WNPResponse;
 // - Formato richiesta -
 typedef MCPRequest OSPRequest;
 
+// - Formato risposta -
+typedef MCPResponse OSPResponse;
+
 // - Tipi di richiesta (da priorità più alta a più bassa) -
 #define OSP_TYP_ASSIGN_OPR 0xF4
+
+// - Codici di stato della risposta -
+#define OSP_CODE_SUCCESS   0x00
 
 
 

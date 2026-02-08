@@ -106,7 +106,6 @@ typedef struct {
 
         // Stazione CASSA
         struct {
-            double ricavo_totale;
             double prezzi[NUM_CATEGORIE_PIATTI];
         };
     };

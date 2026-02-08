@@ -96,6 +96,16 @@ int arraylist_at(const ArrayList *array, size_t i) {
     return array->array[i];
 }
 
+int arraylist_clear(ArrayList *array) {
+    if(!array) {
+        return 0;
+    }
+
+    array->length = 0;
+
+    return 1;
+}
+
 void arraylist_free(ArrayList **array) {
     if(!array || !*array) {
         return;
