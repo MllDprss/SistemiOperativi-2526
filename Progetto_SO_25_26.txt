@@ -172,4 +172,5 @@ responsabile mensa;
 • A differenza della versione minima, il tempo di refill dei primi e dei secondi è AVG REFILL TIME, e dovrà essere
 usato per generare un tempo casuale nell’intorno ±20% del valore indicato.
 Lo schema complessivo dell’interazione è illustrato in Figura 1.
-
+
+Il progetto deve evitare l’attesa attiva
