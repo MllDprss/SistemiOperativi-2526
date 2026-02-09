@@ -23,10 +23,11 @@
 
 // Macro per numero di argomenti per ogni processo
 #define ARG_COUNT_RESPONSABILE_MENSA 4
-#define ARG_COUNT_OPERATORE 2
-#define ARG_COUNT_UTENTE 4
-#define ARG_COUNT_COMM_DISORDER 3
-#define ARG_COUNT_ADD_NEW_USERS 3
+#define ARG_COUNT_OPERATORE          2
+#define ARG_COUNT_UTENTE             4
+#define ARG_COUNT_TERMINALE          3
+#define ARG_COUNT_COMM_DISORDER      3
+#define ARG_COUNT_ADD_NEW_USERS      3
 
 
 
@@ -47,6 +48,7 @@
 #define LOG_COLOR_CYAN   "\033[0;36m"
 #define LOG_COLOR_PURPLE "\033[1;35m"
 #define LOG_COLOR_BLUE   "\033[1;34m"
+#define LOG_COLOR_WHITE  "\033[0;37m"
 #else
 #define LOG_COLOR_END    ""
 #define LOG_COLOR_GREEN  ""
@@ -55,6 +57,7 @@
 #define LOG_COLOR_CYAN   ""
 #define LOG_COLOR_PURPLE ""
 #define LOG_COLOR_BLUE   ""
+#define LOG_COLOR_WHITE  ""
 #endif // LOG_COLOR
 
 // Utilita' per il logging su console
@@ -62,6 +65,7 @@
 void LOG_RSP(int id_sem, const char *fmt, ...);
 void LOG_OPR(int id_sem, const char *fmt, ...);
 void LOG_USR(int id_sem, const char *fmt, ...);
+void LOG_TER(int id_sem, const char *fmt, ...);
 void LOG_COMM_DIS(int id_sem, const char *fmt, ...);
 void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 
@@ -79,16 +83,18 @@ void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 #define KEY_SEM_SIM_STATUS                 0x12
 #define KEY_SEM_CTRL_OPERATORI             0x13
 #define KEY_SEM_CTRL_UTENTI                0x14
-#define KEY_SEM_TICKET_UTENTI              0x15
-#define KEY_SEM_TABLE_SEATS                0x16
-#define KEY_SEM_SEATS_OPERATORI_PRIMI      0x17
-#define KEY_SEM_SEATS_OPERATORI_SECONDI    0x18
-#define KEY_SEM_SEATS_OPERATORI_CAFFE      0x19
-#define KEY_SEM_SEATS_OPERATORI_CASSA      0x1A
-#define KEY_SEM_SRVC_UTENTI_PRIMI          0x1B
-#define KEY_SEM_SRVC_UTENTI_SECONDI        0x1C
-#define KEY_SEM_SRVC_UTENTI_CAFFE          0x1D
-#define KEY_SEM_SRVC_UTENTI_CASSA          0x1E
+#define KEY_SEM_CTRL_TERMINALI             0x15
+#define KEY_SEM_TICKET_UTENTI              0x16
+#define KEY_SEM_TABLE_SEATS                0x17
+#define KEY_SEM_COUNT_OPR_WAIT             0x18
+#define KEY_SEM_SEATS_OPERATORI_PRIMI      0x19
+#define KEY_SEM_SEATS_OPERATORI_SECONDI    0x1A
+#define KEY_SEM_SEATS_OPERATORI_CAFFE      0x1B
+#define KEY_SEM_SEATS_OPERATORI_CASSA      0x1C
+#define KEY_SEM_SRVC_UTENTI_PRIMI          0x1D
+#define KEY_SEM_SRVC_UTENTI_SECONDI        0x1E
+#define KEY_SEM_SRVC_UTENTI_CAFFE          0x1F
+#define KEY_SEM_SRVC_UTENTI_CASSA          0x20
 
 // Code di messaggi
 #define KEY_MQUEUE_COMUNICAZIONI_RESP      0x21
@@ -103,6 +109,13 @@ void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 #define KEY_MQUEUE_SRVC_UTENTI_CAFFE       0x2A
 #define KEY_MQUEUE_SRVC_UTENTI_CASSA       0x2B
 #define KEY_MQUEUE_ASSEGNAZIONE_OPERATORI  0x2C
+
+
+
+// --- GESTIONE TERMINALI ---
+#define NUM_TERMINALI 2
+#define TERM_LABEL_TICKET "TIMBRATRICE"
+#define TERM_LABEL_TABLES "TAVOLI"
 
 
 
@@ -122,10 +135,11 @@ void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 #define CHECK_SIM_STATUS_FOR_NEW_USRS(ss) ((ss) == SIM_STATUS_START_DAY || (ss) == SIM_STATUS_OPEN)
 
 // Numero tipo di processi a cui segnalare lo stato
-#define NUM_TIPO_PROCESSI 2
+#define NUM_TIPO_PROCESSI 3
 // Index per impostare/leggere il semaforo che segnala gli stati 
 #define IDX_SEGNALA_OPERATORI 0
-#define IDX_SEGNALA_UTENTI 1
+#define IDX_SEGNALA_UTENTI    1
+#define IDX_SEGNALA_TERMINALI 2
 
 
 
@@ -164,37 +178,37 @@ typedef struct MCPResponse {
 /**
  * -- Protocollo SIP (Service Interaction Protocol) --
  * 
- * Usato dagli UTENTI per comunicare agli OPERATORI
- * delle stazioni, che vogliono essere serviti.
- * Usato anche dal RESPONSABILE, alla chiusura della
- * mensa per comunicare agli OPERATORI di non accettare
- * più UTENTI, e per Congedare gli UTENTI in coda.
+ * DEBUG
  */
 // - Formato richiesta -
-typedef MCPRequest SIPRequest;
+typedef struct SIPRequest {
+    long type;
+    pid_t client;
+    int64_t payload;
+} SIPRequest;
 
 // - Formato risposta -
 typedef struct SIPResponse {
     long type;
     pid_t server;
     int64_t status_code;
-    int i_sem;
-    double price;
+    int i_sem;    // Usato solo in PRIMI, SECONDI, CAFFÈ, CASSA
+    double price; // Usato solo in CASSA
 } SIPResponse;
 
 // - Tipi di richiesta (da priorità più alta a più bassa) -
 #define SIP_TYP_INT_SRVC   0xF9
-#define SIP_TYP_COMM_DISRD 0xFA
-#define SIP_TYP_PROC_RETR  0xFB
+#define SIP_TYP_COMM_DISRD 0xFA // Inviato solo in CASSA
+#define SIP_TYP_PROC_RETR  0xFB // Inviato solo in PRIMI, SECONDI
 #define SIP_TYP_PROC_WAIT  0xFC
 
 // - Codici di stato della risposta -
 #define SIP_CODE_AVAILABLE 0x00
-#define SIP_CODE_FINISHED  0x01
+#define SIP_CODE_FINISHED  0x01 // Inviato solo da PRIMI, SECONDI
 #define SIP_CODE_STOP_WAIT 0x02
 
 // - Gestione bitwise del payload per le categorie scelte
-#define SIP_BW_FIRST_CAT 01
+#define SIP_BW_FIRST_CAT  01
 #define SIP_BW_SECOND_CAT 02
 #define SIP_BW_COFFEE_CAT 04
 
@@ -202,92 +216,46 @@ typedef struct SIPResponse {
 #define SIP_BW_IS_CHOSEN_CAT(payload, category) ((payload) & (category))
 
 /**
- * -- Protocollo TNP (Table Notification Protocol) --
- * 
- * Usato dagli UTENTI per cercare o notificare la 
- * disponibilità di un posto a tavola.
- */
-// - Formato richiesta -
-typedef MCPRequest TNPRequest;
-
-// - Formato risposta -
-typedef struct TNPResponse {
-    long type;
-    pid_t server;
-    int64_t status_code;
-    int i_sem;
-} TNPResponse;
-
-// - Tipi di richiesta (da priorità più alta a più bassa) -
-#define TNP_TYP_INT_RECV   0xF7
-#define TNP_TYP_PROC_WAIT  0xF8
-
-// - Codici di stato della risposta -
-#define TNP_CODE_AVAILABLE 0x00
-#define TNP_CODE_STOP_WAIT 0x01
-
-/**
  * -- Protocollo WNP (Workstation Notification Protocol) --
  * 
- * Usato dagli OPERATORI per cercare o notificare la 
- * disponibilità di un posto di lavoro alla stazione.
+ * DEBUG
  */
-// - Formato richiesta -
-typedef MCPRequest WNPRequest;
+// - Formato notifica -
+typedef struct WNPMessage {
+    long type;
+    pid_t peer;
+    int64_t payload;
+} WNPMessage;
 
-// - Formato risposta -
-typedef TNPResponse WNPResponse;
-
-// - Tipi di richiesta (da priorità più alta a più bassa) -
-#define WNP_TYP_INT_RECV   0xF5
-#define WNP_TYP_PROC_WAIT  0xF6
-
-// - Codici di stato della risposta -
-#define WNP_CODE_AVAILABLE 0x00
-#define WNP_CODE_STOP_WAIT 0x01
+// - Tipi di notifica (da priorità più alta a più bassa) -
+#define WNP_TYP_INT_WAIT  0xF6
+#define WNP_TYP_AVAIL     0xF7
 
 /**
  * -- Protocollo OSP (Operator Scheduling Protocol) --
  * 
- * Usato dagli OPERATORI per determinare a che stazione
- * sono stati assegnati dal RESPONSABILE.
- * Non è un protocollo che prevede una richiesta/risposta,
- * il RESPONSABILE invia un ordine.
+ * DEBUG
  */
 // - Formato richiesta -
-typedef MCPRequest OSPRequest;
+typedef struct OSPRequest {
+    long type;
+    pid_t client;
+    int64_t payload;
+} OSPRequest;
 
 // - Formato risposta -
-typedef MCPResponse OSPResponse;
+typedef struct OSPResponse {
+    long type;
+    pid_t server;
+    int64_t status_code;
+} OSPResponse;
 
-// - Tipi di richiesta (da priorità più alta a più bassa) -
-#define OSP_TYP_ASSIGN_OPR 0xF4
+// - Tipi di richiesta -
+#define OSP_TYP_ASSIGN_OPR 0xF8
 
-// - Codici di stato della risposta -
+// - Codici stato della risposta -
 #define OSP_CODE_SUCCESS   0x00
-
-/**
- * -- Protocollo UTMP (User Ticket Management Protocol) --
- * 
- * Usato per gestire la validatrice dei ticket degli UTENTI.
- * Il RESPONSABILE invia un messaggi per sbloccare il primo
- * UTENTE. Quando ogni UTENTE termina invia un messaggio
- * Per sbloccare il successivo.
- */
-
-// - Formato richiesta -
-typedef MCPRequest UTMPRequest;
-
-// - Formato risposta -
-typedef MCPResponse UTMPResponse;
-
-// - Tipi di richiesta (da priorità più alta a più bassa) -
-#define UTMP_TYP_INT_RECV   0xF2
-#define UTMP_TYP_PROC_WAIT  0xF3
-
-// - Codici di stato della risposta -
-#define UTMP_CODE_ENDRS_TCK 0x00
-#define UTMP_CODE_STOP_WAIT 0x01
+#define OSP_CODE_ERROR     0x01
 
 
 
