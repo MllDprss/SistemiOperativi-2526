@@ -74,6 +74,24 @@ void LOG_USR(int id_sem, const char *fmt, ...) {
     sem_release(id_sem, 0);
 }
 
+void LOG_TER(int id_sem, const char *fmt, ...) {
+    va_list args;
+
+    if(!reserve_stdout(id_sem, 0)) {
+        return;
+    }
+
+    printf(LOG_COLOR_WHITE "[%6d] TERMINALE: ", getpid());
+
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+
+    printf(LOG_COLOR_END "\n");
+
+    sem_release(id_sem, 0);
+}
+
 void LOG_COMM_DIS(int id_sem, const char *fmt, ...) {
     va_list args;
 

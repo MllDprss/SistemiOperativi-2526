@@ -95,8 +95,10 @@ int id_sem_stdout                                      = -1;
 int id_sem_sim_status                                  = -1;
 int id_sem_ctrl_operatori                              = -1;
 int id_sem_ctrl_utenti                                 = -1;
+int id_sem_ctrl_terminali                              = -1;
 int id_sem_ticket_utenti                               = -1;
 int id_sem_table_seats                                 = -1;
+int id_sem_count_opr_wait                              = -1;
 int id_sem_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
 int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
 
@@ -643,9 +645,13 @@ int inizializza_risorse_ipc(void) {
     
     id_sem_ctrl_utenti = sem_create(1, ftok_file_path, KEY_SEM_CTRL_UTENTI);
 
+    id_sem_ctrl_terminali = sem_create(1, ftok_file_path, KEY_SEM_CTRL_TERMINALI);
+
     id_sem_ticket_utenti = sem_create(1, ftok_file_path, KEY_SEM_TICKET_UTENTI);
 
-    id_sem_table_seats = sem_create(NOF_TABLE_SEATS, ftok_file_path, KEY_SEM_TABLE_SEATS);
+    id_sem_table_seats = sem_create(1, ftok_file_path, KEY_SEM_TABLE_SEATS);
+
+    id_sem_count_opr_wait = sem_create(NUM_STAZIONI_DISTRIBUZIONE, ftok_file_path, KEY_SEM_COUNT_OPR_WAIT);
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
         int n_sem;
@@ -708,8 +714,10 @@ void libera_risorse_ipc(void) {
     sem_destroy(id_sem_sim_status);
     sem_destroy(id_sem_ctrl_operatori);
     sem_destroy(id_sem_ctrl_utenti);
+    sem_destroy(id_sem_ctrl_terminali);
     sem_destroy(id_sem_ticket_utenti);
     sem_destroy(id_sem_table_seats);
+    sem_destroy(id_sem_count_opr_wait);
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
         sem_destroy(id_sem_seats_operatori[s]);
@@ -804,14 +812,19 @@ int assegna_operatori(int nof_workers) {
     for(int i = 0; i < nof_workers; i++) {
         request.payload = assegnazioni[i];
 
-        if(mqueue_send(id_mqueue_assegnazione_operatori, request.type, &request, sizeof(OSPRequest)) != MQUEUE_SUCCESS) {
+        if(mqueue_send(id_mqueue_assegnazione_operatori, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile inviare messaggi nella coda assegnazioni OPERATORI!");
             return 0;
         }
 
-        if(mqueue_receive(id_mqueue_assegnazione_operatori, getpid(), &response, sizeof(OSPResponse)) != MQUEUE_SUCCESS) {
+        if(mqueue_receive(id_mqueue_assegnazione_operatori, getpid(), &response, sizeof(response)) != MQUEUE_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile ricevere messaggi dalla coda assegnazioni OPERATORI!");
             return 0;
+        }
+
+        // DEBUG
+        if(response.type == OSP_CODE_ERROR) {
+            LOG_ERROR("RESPONSABILE MENSA", "L'operatore %d ha ricevuto tipo stazione NESSUNA, nell'array c'è %s", response.server, STAZIONE_TO_STR(assegnazioni[i]));
         }
     }
 
@@ -862,6 +875,25 @@ int inizializza_utenti(int nof_users) {
     return 1;
 }
 
+// Crea i processi di tipo TERMINALE
+int inizializza_terminali(char *const *labels, int n) {
+    for(int k = 0; k < n; k++) {
+        char *argv_terminale[ARG_COUNT_TERMINALE + 1] = {
+            "terminale",
+            ftok_file_path,
+            labels[k],
+            NULL
+        };
+
+        if(!crea_sub_processo("./bin/terminale", argv_terminale, &pgid_figli)) {
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare TERMINALE!");
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
 int attendi_inizializzazione_operatori(int nof_workers) {
     if(sem_set_value(id_sem_ctrl_operatori, 0, nof_workers) != SEM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo di controllo degli OPERATORI!");
@@ -898,6 +930,27 @@ int attendi_inizializzazione_utenti(int nof_users) {
             return 0;
         default:
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo UTENTI!");
+            return 0;
+    }
+
+    return 1;
+}
+
+int attendi_inizializzazione_terminali(int n) {
+    if(sem_set_value(id_sem_ctrl_terminali, 0, n) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo di controllo degli TERMINALI!");
+        return 0;
+    }
+
+    switch(sem_wait_zero(id_sem_ctrl_terminali, 0, TIMEOUT_VALUE_SEM)) {
+        case SEM_SUCCESS:
+            LOG_RSP(id_sem_stdout, "Tutti i TERMINALI sono stati inizializzati!");
+            break;
+        case SEM_TIMEOUT_ERR:
+            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tutti i TERMINALI!");
+            return 0;
+        default:
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo TERMINALI!");
             return 0;
     }
 
@@ -1052,115 +1105,118 @@ int gestione_comunicazioni_in_entrata(void) {
 int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     *num_utenti_attesa = 0;
 
-    // Fermo gli UTENTI che vogliono comunicare la liberazione della timbratrice
-    UTMPRequest fake_utmp_request = {
-        .type = UTMP_TYP_INT_RECV,
-        .client = getpid(),
-        .payload = 0
-    };
-
-    mqueue_broadcast(id_mqueue_ticket_utenti, fake_utmp_request.type, &fake_utmp_request, sizeof(UTMPRequest), NOF_USERS);
-
-    // Fermo gli UTENTI che vogliono comunicare posti liberi ai tavoli
-    TNPRequest fake_tnp_request = {
-        .type = TNP_TYP_INT_RECV,
-        .client = getpid(),
-        .payload = 0
-    };
-
-    mqueue_broadcast(id_mqueue_table_seats, fake_tnp_request.type, &fake_tnp_request, sizeof(TNPRequest), NOF_USERS);
-
-    // Fermo gli OPERATORI in modo che non accettino più utenti alle stazioni
-    SIPRequest fake_sip_request = {
+    // Costruzione richiesta SIP fasulla
+    SIPRequest fake_request = {
         .type = SIP_TYP_INT_SRVC,
         .client = getpid(),
-        .payload = 0
+        .payload = 0,
     };
 
+    // Fermo il terminale della timbratrice in modo che non accetti più UTENTI
+    mqueue_broadcast(id_mqueue_ticket_utenti, fake_request.type, &fake_request, sizeof(fake_request), NOF_USERS);
+
+    // Fermo il terminale dei tavoli in modo che non accetti più UTENTI
+    mqueue_broadcast(id_mqueue_table_seats, fake_request.type, &fake_request, sizeof(fake_request), NOF_USERS);
+
+    // Fermo gli OPERATORI in modo che non accettino più utenti alle stazioni
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
-        mqueue_broadcast(id_mqueue_srvc_utenti[s], fake_sip_request.type, &fake_sip_request, sizeof(SIPRequest), NOF_WORKERS);
+        mqueue_broadcast(id_mqueue_srvc_utenti[s], fake_request.type, &fake_request, sizeof(fake_request), NOF_WORKERS);
     }
 
     // -- CONTEGGIO UTENTI --
-    // Conto gli UTENTI in attesa alla coda dei ticket
-    UTMPRequest utmp_request;
-    UTMPResponse fake_utmp_response;
-
     mqerr_t err;
-    while((err = mqueue_receive_nowait(id_mqueue_ticket_utenti, UTMP_TYP_PROC_WAIT, &utmp_request, sizeof(UTMPRequest))) != MQUEUE_EMPTY_ERR) {
-        if(err == MQUEUE_GENERIC_ERR) return 0;
-        
-        // Comunico all'UTENTE di lasciare la coda
-        fake_utmp_response = (UTMPResponse){
-            .type = utmp_request.client,
-            .server = getpid(),
-            .status_code = UTMP_CODE_STOP_WAIT,
-        };
 
-        mqueue_send(id_mqueue_ticket_utenti, fake_utmp_response.type, &fake_utmp_response, sizeof(UTMPResponse));
+    SIPRequest request;
+    SIPResponse fake_response;
 
-        (*num_utenti_attesa)++;
-    }
+    // Conto gli UTENTI in attesa alla coda dei ticket
+    do {
+        err = mqueue_receive_nowait(id_mqueue_ticket_utenti, SIP_TYP_PROC_WAIT, &request, sizeof(request));
+
+        switch(err) {
+            case MQUEUE_SUCCESS:
+                // Costruzione risposta fasulla
+                fake_response = (SIPResponse){
+                    .type = request.client,
+                    .server = getpid(),
+                    .status_code = SIP_CODE_STOP_WAIT,
+                };
+
+                // Congedo l'UTENTE
+                mqueue_send(id_mqueue_ticket_utenti, fake_response.type, &fake_response, sizeof(fake_response));
+
+                (*num_utenti_attesa)++;
+                break;
+
+            case MQUEUE_EMPTY_ERR:
+                break;
+
+            default:
+                return 0;
+        }
+    } while(err != MQUEUE_EMPTY_ERR);
 
     // Conto gli UTENTI in attesa ai tavoli
-    TNPRequest tnp_request;
-    TNPResponse fake_tnp_response;
+    do {
+        err = mqueue_receive_nowait(id_mqueue_table_seats, SIP_TYP_PROC_WAIT, &request, sizeof(request));
 
-    while((err = mqueue_receive_nowait(id_mqueue_table_seats, TNP_TYP_PROC_WAIT, &tnp_request, sizeof(TNPRequest))) != MQUEUE_EMPTY_ERR) {
-        if(err == MQUEUE_GENERIC_ERR) return 0;
-        
-        // Comunico all'UTENTE di lasciare la coda
-        fake_tnp_response = (TNPResponse){
-            .type = tnp_request.client,
-            .server = getpid(),
-            .status_code = TNP_CODE_STOP_WAIT,
-            .i_sem = -1
-        };
+        switch(err) {
+            case MQUEUE_SUCCESS:
+                // Costruzione risposta fasulla
+                fake_response = (SIPResponse){
+                    .type = request.client,
+                    .server = getpid(),
+                    .status_code = SIP_CODE_STOP_WAIT,
+                };
 
-        mqueue_send(id_mqueue_table_seats, fake_tnp_response.type, &fake_tnp_response, sizeof(TNPResponse));
+                // Congedo l'UTENTE
+                mqueue_send(id_mqueue_table_seats, fake_response.type, &fake_response, sizeof(fake_response));
 
-        (*num_utenti_attesa)++;
-    }
+                (*num_utenti_attesa)++;
+                break;
 
-    SIPRequest sip_request;
-    SIPResponse fake_sip_response;
+            case MQUEUE_EMPTY_ERR:
+                break;
 
-    for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
-        // Conto gli UTENTI in attesa alla stazione s
-        while((err = mqueue_receive_nowait(id_mqueue_srvc_utenti[s], SIP_TYP_PROC_WAIT, &sip_request, sizeof(SIPRequest))) != MQUEUE_EMPTY_ERR) {
-            if(err == MQUEUE_GENERIC_ERR) return 0;
-            
-            // Comunico all'UTENTE di lasciare la coda
-            fake_sip_response = (SIPResponse) {
-                .type = sip_request.client,
-                .server = getpid(),
-                .status_code = SIP_CODE_STOP_WAIT,
-                .i_sem = -1
-            };
-
-            mqueue_send(id_mqueue_srvc_utenti[s], fake_sip_response.type, &fake_sip_response, sizeof(SIPResponse));
-
-            (*num_utenti_attesa)++;
+            default:
+                return 0;
         }
+    } while(err != MQUEUE_EMPTY_ERR);
+
+    // Conto gli UTENTI in attesa alle stazioni PRIMI, SECONDI, CAFFÈ e CASSA
+    for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
+        do {
+            err = mqueue_receive_nowait(id_mqueue_srvc_utenti[s], SIP_TYP_PROC_WAIT, &request, sizeof(request));
+
+            switch(err) {
+                case MQUEUE_SUCCESS:
+                    // Costruzione risposta fasulla
+                    fake_response = (SIPResponse){
+                        .type = request.client,
+                        .server = getpid(),
+                        .status_code = SIP_CODE_STOP_WAIT,
+                    };
+
+                    // Congedo l'UTENTE
+                    mqueue_send(id_mqueue_srvc_utenti[s], fake_response.type, &fake_response, sizeof(fake_response));
+
+                    (*num_utenti_attesa)++;
+                    break;
+
+                case MQUEUE_EMPTY_ERR:
+                    break;
+
+                default:
+                    return 0;
+            }
+
+        } while(err != MQUEUE_EMPTY_ERR);
     }
 
     // -- CONGEDO OPERATORI --
-    WNPRequest wnp_request;
-    WNPResponse fake_wnp_response;
+    
 
-    for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
-        while(mqueue_receive_nowait(id_mqueue_seats_operatori[s], WNP_TYP_PROC_WAIT, &wnp_request, sizeof(WNPRequest)) != MQUEUE_EMPTY_ERR) {
-            // Comunico all'OPERATORE di lasciare la coda
-            fake_wnp_response = (WNPResponse) {
-                .type = wnp_request.client,
-                .server = getpid(),
-                .status_code = WNP_CODE_STOP_WAIT,
-                .i_sem = -1
-            };
-
-            mqueue_send(id_mqueue_seats_operatori[s], fake_wnp_response.type, &fake_wnp_response, sizeof(WNPResponse));
-        }
-    }
+    // DEBUG
 
     return 1;
 }
@@ -1170,7 +1226,9 @@ int resetta_ipc_nuovo_giorno(void) {
     // -- SEMAFORI --
     sem_set_value(id_sem_ticket_utenti, 0, 1);
 
-    sem_set_all(id_sem_table_seats, NOF_TABLE_SEATS, 1);
+    sem_set_value(id_sem_table_seats, 0, NOF_TABLE_SEATS);
+
+    sem_set_all(id_sem_count_opr_wait, NUM_STAZIONI_DISTRIBUZIONE, 0);
 
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
         sem_set_all(id_sem_seats_operatori[s], stazioni[s].posti_lavoro_totali, 1);
@@ -1222,6 +1280,7 @@ int simulazione_mensa(void) {
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS);
+            sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI);
 
             if(!assegna_operatori(NOF_WORKERS)) {
                 return 0;
@@ -1237,6 +1296,7 @@ int simulazione_mensa(void) {
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS);
+            sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI);
         }
 
         if(compare_clock_time(&clock, CLK_CLOSE_HH, CLK_CLOSE_MM) == 0) {
@@ -1248,6 +1308,7 @@ int simulazione_mensa(void) {
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS);
+            sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI);
 
             if(!operazioni_chiusura_mensa(&num_utenti_attesa)) {
                 return 0;
@@ -1268,6 +1329,7 @@ int simulazione_mensa(void) {
             sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS);
+            sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI);
 
             if(sovraccarico) {
                 break;
@@ -1369,7 +1431,7 @@ int main(int argc, char *argv[]) {
     }
     LOG_RSP(id_sem_stdout, "Tutte le risorse IPC sono state inizializzate!");
 
-    // -- CREAZIONE PROCESSI UTENTE E OPERATORE --
+    // -- CREAZIONE PROCESSI UTENTE, OPERATORE E TERMINALE --
     // Creazione processi OPERATORE
     if(!inizializza_operatori(NOF_WORKERS)) {
         exit(EXIT_FAILURE);
@@ -1385,6 +1447,16 @@ int main(int argc, char *argv[]) {
     }
     // Controllo che tutti gli UTENTI siano stati inizializzati
     if(!attendi_inizializzazione_utenti(NOF_USERS)) {
+        exit(EXIT_FAILURE);
+    }
+
+    // Creazione processi TERMINALE
+    char *array[] = {TERM_LABEL_TICKET, TERM_LABEL_TABLES};
+    if(!inizializza_terminali(array, NUM_TERMINALI)) {
+        exit(EXIT_FAILURE);
+    }
+    // Controllo che tutti gli UTENTI siano stati inizializzati
+    if(!attendi_inizializzazione_terminali(NUM_TERMINALI)) {
         exit(EXIT_FAILURE);
     }
 
@@ -1452,6 +1524,28 @@ int main(int argc, char *argv[]) {
             exit(EXIT_FAILURE);
         default:
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo UTENTI!");
+            exit(EXIT_FAILURE);
+    }
+
+    // Impostazione semaforo controllo TERMINALI per verifica terminazione
+    if(sem_set_value(id_sem_ctrl_terminali, 0, NUM_TERMINALI) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo controllo TERMINALI!");
+        exit(EXIT_FAILURE);
+    }
+
+    // Invio del segnale di fine simulazione ai soli TERMINALI
+    sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI);
+
+    // Controllo terminazione processi TERMINALE
+    switch(sem_wait_zero(id_sem_ctrl_terminali, 0, TIMEOUT_VALUE_SEM)) {
+        case SEM_SUCCESS:
+            LOG_RSP(id_sem_stdout, "Tutti i TERMINALI sono stati terminati!");
+            break;
+        case SEM_TIMEOUT_ERR:
+            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati terminati tutti i TERMINALI, timeout raggiunto!");
+            exit(EXIT_FAILURE);
+        default:
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo TERMINALI!");
             exit(EXIT_FAILURE);
     }
 

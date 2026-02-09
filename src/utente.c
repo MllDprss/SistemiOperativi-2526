@@ -1,5 +1,3 @@
-#define _GNU_SOURCE
-
 #include <utility.h>
 #include <stazione_distribuzione.h>
 
@@ -172,7 +170,7 @@ int load_ipc_resources(void) {
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
         id_mqueue_srvc_utenti[s] = mqueue_get(ftok_file_path, GET_MQUEUE_SRVC_UTENTI_KEY(s));
         if(id_mqueue_srvc_utenti[s] == -1) {
-            LOG_ERROR("UTENTE", "Impossibile collegarsi alla coda messaggi servizio UTENTI della stazione %s!", STAZIONE_TO_STR(s));
+            LOG_ERROR("UTENTE", "Impossibile collegarsi alla coda messaggi del servizio UTENTI alla stazione %s!", STAZIONE_TO_STR(s));
             return 0;
         }
     }
@@ -205,85 +203,15 @@ retcode_t controlla_stato_simulazione(void) {
     return RET_SUCCESS;
 }
 
-// Permette all'UTENTE di timbrare il ticket
-int timbra_ticket(void) {
-    UTMPRequest request;
-    UTMPResponse response;
-
-    // DEBUG: SLEEP?
-    LOG_USR(id_sem_stdout, "Ho timbrato il mio ticket. Procedo oltre!");
-
-    // Controllo se ci sono UTENTI in attesa per comunicare che ho finito di timbrare
-    switch(mqueue_receive_nowait(id_mqueue_ticket_utenti, -UTMP_TYP_PROC_WAIT, &request, sizeof(request))) {
-        case MQUEUE_SUCCESS:
-            // Controllo se il RESPONSABILE ordina di non avvisare altri UTENTI
-            if(request.type == UTMP_TYP_INT_RECV) {
-                break;
-            }
-
-            // L'UTENTE comunica che ha finito di timbrare
-            response = (UTMPResponse) {
-                .type = request.client,
-                .server = getpid(),
-                .status_code = UTMP_CODE_ENDRS_TCK,
-            };
-
-            if(mqueue_send(id_mqueue_ticket_utenti, response.type, &response, sizeof(response)) != MQUEUE_SUCCESS) {
-                LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda della timbratrice!");
-                return 0;
-            }
-            break;
-
-        case MQUEUE_EMPTY_ERR:
-            break;
-
-        default:
-            LOG_ERROR("UTENTE", "Impossibile ricevere messaggi dalla coda della timbratrice!");
-            return 0;
-    }
-
-    // L'UTENTE rilascia il semaforo liberando il posto
-    if(sem_release(id_sem_ticket_utenti, 0) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile rilasciare il semaforo di controllo della timbratrice!");
-        return 0;
-    }
-
-    return 1;
-}
-
 // Permette all'UTENTE di mettersi in coda alla timbratrice
 retcode_t validazione_biglietto(void) {
-    // Controllo di sicurezza prima di recarsi alla timbratrice
-    switch(controlla_stato_simulazione()) {
-        case RET_SUCCESS:
-            LOG_USR(id_sem_stdout, "Vado a timbrare il ticket!");
-            break;
-        case RET_INTERR:
-            LOG_USR(id_sem_stdout, "Stavo andando a timbrare il ticket ma la mensa è stata chiusa!");
-            return RET_INTERR;
-        default:
-            return RET_GENERIC_ERR;
-    }
-
-    // Controllo se il timbratrice è libera
-    switch(sem_lock_nowait(id_sem_ticket_utenti, 0)) {
-        case SEM_SUCCESS:
-            return timbra_ticket() ? RET_SUCCESS : RET_GENERIC_ERR;
-        case SEM_ZERO_VAL_ERR:
-            break;
-        default:
-            LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo di controllo della timbratrice!");
-            return RET_GENERIC_ERR;
-    }
-
-    // La timbratrice non è libera, l'UTENTE si mette in coda
     // Costruzione della richiesta
-    UTMPRequest request = {
-        .type = UTMP_TYP_PROC_WAIT,
+    SIPRequest request = {
+        .type = SIP_TYP_PROC_WAIT,
         .client = getpid(),
         .payload = 0
     };
-    UTMPResponse response;
+    SIPResponse response;
 
     // Controllo di sicurezza prima di operazione bloccante
     switch(controlla_stato_simulazione()) {
@@ -310,18 +238,20 @@ retcode_t validazione_biglietto(void) {
     }
 
     // Controllo se il RESPONSABILE congeda l'UTENTE
-    if(response.status_code == UTMP_CODE_STOP_WAIT) {
+    if(response.status_code == SIP_CODE_STOP_WAIT) {
         LOG_USR(id_sem_stdout, "Ero in coda alla timbratrice ma la mensa è stata chiusa!");
         return RET_INTERR;
     }
 
-    // L'UTENTE blocca il semaforo liberando il posto
+    // L'UTENTE blocca il semaforo, attende che il biglietto venga timbrato
     if(sem_lock(id_sem_ticket_utenti, 0) != SEM_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo di controllo della timbratrice!");
-        return 0;
+        return RET_GENERIC_ERR;
     }
 
-    return timbra_ticket() ? RET_SUCCESS : RET_GENERIC_ERR;
+    LOG_USR(id_sem_stdout, "Ho timbrato il mio ticket!");
+
+    return RET_SUCCESS;
 }
 
 // Permette all'UTENTE di scegliere il menù o un singolo piatto
@@ -534,12 +464,47 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
     return RET_SUCCESS;
 }
 
-// Simula la consumazione pasto da parte dell'UTENTE
-int consuma_pasto(int menu_scelto[], int posto) {
-    TNPRequest request;
-    TNPResponse response;
+// Consente all'UTENTE di cercare un posto a tavola per consumare
+retcode_t trova_posto_tavolo(int menu_scelto[]) {
+    // Costruzione della richiesta
+    SIPRequest request = {
+        .type = SIP_TYP_PROC_WAIT,
+        .client = getpid(),
+        .payload = 0
+    };
+    SIPResponse response;
 
-    LOG_USR(id_sem_stdout, "Il posto %d è libero!", posto + 1);
+    // Controllo di sicurezza prima di operazione bloccante
+    switch(controlla_stato_simulazione()) {
+        case RET_SUCCESS:
+            LOG_USR(id_sem_stdout, "Mi metto in coda per i tavoli!");
+            break;
+        case RET_INTERR:
+            LOG_USR(id_sem_stdout, "Stavo andando ai tavoli ma la mensa è stata chiusa!");
+            return RET_INTERR;
+        default:
+            return RET_GENERIC_ERR;
+    }
+
+    // Invio richiesta
+    if(mqueue_send(id_mqueue_table_seats, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda dei tavoli!");
+        return RET_GENERIC_ERR;
+    }
+
+    // Attesa risposta
+    if(mqueue_receive(id_mqueue_table_seats, getpid(), &response, sizeof(response)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile ricevere messaggi dalla coda dei tavoli!");
+        return RET_GENERIC_ERR;
+    }
+
+    // Controllo se il responsabile congeda l'UTENTE
+    if(response.status_code == SIP_CODE_STOP_WAIT) {
+        LOG_USR(id_sem_stdout, "Ero in coda per sedermi ai tavoli ma la mensa è stata chiusa!");
+        return RET_INTERR;
+    }
+
+    LOG_USR(id_sem_stdout, "Si è liberator un posto a tavola!");
 
     // Simulazione tempo consumazione pasto
     uint64_t min_consumazione = 0;
@@ -557,120 +522,15 @@ int consuma_pasto(int menu_scelto[], int posto) {
 
     sleep_ns(min_consumazione * par_aux.n_nano_secs);
 
-    LOG_USR(id_sem_stdout, "Ho finito di mangiare, lascio il posto %d!", posto + 1);
-
-    // Controllo se ci sono UTENTI in attesa per comunicare il posto libero
-    switch(mqueue_receive_nowait(id_mqueue_table_seats, -TNP_TYP_PROC_WAIT, &request, sizeof(request))) {
-        case MQUEUE_SUCCESS:
-            // Controllo se il RESPONSABILE ordina di non avvisare altri UTENTI
-            if(request.type == TNP_TYP_INT_RECV) {
-                break;
-            }
-
-            // L'UTENTE comunica il posto libero
-            response = (TNPResponse) {
-                .type = request.client,
-                .server = getpid(),
-                .status_code = TNP_CODE_AVAILABLE,
-                .i_sem = posto
-            };
-
-            if(mqueue_send(id_mqueue_table_seats, response.type, &response, sizeof(response)) != MQUEUE_SUCCESS) {
-                LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda dei tavoli!");
-                return 0;
-            }
-            break;
-
-        case MQUEUE_EMPTY_ERR:
-            break;
-
-        default:
-            LOG_ERROR("UTENTE", "Impossibile ricevere messaggi dalla coda dei tavoli!");
-            return 0;
-    }
-
-    // L'UTENTE rilascia il semaforo liberando il posto
-    if(sem_release(id_sem_table_seats, posto) != SEM_SUCCESS) {
+    // l'UTENTE lascia il posto a tavola
+    if(sem_release(id_sem_table_seats, 0) != SEM_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile rilasciare il semaforo di controllo dei tavoli!");
-        return 0;
-    }
-
-    return 1;
-}
-
-// Consente all'UTENTE di cercare un posto a tavola per consumare
-retcode_t trova_posto_tavolo(int menu_scelto[]) {
-    TNPRequest request;
-    TNPResponse response;
-
-    // Controllo di sicurezza prima di cercare un posto libero
-    switch(controlla_stato_simulazione()) {
-        case RET_SUCCESS:
-            LOG_USR(id_sem_stdout, "Cerco un tavolo libero!");
-            break;
-        case RET_INTERR:
-            LOG_USR(id_sem_stdout, "Stavo andando ai tavoli ma la mensa è stata chiusa!");
-            return RET_INTERR;
-        default:
-            return RET_GENERIC_ERR;
-    }
-
-    // Controllo se un tavolo è libero
-    for(int i = 0; i < par_aux.nof_table_seats; i++) {
-        switch(sem_lock_nowait(id_sem_table_seats, i)) {
-            case SEM_SUCCESS:
-                return consuma_pasto(menu_scelto, i) ? RET_SUCCESS : RET_GENERIC_ERR;
-            case SEM_ZERO_VAL_ERR:
-                break;
-            default:
-                LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo di controllo dei tavoli");
-                return RET_GENERIC_ERR;
-        }
-    }
-
-    // Nessun tavolo libero, invio richiesta
-    request = (TNPRequest){
-        .type = TNP_TYP_PROC_WAIT,
-        .client = getpid(),
-        .payload = 0,
-    };
-
-    // Controllo di sicurezza prima di operazione bloccante
-    switch(controlla_stato_simulazione()) {
-        case RET_SUCCESS:
-            LOG_USR(id_sem_stdout, "Mi metto in coda per i tavoli!");
-            break;
-        case RET_INTERR:
-            LOG_USR(id_sem_stdout, "Stavo andando ai tavoli ma la mensa è stata chiusa!");
-            return RET_INTERR;
-        default:
-            return RET_GENERIC_ERR;
-    }
-
-    if(mqueue_send(id_mqueue_table_seats, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda dei tavoli!");
         return RET_GENERIC_ERR;
     }
 
-    // L'UTENTE attende una risposta
-    if(mqueue_receive(id_mqueue_table_seats, getpid(), &response, sizeof(response)) != MQUEUE_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile ricevere messaggi dalla coda dei tavoli!");
-        return RET_GENERIC_ERR;
-    }
+    LOG_USR(id_sem_stdout, "Ho finito di mangiare, lascio il posto a tavola!");
 
-    // Controllo se il RESPONSABILE congeda l'UTENTE
-    if(response.status_code == TNP_CODE_STOP_WAIT) {
-        LOG_USR(id_sem_stdout, "Ero in coda per sedermi ai tavoli ma la mensa è stata chiusa!");
-        return RET_INTERR;
-    }
-
-    // Tavolo disponibile blocco del semaforo
-    if(sem_lock(id_sem_table_seats, response.i_sem) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo di controllo dei tavoli!");
-        return RET_GENERIC_ERR;
-    }
-
-    return consuma_pasto(menu_scelto, response.i_sem) ? RET_SUCCESS : RET_GENERIC_ERR;
+    return RET_SUCCESS;
 }
 
 // Inizializzazione degli ArrayList (1 volta alla creazione)

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Configurazione
-N_SIM=1
+N_SIM=5000
 COMANDO="./bin/responsabile_mensa ./input/token.key ./input/config_dati.conf ./input/menu.txt"
 STRINGA_A="OPERATORE: Sono stato inizializzato correttamente!"
 STRINGA_B="OPERATORE: Sono stato terminato correttamente!"
