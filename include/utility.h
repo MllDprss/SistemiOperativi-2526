@@ -132,7 +132,7 @@ void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 #define CHECK_SIM_STATUS_FOR_COMM_DISRD(ss) ((ss) == SIM_STATUS_START_DAY || (ss) == SIM_STATUS_OPEN)
 
 // Macro per stabilire se si possono creare nuovi UTENTI
-#define CHECK_SIM_STATUS_FOR_NEW_USRS(ss) ((ss) == SIM_STATUS_START_DAY || (ss) == SIM_STATUS_OPEN)
+#define CHECK_SIM_STATUS_FOR_NEW_USRS(ss) ((ss) != SIM_STATUS_INIT_RESPONSABILE && (ss) != SIM_STATUS_END_SIM)
 
 // Numero tipo di processi a cui segnalare lo stato
 #define NUM_TIPO_PROCESSI 3

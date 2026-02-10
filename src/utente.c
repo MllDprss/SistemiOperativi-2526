@@ -213,22 +213,22 @@ retcode_t validazione_biglietto(void) {
     };
     SIPResponse response;
 
+    // Invio della richiesta
+    if(mqueue_send(id_mqueue_ticket_utenti, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda della timbratrice!");
+        return RET_GENERIC_ERR;
+    }
+
     // Controllo di sicurezza prima di operazione bloccante
     switch(controlla_stato_simulazione()) {
         case RET_SUCCESS:
             LOG_USR(id_sem_stdout, "Mi metto in coda per timbrare il ticket!");
             break;
         case RET_INTERR:
-            LOG_USR(id_sem_stdout, "Stavo andando a timbrare il ticket ma la mensa è stata chiusa!");
+            LOG_USR(id_sem_stdout, "Ero in coda alla timbratrice ma la mensa è stata chiusa!");
             return RET_INTERR;
         default:
             return RET_GENERIC_ERR;
-    }
-
-    // Invio della richiesta
-    if(mqueue_send(id_mqueue_ticket_utenti, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda della timbratrice!");
-        return RET_GENERIC_ERR;
     }
 
     // Attesa della risposta
@@ -344,7 +344,15 @@ TipoStazione scegli_coda_stazione(void) {
 
 // Permette all'UTENTE di mettersi in coda alla stazione ed a processare la risposta ottenuta
 retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *retry_sem_idx) {
-    // Costruzione della richiesta
+    /**
+     * Se retry_sem_idx != -1 significa che l'UTENTE ha cambiato scelta di piatto
+     * e deve rimanere alla stazione, senza perdere il posto in fila, per comunicare
+     * la seconda scelta. In pratica l'UTENTE ritorna in coda ma con un messaggio a
+     * priorità più alta in modo che l'OPERATORE scelga lui prima di tutti gli altri,
+     * facendo sembrare che l'UTENTE sia rimasto alla stazione senza rifare la coda.
+    */
+
+    // Costruzione della richiesta (con scelta di priorità)
     SIPRequest request = {
         .type = *retry_sem_idx == -1 ? SIP_TYP_PROC_WAIT : SIP_TYP_PROC_RETR,
         .client = getpid(),
@@ -369,6 +377,20 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
 
     //DEBUG clock_gettime(CLOCK_REALTIME, &request.tempo_arrivo);
 
+    // Invio della richiesta
+    if(mqueue_send(id_mqueue_srvc_utenti[stazione], request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda servizio UTENTI stazione %s!", STAZIONE_TO_STR(stazione));
+        return RET_GENERIC_ERR;
+    }
+
+    if(*retry_sem_idx != -1) {
+        // Rilascio l'OPERATORE in modo che prenda il messaggio con priorità più alta per primo
+        if(sem_release(id_sem_srvc_utenti[stazione], *retry_sem_idx) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo servizio UTENTI stazione %s!", STAZIONE_TO_STR(stazione));
+            return RET_GENERIC_ERR;
+        }
+    }
+
     // Controllo di sicurezza prima di operazione bloccante
     switch(controlla_stato_simulazione()) {
         case RET_SUCCESS:
@@ -377,35 +399,15 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
             }
             break;
         case RET_INTERR:
-            if(*retry_sem_idx != -1) {
-                if(sem_release(id_sem_srvc_utenti[stazione], *retry_sem_idx) != SEM_SUCCESS) {
-                    LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo servizio UTENTI della stazione %s!", STAZIONE_TO_STR(stazione));
-                    return RET_GENERIC_ERR;
-                }
-            }
-
-            LOG_USR(id_sem_stdout, "Stavo andando alla stazione %s ma la mensa è stata chiusa!", STAZIONE_TO_STR(stazione));
+            LOG_USR(id_sem_stdout, "Ero in coda alla stazione %s ma la mensa è stata chiusa!", STAZIONE_TO_STR(stazione));
             return RET_INTERR;
         default:
             return RET_GENERIC_ERR;
     }
 
-    // Invio della richiesta
-    if(mqueue_send(id_mqueue_srvc_utenti[stazione], request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda servizio UTENTI della stazione %s!", STAZIONE_TO_STR(stazione));
-        return RET_GENERIC_ERR;
-    }
-
-    if(*retry_sem_idx != -1) {
-        if(sem_release(id_sem_srvc_utenti[stazione], *retry_sem_idx) != SEM_SUCCESS) {
-            LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo servizio UTENTI della stazione %s!", STAZIONE_TO_STR(stazione));
-            return RET_GENERIC_ERR;
-        }
-    }
-
     // Attesa della risposta
     if(mqueue_receive(id_mqueue_srvc_utenti[stazione], getpid(), &response, sizeof(response)) != MQUEUE_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile ricevere messaggi dalla coda servizio UTENTI della stazione %s!", STAZIONE_TO_STR(stazione));
+        LOG_ERROR("UTENTE", "Impossibile ricevere messaggi dalla coda servizio UTENTI stazione %s!", STAZIONE_TO_STR(stazione));
         return RET_GENERIC_ERR;
     }
 
@@ -424,8 +426,9 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
         // Controllo se tutti i piatti della categoria sono finiti
         if(menu_scelto[stazione] == CODICE_CATEGORIA_FINITA) {
             if(*retry_sem_idx != -1) {
+                // L'UTENTE salta la categoria e libera l'OPERATORE
                 if(sem_release(id_sem_srvc_utenti[stazione], *retry_sem_idx) != SEM_SUCCESS) {
-                    LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo servizio UTENTI della stazione %s!", STAZIONE_TO_STR(stazione));
+                    LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo servizio UTENTI stazione %s!", STAZIONE_TO_STR(stazione));
                     return RET_GENERIC_ERR;
                 }
             }
@@ -451,7 +454,7 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
     // Piatto scelto disponibile
     // Blocco il semaforo servizio UTENTI per aspettare che l'OPERATORE consegni il piatto
     if(sem_lock(id_sem_srvc_utenti[stazione], response.i_sem) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo servizio UTENTI della stazione %s!", STAZIONE_TO_STR(stazione));
+        LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo servizio UTENTI stazione %s!", STAZIONE_TO_STR(stazione));
         return RET_GENERIC_ERR;
     }
 
@@ -474,22 +477,22 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
     };
     SIPResponse response;
 
+    // Invio richiesta
+    if(mqueue_send(id_mqueue_table_seats, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda dei tavoli!");
+        return RET_GENERIC_ERR;
+    }
+
     // Controllo di sicurezza prima di operazione bloccante
     switch(controlla_stato_simulazione()) {
         case RET_SUCCESS:
             LOG_USR(id_sem_stdout, "Mi metto in coda per i tavoli!");
             break;
         case RET_INTERR:
-            LOG_USR(id_sem_stdout, "Stavo andando ai tavoli ma la mensa è stata chiusa!");
+            LOG_USR(id_sem_stdout, "Ero in coda per sedermi ai tavoli ma la mensa è stata chiusa!");
             return RET_INTERR;
         default:
             return RET_GENERIC_ERR;
-    }
-
-    // Invio richiesta
-    if(mqueue_send(id_mqueue_table_seats, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile inviare messaggi nella coda dei tavoli!");
-        return RET_GENERIC_ERR;
     }
 
     // Attesa risposta
@@ -504,7 +507,7 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
         return RET_INTERR;
     }
 
-    LOG_USR(id_sem_stdout, "Si è liberator un posto a tavola!");
+    LOG_USR(id_sem_stdout, "Si è liberato un posto, mi siedo a tavola!");
 
     // Simulazione tempo consumazione pasto
     uint64_t min_consumazione = 0;
@@ -524,7 +527,7 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
 
     // l'UTENTE lascia il posto a tavola
     if(sem_release(id_sem_table_seats, 0) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Impossibile rilasciare il semaforo di controllo dei tavoli!");
+        LOG_ERROR("UTENTE", "Impossibile rilasciare il semaforo controllo tavoli!");
         return RET_GENERIC_ERR;
     }
 
@@ -583,21 +586,24 @@ int esegui_task_utente(void) {
     int utente_servito = 0;
     int menu_scelto[NUM_CATEGORIE_PIATTI];
 
+    // Scelta menu intero
     scegli_piatti(menu_scelto, TS_NESSUNA);
 
     int i = 0;
     int retry_sem_idx = -1;
     TipoStazione stazione = TS_PRIMI;
     while(i < NUM_STAZIONI_DISTRIBUZIONE) {
+        // Controllo se l'UTENTE deve rimanere alla stessa stazione
         if(retry_sem_idx == -1) {
             stazione = scegli_coda_stazione();
         }
 
+        // Gestione errori funzione scegli_coda_stazione()
         if(stazione == TS_NESSUNA) {
             return 0;
         }
 
-        // L'utente ha deciso di non prendere il piatto della categoria
+        // L'UTENTE ha deciso di non prendere il piatto della categoria
         if(stazione != TS_CASSA && menu_scelto[stazione] == CODICE_PIATTO_NON_SCELTO) {
             i++;
             continue;
@@ -605,24 +611,27 @@ int esegui_task_utente(void) {
 
         switch(effettua_ordinazione(menu_scelto, stazione, &retry_sem_idx)) {
             case RET_SUCCESS:
+                // L'UTENTE ha preso il piatto, deve andare alla stazione successiva
                 retry_sem_idx = -1;
                 if(stazione == TS_CASSA) {
                     utente_servito = 1;
                 }
                 break;
             case RET_INTERR:
-                utente_servito = 0;
+                // L'UTENTE è stato interrotto per chiusura
                 i = NUM_STAZIONI_DISTRIBUZIONE;
                 break;
             case RET_RETRY_CATEGORY:
-                arraylist_push(staz_da_visitare, stazione);
+                // L'UTENTE deve scegliere un altro piatto e rimanere alla stazione
+                //arraylist_push(staz_da_visitare, stazione);
                 i--;
                 break;
             case RET_SKIP_CATEGORY:
+                // L'UTENTE salta la categoria e passa alla prossima stazione
                 retry_sem_idx = -1;
                 break;
             case RET_GIVE_UP:
-                utente_servito = 0;
+                // L'UTENTE non ha trovato nessun PRIMO e nessun SECONDO
                 i = NUM_STAZIONI_DISTRIBUZIONE;
                 break;
             default:
@@ -640,7 +649,7 @@ int esegui_task_utente(void) {
         case RET_SUCCESS:
             break;
         case RET_INTERR:
-            // Rinuncia al pasto (non ha trovato posto a tavola)
+            // L'UTENTE non ha trovato posti prima della chiusura e rinuncia al pasto
             break;
         default:
             return 0;
@@ -664,7 +673,7 @@ int main(int argc, char *argv[]) {
     // Impostazione seme numeri casuali
     srand(time(NULL) ^ getpid());
 
-    // Controllo e parsing argomenti linea di comando
+    // Acquisizione e controllo e parsing argomenti linea di comando
     if(argc != ARG_COUNT_UTENTE) {
         LOG_ERROR("UTENTE", "Numero di argomenti errato! SINOSSI -> %s <file_chiave> <flag_ticket> <id_gruppo>", argv[0]);
         exit(EXIT_FAILURE);
@@ -720,14 +729,15 @@ int main(int argc, char *argv[]) {
                 break;
 
             case SIM_STATUS_START_DAY:
-                reset_arraylist();
-                utente_processato = 0;
                 break;
-
+            
             case SIM_STATUS_OPEN:
                 if(utente_processato) {
                     break;
                 }
+
+                utente_processato = 1;
+                reset_arraylist();
 
                 if(!esegui_task_utente()) {
                     termina_processo();
@@ -735,6 +745,7 @@ int main(int argc, char *argv[]) {
                 break;
 
             case SIM_STATUS_CLOSE:
+                utente_processato = 0;
                 LOG_USR(id_sem_stdout, "Torno a casa!");
                 break;
 
@@ -746,6 +757,7 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    // Notifica il RESPONSABILE della corretta terminazione
     if(sem_lock(id_sem_ctrl_utenti, 0) != SEM_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile bloccare il semaforo di controllo degli UTENTI!");
         exit(EXIT_FAILURE);

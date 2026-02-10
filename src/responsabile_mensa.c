@@ -27,7 +27,7 @@
 #define CLK_CLOSE_HH 14
 #define CLK_CLOSE_MM  0
 // Ora di fine lavoro OPERATORI
-#define CLK_END_DAY_HH 15
+#define CLK_END_DAY_HH 14
 #define CLK_END_DAY_MM 30
 // Range orario refill
 #define CLK_REFILL_START_HH 12
@@ -1214,9 +1214,15 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     }
 
     // -- CONGEDO OPERATORI --
-    
+    WNPMessage fake_message = {
+        .type = WNP_TYP_INT_WAIT,
+        .peer = getpid(),
+        .payload = -1,
+    };
 
-    // DEBUG
+    for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
+        mqueue_broadcast(id_mqueue_seats_operatori[s], fake_message.type, &fake_message, sizeof(fake_message), NOF_WORKERS);
+    }
 
     return 1;
 }
@@ -1335,8 +1341,7 @@ int simulazione_mensa(void) {
                 break;
             }
 
-            set_clock_time(&clock, 0, 0);
-            clock.day++;
+            set_clock_time(&clock, 23, 59);
         }
 
         // Gestione refill stazioni PRIMI e SECONDI
@@ -1351,7 +1356,7 @@ int simulazione_mensa(void) {
             return 0;
         }
 
-        // Avanzamento orologio
+        // Avanzamento orologio di un minuto simulato
         step_clock_time(&clock);
     } while(clock.day <= SIM_DURATION);
 
