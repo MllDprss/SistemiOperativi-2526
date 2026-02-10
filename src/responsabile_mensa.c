@@ -68,6 +68,8 @@ double PRICE_PRIMI = -1;
 double PRICE_SECONDI = -1;
 double PRICE_COFFEE = -1;
 
+int AVG_SRVC_TICKET = -1;
+
 // Array delle stazioni di distribuzione
 Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 
@@ -332,6 +334,10 @@ int recupero_dati(FILE *file){
             }
         } else if(strequals(parameter, "PRICE_COFFEE")) {
             if(!set_parametro_double(&PRICE_COFFEE, value, parameter, &parameter_count)) {
+                return 0;
+            }
+        } else if(strequals(parameter, "AVG_SRVC_TICKET")) {
+            if(!set_parametro_int(&AVG_SRVC_TICKET, value, parameter, &parameter_count)) {
                 return 0;
             }
         } else {
@@ -633,7 +639,11 @@ int inizializza_risorse_ipc(void) {
     shmem_write(&stazioni, &shmem_stazioni);
 
     shmem_create(1, sizeof(AuxParams), ftok_file_path, KEY_SHMEM_PARAMETRI_AUSILIARI, &shmem_par_aux);
-    AuxParams aux = {.n_nano_secs = (uint64_t)N_NANO_SECS, .nof_pause = NOF_PAUSE};
+    AuxParams aux = {
+        .n_nano_secs = (uint64_t)N_NANO_SECS,
+        .avg_srvc_ticket = AVG_SRVC_TICKET,
+        .nof_pause = NOF_PAUSE
+    };
     shmem_write(&aux, &shmem_par_aux);
 
     shmem_create(1, sizeof(int), ftok_file_path, KEY_SHMEM_SIM_STATUS, &shmem_sim_status);

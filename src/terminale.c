@@ -6,27 +6,29 @@
 #include <ipc/message_queue.h>
 
 // --- GLOBALI ---
-char *ftok_file_path = NULL;
+static char *ftok_file_path = NULL;
 
-AuxParams par_aux;
+static const char *label = NULL;
+
+static AuxParams par_aux;
 
 // --- RISORSE IPC ---
 // Segmenti di memoria condivisa
-shmem_seg shmem_sim_status  = EMPTY_SHMEM_SEG;
-shmem_seg shmem_par_aux     = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_sim_status  = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_par_aux     = EMPTY_SHMEM_SEG;
 
 // Id dei semafori
-int id_sem_stdout         = -1;
-int id_sem_sim_status     = -1;
-int id_sem_ctrl_terminali = -1;
-int id_sem_risorsa        = -1;
+static int id_sem_stdout         = -1;
+static int id_sem_sim_status     = -1;
+static int id_sem_ctrl_terminali = -1;
+static int id_sem_risorsa        = -1;
 
 // Id delle code messaggi
-int id_mqueue_comunicazioni_resp = -1;
-int id_mqueue_risorsa            = -1;
+static int id_mqueue_comunicazioni_resp = -1;
+static int id_mqueue_risorsa            = -1;
 
 // --- FUNZIONI ---
-// Comunica al RESPONSABILE la terminazione inaspettata
+// Comunica al responsabile la terminazione inaspettata
 void termina_processo(void) {
     MCPRequest request = {
         .type = MCP_TYP_PROC_INT,
@@ -47,31 +49,126 @@ void signal_handler(int sig) {
     exit(EXIT_SUCCESS);
 }
 
-// Carica le risorse IPC utili al processo OPERATORE
-int load_ipc_resources(const char *label) {
-    shmem_get_ro(ftok_file_path, KEY_SHMEM_SIM_STATUS, &shmem_sim_status);
-    shmem_get_ro(ftok_file_path, KEY_SHMEM_PARAMETRI_AUSILIARI, &shmem_par_aux);
-    shmem_read(&par_aux, &shmem_par_aux);
+// Carica le risorse IPC utili al processo terminale
+int load_ipc_resources(void) {
+    if(shmem_get_ro(ftok_file_path, KEY_SHMEM_SIM_STATUS, &shmem_sim_status) != SHM_SUCCESS) {
+        LOG_ERROR("TERMINALE", "Impossibile collegarsi alla memoria condivisa dello stato della simulazione!");
+        return 0;
+    }
+
+    if(shmem_get_ro(ftok_file_path, KEY_SHMEM_PARAMETRI_AUSILIARI, &shmem_par_aux) != SHM_SUCCESS) {
+        LOG_ERROR("TERMINALE", "Impossibile collegarsi alla memoria condivisa dei parametri ausiliari!");
+        return 0;
+    }
+    if(shmem_read(&par_aux, &shmem_par_aux) != SHM_SUCCESS) {
+        LOG_ERROR("TERMINALE", "Impossibile leggere la memoria condivisa dei parametri ausiliari!");
+        return 0;
+    }
 
     id_sem_stdout = sem_get(ftok_file_path, KEY_SEM_STDOUT);
+    if(id_sem_stdout == -1) {
+        LOG_ERROR("TERMINALE", "Impossibile collegarsi al semaforo di controllo STDOUT!");
+        return 0;
+    }
+
     id_sem_sim_status = sem_get(ftok_file_path, KEY_SEM_SIM_STATUS);
+    if(id_sem_sim_status == -1) {
+        LOG_ERROR("TERMINALE", "Impossibile collegarsi al semaforo di controllo stato simulazione!");
+        return 0;
+    }
+
     id_sem_ctrl_terminali = sem_get(ftok_file_path, KEY_SEM_CTRL_TERMINALI);
+    if(id_sem_ctrl_terminali == -1) {
+        LOG_ERROR("TERMINALE", "Impossibile collegarsi al semaforo di controllo TERMINALI!");
+        return 0;
+    }
 
     if(strequals(label, TERM_LABEL_TICKET)) {
         id_sem_risorsa = sem_get(ftok_file_path, KEY_SEM_TICKET_UTENTI);
     } else if(strequals(label, TERM_LABEL_TABLES)) {
         id_sem_risorsa = sem_get(ftok_file_path, KEY_SEM_TABLE_SEATS);
     }
+    if(id_sem_risorsa == -1) {
+        LOG_ERROR("TERMINALE", "Impossibile collegarsi al semaforo di controllo %s!", label);
+        return 0;
+    }
 
     id_mqueue_comunicazioni_resp = mqueue_get(ftok_file_path, KEY_MQUEUE_COMUNICAZIONI_RESP);
+    if(id_mqueue_comunicazioni_resp == -1) {
+        LOG_ERROR("TERMINALE", "Impossibile collegarsi alla coda messaggi delle comunicazioni con il RESPONSABILE!");
+        return 0;
+    }
 
     if(strequals(label, TERM_LABEL_TICKET)) {
         id_mqueue_risorsa = mqueue_get(ftok_file_path, KEY_MQUEUE_TICKET_UTENTI);
     } else if(strequals(label, TERM_LABEL_TABLES)) {
         id_mqueue_risorsa = mqueue_get(ftok_file_path, KEY_MQUEUE_TABLE_SEATS);
     }
+    if(id_mqueue_risorsa == -1) {
+        LOG_ERROR("TERMINALE", "Impossibile collegarsi alla coda messaggi controllo %s!", label);
+        return 0;
+    }
 
     return 1;
+}
+
+// Funzione che il terminale esegue mentre la mensa e' aperta
+int esegui_task_terminale(void) {
+    int stato_simulazione;
+
+    for(;;) {
+        // Controllo dello stato della simulazione
+        if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
+            LOG_ERROR("TERMINALE", "Impossibile leggere dalla memoria condivisa dello stato della simulazione!");
+            return 0;
+        }
+
+        // Condizione di uscita
+        if(stato_simulazione != SIM_STATUS_OPEN) {
+            break;
+        }
+
+        SIPRequest request;
+        SIPResponse response;
+
+        // Attesa del prossima richiesta
+        if(mqueue_receive(id_mqueue_risorsa, -SIP_TYP_PROC_WAIT, &request, sizeof(request)) != MQUEUE_SUCCESS) {
+            LOG_ERROR("TERMINALE", "Impossibile ricevere messaggi dalla coda controllo %s!", label);
+            return 0;
+        }
+
+        // Controllo se il responsabile ha fermato il TERMINALE
+        if(request.type == SIP_TYP_INT_SRVC) {
+            break;
+        }
+
+        // Lavoro del terminale dei tavoli
+        if(strequals(label, TERM_LABEL_TABLES)) {
+            // Blocco il terminale finche' non si libera un tavolo per l'utente
+            // Nel caso venga chiusa la mensa l'utente viene congedati prima
+            sem_lock(id_sem_risorsa, 0);
+        }
+
+        // Costruzione risposta per l'utente
+        response.type = request.client;
+        response.server = getpid();
+        response.status_code = SIP_CODE_AVAILABLE;
+        response.time_served = time_ns();
+
+        // Invio risposta
+        if(mqueue_send(id_mqueue_risorsa, response.type, &response, sizeof(response)) != MQUEUE_SUCCESS) {
+            LOG_ERROR("TERMINALE", "Impossibile inviare messaggi nella coda controllo %s!", label);
+            return 0;
+        }
+
+        // Lavoro del terminale della timbratrice
+        if(strequals(label, TERM_LABEL_TICKET)) {
+            // Simulazione tempo di validazione del biglietto
+            sleep_ns((uint64_t)par_aux.avg_srvc_ticket * par_aux.n_nano_secs / 60ULL);
+            // Rilascio dell'utente
+            sem_release(id_sem_risorsa, 0);
+        }
+    }
 }
 
 int main(int argc, char *argv[]) {
@@ -86,75 +183,52 @@ int main(int argc, char *argv[]) {
     // Impostazione seme numeri casuali
     srand(time(NULL) ^ getpid());
 
+    // Acquisizione dei parametri della riga di comando
     if(argc != ARG_COUNT_TERMINALE) {
         LOG_ERROR("TERMINALE", "Numero di argomenti errato! SINOSSI: %s <file_chiave> <label>", argv[0]);
         exit(EXIT_FAILURE);
     }
 
     ftok_file_path = argv[1];
+    label = argv[2];
 
-    if(!load_ipc_resources(argv[2])) {
+    // Caricamenti risorse IPC
+    if(!load_ipc_resources()) {
         exit(EXIT_FAILURE);
     }
 
+    // Segnalazione al responsabile dell'avvenuta inizializzazione
     if(sem_lock(id_sem_ctrl_terminali, 0) != SEM_SUCCESS) {
         LOG_ERROR("TERMINALE", "Impossibile decrementare il semaforo controllo dei TERMINALI!");
         exit(EXIT_FAILURE);
     }
 
-    LOG_TER(id_sem_stdout, "TERMINALE ID %d %s ONLINE!", getpid(), argv[2]);
+    LOG_TER(id_sem_stdout, "TERMINALE ID %d %s ONLINE!", getpid(), label);
+
+
 
     int stato_simulazione = SIM_STATUS_INIT_RESPONSABILE;
     while(stato_simulazione != SIM_STATUS_END_SIM) {
+        // Attesa del prossimo stato della simulazione
         if(sem_lock(id_sem_sim_status, IDX_SEGNALA_TERMINALI) != SEM_SUCCESS) {
             LOG_ERROR("TERMINALE", "Impossibile bloccare il semaforo dello stato della simulazione!");
             termina_processo();
         }
 
-        // Lettura valore stato memoria condivisa
+        // Lettura valore dello stato
         if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
             LOG_ERROR("UTENTE", "Impossibile leggere dalla memoria condivisa dello stato della simulazione!");
             termina_processo();
         }
 
+        // Macchina a stati del terminale
         switch(stato_simulazione) {
             case SIM_STATUS_START_DAY:
                 break;
 
             case SIM_STATUS_OPEN:
-                for(;;) {
-                    // Lettura valore stato memoria condivisa
-                    if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
-                        LOG_ERROR("UTENTE", "Impossibile leggere dalla memoria condivisa dello stato della simulazione!");
-                        termina_processo();
-                    }
-
-                    if(stato_simulazione != SIM_STATUS_OPEN) {
-                        break;
-                    }
-
-                    SIPRequest request;
-                    SIPResponse response;
-
-                    mqueue_receive(id_mqueue_risorsa, -SIP_TYP_PROC_WAIT, &request, sizeof(request));
-
-                    if(request.type == SIP_TYP_INT_SRVC) {
-                        break;
-                    }
-
-                    response.type = request.client;
-                    response.server = getpid();
-                    response.status_code = SIP_CODE_AVAILABLE;
-                    response.time_served = time_ns();
-
-                    mqueue_send(id_mqueue_risorsa, response.type, &response, sizeof(response));
-
-                    if(strequals(argv[2], TERM_LABEL_TICKET)) {
-                        sleep_ns(60);
-                        sem_release(id_sem_risorsa, 0);
-                    } else if(strequals(argv[2], TERM_LABEL_TABLES)) {
-                        sem_lock(id_sem_risorsa, 0);
-                    }
+                if(!esegui_task_terminale()) {
+                    termina_processo();
                 }
                 break;
 
@@ -169,12 +243,13 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    // Avviso il responsabile della corretta terminazione
     if(sem_lock(id_sem_ctrl_terminali, 0) != SEM_SUCCESS) {
         LOG_ERROR("TERMINALE", "Impossibile decrementare il semaforo controllo dei TERMINALI!");
         exit(EXIT_FAILURE);
     }
 
-    LOG_TER(id_sem_stdout, "TERMINALE ID %d %s OFFLINE!", getpid(), argv[2]);
+    LOG_TER(id_sem_stdout, "TERMINALE ID %d %s OFFLINE!", getpid(), label);
 
     return EXIT_SUCCESS;
 }

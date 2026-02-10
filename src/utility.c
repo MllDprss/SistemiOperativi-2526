@@ -29,6 +29,7 @@ void LOG_RSP(int id_sem, const char *fmt, ...) {
 
     va_start(args, fmt);
     vprintf(fmt, args);
+    fflush(stdout);
     va_end(args);
 
     printf(LOG_COLOR_END "\n");
@@ -49,6 +50,7 @@ void LOG_OPR(int id_sem, const char *fmt, ...) {
 
     va_start(args, fmt);
     vprintf(fmt, args);
+    fflush(stdout);
     va_end(args);
 
     printf(LOG_COLOR_END "\n");
@@ -67,6 +69,7 @@ void LOG_USR(int id_sem, const char *fmt, ...) {
 
     va_start(args, fmt);
     vprintf(fmt, args);
+    fflush(stdout);
     va_end(args);
 
     printf(LOG_COLOR_END "\n");
@@ -85,6 +88,7 @@ void LOG_TER(int id_sem, const char *fmt, ...) {
 
     va_start(args, fmt);
     vprintf(fmt, args);
+    fflush(stdout);
     va_end(args);
 
     printf(LOG_COLOR_END "\n");
@@ -103,6 +107,7 @@ void LOG_COMM_DIS(int id_sem, const char *fmt, ...) {
 
     va_start(args, fmt);
     vprintf(fmt, args);
+    fflush(stdout);
     va_end(args);
 
     printf(LOG_COLOR_END "\n");
@@ -121,6 +126,7 @@ void LOG_NEW_USRS(int id_sem, const char *fmt, ...) {
 
     va_start(args, fmt);
     vprintf(fmt, args);
+    fflush(stdout);
     va_end(args);
 
     printf(LOG_COLOR_END "\n");

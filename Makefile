@@ -4,7 +4,7 @@ DB=gdb
 ARCH=64
 
 #-Werror
-CFLAGS=-m$(ARCH) -Wall -Wvla -Wextra -funsigned-char -I$(INCLUDE_DIR) #-DLOG_COLOR
+CFLAGS=-m$(ARCH) -Wall -Wvla -Wextra -funsigned-char -I$(INCLUDE_DIR) -DLOG_COLOR
 DEBUG_FLAGS=-g$(DB) -DDEBUG -fsanitize=address
 RELEASE_FLAGS=-O2 -DNDEBUG
 
@@ -61,7 +61,8 @@ timeout: all
 	$(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_TIMEOUT) $(MENU_FILE)
 
 $(DB):
-	$(DB) --args $(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_FILE) $(MENU_FILE)
+# $(DB) --args $(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_FILE) $(MENU_FILE)
+	lldb $(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_FILE) $(MENU_FILE)
 
 status:
 	ipcs
