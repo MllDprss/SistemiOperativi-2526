@@ -13,7 +13,7 @@
 // Numero minimo di nanosecondi in un minuto di simulazione
 #define MIN_N_NANO_SECS 60
 // Numero massimo di nanosecondi in un minuto di simulazione (tempi non fattibili oltre la soglia)
-#define MAX_N_NANO_SECS 1000000000
+#define MAX_N_NANO_SECS 60000000000
 // Percentuale UTENTI con ticket (80%)
 #define PRECENT_USR_W_TICKET .8
 
@@ -39,7 +39,7 @@
 // --- GLOBALI ---
 // Parametri della simulazione
 int SIM_DURATION = -1;
-int N_NANO_SECS = -1;
+int64_t N_NANO_SECS = -1;
 int OVERLOAD_THRESHOLD = -1;
 
 int MAX_USERS_PER_GROUP = -1;
@@ -239,9 +239,13 @@ int recupero_dati(FILE *file){
                 return 0;
             }
         } else if(strequals(parameter, "N_NANO_SECS")) {
-            if(!set_parametro_int(&N_NANO_SECS, (int)value, parameter, &parameter_count)) {
+            if(N_NANO_SECS != -1) {
+                LOG_ERROR("RESPONSABILE MENSA", "Parametro <%s> già inizializzato!", parameter);
                 return 0;
             }
+
+            N_NANO_SECS = (int64_t)value;
+            parameter_count++;
         } else if(strequals(parameter, "OVERLOAD_THRESHOLD")) {
             if(!set_parametro_int(&OVERLOAD_THRESHOLD, (int)value, parameter, &parameter_count)) {
                 return 0;
@@ -629,7 +633,7 @@ int inizializza_risorse_ipc(void) {
     shmem_write(&stazioni, &shmem_stazioni);
 
     shmem_create(1, sizeof(AuxParams), ftok_file_path, KEY_SHMEM_PARAMETRI_AUSILIARI, &shmem_par_aux);
-    AuxParams aux = {.n_nano_secs = (uint64_t)N_NANO_SECS, .nof_pause = NOF_PAUSE, .nof_table_seats = NOF_TABLE_SEATS};
+    AuxParams aux = {.n_nano_secs = (uint64_t)N_NANO_SECS, .nof_pause = NOF_PAUSE};
     shmem_write(&aux, &shmem_par_aux);
 
     shmem_create(1, sizeof(int), ftok_file_path, KEY_SHMEM_SIM_STATUS, &shmem_sim_status);
@@ -1466,7 +1470,7 @@ int main(int argc, char *argv[]) {
     }
 
     // -- INIZIO SIMULAZIONE --
-    LOG_RSP(id_sem_stdout, "Inizio simulazione!");
+    LOG_RSP(id_sem_stdout, "Inizio simulazione (1h di simulazione = %.0lfs)!", 60LL * N_NANO_SECS / 1e9);
 
     assegnazioni = (TipoStazione *)malloc(NOF_WORKERS * sizeof(TipoStazione));
     if(!assegnazioni) {

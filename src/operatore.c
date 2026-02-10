@@ -386,6 +386,16 @@ retcode_t decisione_pausa(void) {
         return RET_NO_PAUSE;
     }
 
+    // Controllo stato simulazione
+    switch(controlla_stato_simulazione()) {
+        case RET_SUCCESS:
+            break;
+        case RET_INTERR:
+            return RET_NO_PAUSE;
+        default:
+            return RET_GENERIC_ERR;
+    }
+
     // Controllo numero massimo di pause
     if(count_pause >= par_aux.nof_pause) {
         LOG_OPR(id_sem_stdout, "Ho già fatto %d pause oggi, non ne posso fare altre!", count_pause);
@@ -551,11 +561,13 @@ int esegui_end_day_task(void) {
     if(posto_assegnato != -1) {
         if(sem_release(id_sem_seats_operatori[stazione_assegnata], posto_assegnato) != SEM_SUCCESS) {
             LOG_ERROR("OPERATORE", "Impossibile rilasciare il semaforo controllo postazioni OPERATORE stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-            termina_processo();
+            return 0;
         }
     }
 
     LOG_OPR(id_sem_stdout, "Torno a casa!");
+
+    return 1;
 }
 
 int main(int argc, char *argv[]) {

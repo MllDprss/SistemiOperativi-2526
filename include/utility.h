@@ -282,7 +282,6 @@ typedef struct OSPResponse {
 // --- GESTIONE PARAMETRI AUSILIARI ---
 typedef struct AuxParams {
     uint64_t n_nano_secs;
-    int nof_table_seats;
     int nof_pause;
 } AuxParams;
 
