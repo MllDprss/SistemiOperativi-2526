@@ -24,6 +24,7 @@ static int flag_ticket = 0;
 static AuxParams par_aux;
 
 static Statistiche stat;
+static uint64_t tempo_attesa_tot = 0;
 
 // --- RISORSE IPC ---
 // Segmenti di memoria condivisa
@@ -203,12 +204,118 @@ retcode_t controlla_stato_simulazione(void) {
     return RET_SUCCESS;
 }
 
+// Aggiorna le statistiche
+int aggiorna_statistiche(CampoStat campo, void *valore, TipoStazione stazione) {
+    if(shmem_read_lock(&stat, &shmem_statistiche) != SHM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile leggere la memoria delle statistiche!");
+        return 0;
+    }
+
+    double t;
+
+    switch(campo) {
+        case STAT_UTENTI_SERVITI:
+            stat.num_utenti_serviti_day++;
+            break;
+        case STAT_UTENTI_NON_SERVITI:
+            stat.num_utenti_non_serviti_day++;
+            break;
+        case STAT_UTENTI_RINUNCIA:
+            stat.num_utenti_rinuncia_day++;
+            break;
+        case STAT_TEMPO_MEDIO_STAZIONI:
+            double *tempo_tot, *tempo_day;
+            int *campioni_tot, *campioni_day;
+
+            switch(stazione) {
+                case TS_PRIMI:
+                    tempo_tot = &stat.tempo_medio_primi_tot;
+                    tempo_day = &stat.tempo_medio_primi_day;
+                    campioni_tot = &stat.campioni_primi_tot;
+                    campioni_day = &stat.campioni_primi_day;
+                    break;
+                case TS_SECONDI:
+                    tempo_tot = &stat.tempo_medio_secondi_tot;
+                    tempo_day = &stat.tempo_medio_secondi_day;
+                    campioni_tot = &stat.campioni_secondi_tot;
+                    campioni_day = &stat.campioni_secondi_day;
+                    break;
+                case TS_CAFFE:
+                    tempo_tot = &stat.tempo_medio_caffe_tot;
+                    tempo_day = &stat.tempo_medio_caffe_day;
+                    campioni_tot = &stat.campioni_caffe_tot;
+                    campioni_day = &stat.campioni_caffe_day;
+                    break;
+                case TS_CASSA:
+                    tempo_tot = &stat.tempo_medio_cassa_tot;
+                    tempo_day = &stat.tempo_medio_cassa_day;
+                    campioni_tot = &stat.campioni_cassa_tot;
+                    campioni_day = &stat.campioni_cassa_day;
+                    break;
+                default:
+                    return 0;
+            }
+
+            t = (double)(*(uint64_t *)valore) / par_aux.n_nano_secs;
+
+            // Accumula sia per totali che per giornalieri
+            (*tempo_tot) += t;
+            (*tempo_day) += t;
+            (*campioni_tot)++;
+            (*campioni_day)++;
+
+            stat.tempo_medio_complessivo_tot += t;
+            stat.tempo_medio_complessivo_day += t;
+            stat.campioni_compl_tot++;
+            stat.campioni_compl_day++;
+            break;
+        case STAT_TEMPO_MEDIO_TIMBRATRICE:
+            t = (double)(*(uint64_t *)valore) / par_aux.n_nano_secs;
+
+            // Accumula sia per totali che per giornalieri
+            stat.tempo_medio_timbratrice_tot += t;
+            stat.tempo_medio_timbratrice_day += t;
+            stat.campioni_timbr_tot++;
+            stat.campioni_timbr_day++;
+
+            stat.tempo_medio_complessivo_tot += t;
+            stat.tempo_medio_complessivo_day += t;
+            stat.campioni_compl_tot++;
+            stat.campioni_compl_day++;
+            break;
+        case STAT_TEMPO_MEDIO_TAVOLI:
+            t = (double)(*(uint64_t *)valore) / par_aux.n_nano_secs;
+
+            // Accumula sia per totali che per giornalieri
+            stat.tempo_medio_tavoli_tot += t;
+            stat.tempo_medio_tavoli_day += t;
+            stat.campioni_tavoli_tot++;
+            stat.campioni_tavoli_day++;
+
+            stat.tempo_medio_complessivo_tot += t;
+            stat.tempo_medio_complessivo_day += t;
+            stat.campioni_compl_tot++;
+            stat.campioni_compl_day++;
+            break;
+        default:
+            return 0;
+    }
+
+    if(shmem_write_release(&stat, &shmem_statistiche) != SHM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Impossibile scrivere nella memoria delle statistiche!");
+        return 0;
+    }
+
+    return 1;
+}
+
 // Permette all'UTENTE di mettersi in coda alla timbratrice
 retcode_t validazione_biglietto(void) {
     // Costruzione della richiesta
     SIPRequest request = {
         .type = SIP_TYP_PROC_WAIT,
         .client = getpid(),
+        .time_enqueue = time_ns(),
         .payload = 0
     };
     SIPResponse response;
@@ -234,6 +341,12 @@ retcode_t validazione_biglietto(void) {
     // Attesa della risposta
     if(mqueue_receive(id_mqueue_ticket_utenti, getpid(), &response, sizeof(response)) != MQUEUE_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile ricevere messaggi dalla coda della timbratrice!");
+        return RET_GENERIC_ERR;
+    }
+
+    // Calcolo del tempo di attesa e aggiornamento statistiche
+    uint64_t elapsed = response.time_served - request.time_enqueue;
+    if(!aggiorna_statistiche(STAT_TEMPO_MEDIO_TIMBRATRICE, &elapsed, TS_NESSUNA)) {
         return RET_GENERIC_ERR;
     }
 
@@ -356,6 +469,7 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
     SIPRequest request = {
         .type = *retry_sem_idx == -1 ? SIP_TYP_PROC_WAIT : SIP_TYP_PROC_RETR,
         .client = getpid(),
+        .time_enqueue = time_ns(),
         .payload = 0 // Lasciare a 0
     };
     SIPResponse response;
@@ -374,8 +488,6 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
     } else {
         request.payload = menu_scelto[stazione];
     }
-
-    //DEBUG clock_gettime(CLOCK_REALTIME, &request.tempo_arrivo);
 
     // Invio della richiesta
     if(mqueue_send(id_mqueue_srvc_utenti[stazione], request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
@@ -408,6 +520,12 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
     // Attesa della risposta
     if(mqueue_receive(id_mqueue_srvc_utenti[stazione], getpid(), &response, sizeof(response)) != MQUEUE_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile ricevere messaggi dalla coda servizio UTENTI stazione %s!", STAZIONE_TO_STR(stazione));
+        return RET_GENERIC_ERR;
+    }
+
+    // Calcolo del tempo di attesa e aggiornamento statistiche
+    uint64_t elapsed = response.time_served - request.time_enqueue;
+    if(!aggiorna_statistiche(STAT_TEMPO_MEDIO_STAZIONI, &elapsed, stazione)) {
         return RET_GENERIC_ERR;
     }
 
@@ -473,6 +591,7 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
     SIPRequest request = {
         .type = SIP_TYP_PROC_WAIT,
         .client = getpid(),
+        .time_enqueue = time_ns(),
         .payload = 0
     };
     SIPResponse response;
@@ -501,7 +620,13 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
         return RET_GENERIC_ERR;
     }
 
-    // Controllo se il responsabile congeda l'UTENTE
+    // Calcolo del tempo di attesa e aggiornamento statistiche
+    uint64_t elapsed = response.time_served - request.time_enqueue;
+    if(!aggiorna_statistiche(STAT_TEMPO_MEDIO_TAVOLI, &elapsed, TS_NESSUNA)) {
+        return RET_GENERIC_ERR;
+    }
+
+    // Controllo se il RESPONSABILE congeda l'UTENTE
     if(response.status_code == SIP_CODE_STOP_WAIT) {
         LOG_USR(id_sem_stdout, "Ero in coda per sedermi ai tavoli ma la mensa è stata chiusa!");
         return RET_INTERR;
@@ -642,14 +767,23 @@ int esegui_task_utente(void) {
     }
 
     if(!utente_servito) {
+        if(!aggiorna_statistiche(STAT_UTENTI_NON_SERVITI, NULL, TS_NESSUNA)) {
+            return 0;
+        }
         return 1;
     }
 
     switch(trova_posto_tavolo(menu_scelto)) {
         case RET_SUCCESS:
+            if(!aggiorna_statistiche(STAT_UTENTI_SERVITI, NULL, TS_NESSUNA)) {
+                return 0;
+            }
             break;
         case RET_INTERR:
             // L'UTENTE non ha trovato posti prima della chiusura e rinuncia al pasto
+            if(!aggiorna_statistiche(STAT_UTENTI_RINUNCIA, NULL, TS_NESSUNA)) {
+                return 0;
+            }
             break;
         default:
             return 0;
@@ -736,6 +870,7 @@ int main(int argc, char *argv[]) {
                     break;
                 }
 
+                tempo_attesa_tot = 0;
                 utente_processato = 1;
                 reset_arraylist();
 

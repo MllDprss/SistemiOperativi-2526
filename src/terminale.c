@@ -12,7 +12,8 @@ AuxParams par_aux;
 
 // --- RISORSE IPC ---
 // Segmenti di memoria condivisa
-shmem_seg shmem_sim_status = EMPTY_SHMEM_SEG;
+shmem_seg shmem_sim_status  = EMPTY_SHMEM_SEG;
+shmem_seg shmem_par_aux     = EMPTY_SHMEM_SEG;
 
 // Id dei semafori
 int id_sem_stdout         = -1;
@@ -49,6 +50,8 @@ void signal_handler(int sig) {
 // Carica le risorse IPC utili al processo OPERATORE
 int load_ipc_resources(const char *label) {
     shmem_get_ro(ftok_file_path, KEY_SHMEM_SIM_STATUS, &shmem_sim_status);
+    shmem_get_ro(ftok_file_path, KEY_SHMEM_PARAMETRI_AUSILIARI, &shmem_par_aux);
+    shmem_read(&par_aux, &shmem_par_aux);
 
     id_sem_stdout = sem_get(ftok_file_path, KEY_SEM_STDOUT);
     id_sem_sim_status = sem_get(ftok_file_path, KEY_SEM_SIM_STATUS);
@@ -142,6 +145,7 @@ int main(int argc, char *argv[]) {
                     response.type = request.client;
                     response.server = getpid();
                     response.status_code = SIP_CODE_AVAILABLE;
+                    response.time_served = time_ns();
 
                     mqueue_send(id_mqueue_risorsa, response.type, &response, sizeof(response));
 

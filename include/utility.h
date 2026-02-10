@@ -184,6 +184,7 @@ typedef struct MCPResponse {
 typedef struct SIPRequest {
     long type;
     pid_t client;
+    uint64_t time_enqueue;
     int64_t payload;
 } SIPRequest;
 
@@ -192,6 +193,7 @@ typedef struct SIPResponse {
     long type;
     pid_t server;
     int64_t status_code;
+    uint64_t time_served;
     int i_sem;    // Usato solo in PRIMI, SECONDI, CAFFÈ, CASSA
     double price; // Usato solo in CASSA
 } SIPResponse;
@@ -304,80 +306,111 @@ int get_clock_hours(const SimClock *clock);
 
 
 // --- UTILITÀ STATISTICHE ---
+// Enum per filtrare i campi
+typedef enum {
+    STAT_UTENTI_SERVITI,
+    STAT_UTENTI_NON_SERVITI,
+    STAT_UTENTI_RINUNCIA,
+    STAT_NUM_PIATTI_SERVITI,
+    STAT_NUM_PIATTI_AVANZATI,
+    STAT_TEMPO_MEDIO_STAZIONI,
+    STAT_TEMPO_MEDIO_TIMBRATRICE,
+    STAT_TEMPO_MEDIO_TAVOLI,
+    STAT_NUM_OPERATORI_ATTIVI,
+    STAT_NUM_PAUSE,
+    STAT_RICAVO,
+} CampoStat;
+
 // Struct delle statistiche
 typedef struct {
-
-    // --- UTENTI ---
+    /* ===== UTENTI ===== */
+    // Totali simulazione
     int num_utenti_serviti_tot;     // Hanno ricevuto primo, secondo (1 o entrambi) e hanno mangiato
     int num_utenti_non_serviti_tot; // Non hanno ricevuto ne primo ne secondo
     int num_utenti_rinuncia_tot;    // Sono stati serviti ma non hanno mangiato
-    
+
+    // Giornalieri
     int num_utenti_serviti_day;
     int num_utenti_non_serviti_day;
     int num_utenti_rinuncia_day;
 
-    int num_utenti_serviti_avg_day;
-    int num_utenti_non_serviti_avg_day;
-    int num_utenti_rinuncia_avg_day;
+    /* ===== PIATTI SERVITI ===== */
+    // Totali simulazione
+    int num_piatti_serviti_tot;
+    int num_primi_serviti_tot;
+    int num_secondi_serviti_tot;
+    int num_caffe_serviti_tot;
 
-    // --- OPERATORI E PAUSE ---
-    int num_operatori_attivi_tot;   // Numero di operatori che hanno lavorato almeno una volta
+    // Giornalieri
+    int num_piatti_serviti_day;
+    int num_primi_serviti_day;
+    int num_secondi_serviti_day;
+    int num_caffe_serviti_day;
+
+    /* ===== PIATTI AVANZATI ===== */
+    // Totali simulazione
+    int num_piatti_avanzati_tot;
+    int num_primi_avanzati_tot;
+    int num_secondi_avanzati_tot;
+    int num_caffe_avanzati_tot;
+
+    // Giornalieri
+    int num_piatti_avanzati_day;
+    int num_primi_avanzati_day;
+    int num_secondi_avanzati_day;
+    int num_caffe_avanzati_day;
+
+    /* ===== TEMPI MEDI DI ATTESA ===== */
+    // Somme totali (per calcolare media finale)
+    double tempo_medio_complessivo_tot;
+    double tempo_medio_timbratrice_tot;
+    double tempo_medio_primi_tot;
+    double tempo_medio_secondi_tot;
+    double tempo_medio_caffe_tot;
+    double tempo_medio_cassa_tot;
+    double tempo_medio_tavoli_tot;
+
+    // Campioni totali
+    int campioni_compl_tot;
+    int campioni_timbr_tot;
+    int campioni_primi_tot;
+    int campioni_secondi_tot;
+    int campioni_caffe_tot;
+    int campioni_cassa_tot;
+    int campioni_tavoli_tot;
+
+    // Somme giornaliere (per calcolare media giornaliera)
+    double tempo_medio_complessivo_day;
+    double tempo_medio_timbratrice_day;
+    double tempo_medio_primi_day;
+    double tempo_medio_secondi_day;
+    double tempo_medio_caffe_day;
+    double tempo_medio_cassa_day;
+    double tempo_medio_tavoli_day;
+
+    // Campioni giornalieri
+    int campioni_compl_day;
+    int campioni_timbr_day;
+    int campioni_primi_day;
+    int campioni_secondi_day;
+    int campioni_caffe_day;
+    int campioni_cassa_day;
+    int campioni_tavoli_day;
+
+    /* ===== OPERATORI ===== */
+    // Totali simulazione
+    int num_operatori_attivi_tot;
     int num_pause_tot;
 
+    // Giornalieri
     int num_operatori_attivi_day;
     int num_pause_day;
 
-    // --- PIATTI DISTRIBUITI ---
-    int num_piatti_tot;
-    int num_primi_piatti_tot;
-    int num_secondi_piatti_tot;
-    int num_dolci_tot;
+    /* ===== RICAVI ===== */
+    double ricavo_tot;
+    double ricavo_day;
 
-    int num_piatti_day;
-    int num_primi_piatti_day;
-    int num_secondi_piatti_day;
-    int num_dolci_day;
-
-    // Medie
-    int num_piatti_avg_day;
-    int num_primi_piatti_avg_day;
-    int num_secondi_piatti_avg_day;
-    int num_dolci_avg_day;
-
-    // --- PIATTI AVANZATI ---
-    int num_piatti_avanzati_tot;
-    int num_primi_piatti_avanzati_tot;
-    int num_secondi_piatti_avanzati_tot;
-    int num_dolci_avanzati_tot;
-
-    int num_piatti_avanzati_day;
-    int num_primi_piatti_avanzati_day;
-    int num_secondi_piatti_avanzati_day;
-    int num_dolci_avanzati_day;
-
-    // Medie
-    int num_piatti_avanzati_avg_day;
-    int num_primi_piatti_avanzati_avg_day;
-    int num_secondi_piatti_avanzati_avg_day;
-    int num_dolci_avanzati_avg_day;
-
-    // --- TEMPI DI ATTESA ---
-    
-    // Accumulatori Totali
-    double tempo_attesa_totale;
-    double tempo_attesa_primi_totale;
-    double tempo_attesa_secondi_totale;
-    double tempo_attesa_dolci_totale;
-    double tempo_attesa_cassa_totale;
-
-    // Accumulatori Giornalieri
-    double tempo_attesa_day;
-    double tempo_attesa_primi_day;
-    double tempo_attesa_secondi_day;
-    double tempo_attesa_dolci_day;
-    double tempo_attesa_cassa_day;
-
-    // Contatori Servizi
+    /*// Contatori Servizi
     // Totali
     int num_servizi_primi_tot;
     int num_servizi_secondi_tot;
@@ -387,29 +420,16 @@ typedef struct {
     int num_servizi_primi_day;
     int num_servizi_secondi_day;
     int num_servizi_dolci_day;
-    int num_servizi_cassa_day;
-
-    // Medie Calcolate
-    // Totali
-    double tempo_attesa_medio_tot;
-    double tempo_attesa_medio_primi_tot;
-    double tempo_attesa_medio_secondi_tot;
-    double tempo_attesa_medio_dolci_tot;
-    // Giornalieri
-    double tempo_attesa_medio_avg_day;
-    double tempo_attesa_medio_primi_avg_day;
-    double tempo_attesa_medio_secondi_avg_day;
-    double tempo_attesa_medio_dolci_avg_day;
-
-    // --- INCASSO ---
-    double incasso_day;
-    double incasso_tot;
-    double incasso_day_avg;
-
+    int num_servizi_cassa_day;*/
 } Statistiche;
 
 // Funzioni che operano sulle statistiche
-void inizializzazione_statistiche(Statistiche *stats);
+void stampa_statistiche_giornaliere(FILE *stream, Statistiche *stat, int day);
+void stampa_statistiche_totali(FILE *stream, Statistiche *stat, int days);
+void aggiorna_statistiche_totali(Statistiche *stat);
+
+// Funzioni che operano sulle statistiche
+/*void inizializzazione_statistiche(Statistiche *stats);
 void aggiornamento_statistiche(Statistiche *stat);
 void azzeramento_statistiche_giornaliere(Statistiche *stat);
 void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno);
@@ -424,7 +444,7 @@ void salva_statistiche_finali_txt(const char *filename, const Statistiche *stat,
 // Creazione file .csv delle statistiche
 void inizializza_file_output_csv(const char *filename);
 void salva_statistiche_giornaliere_csv(const char *filename, const Statistiche *stat, int giorno);
-void salva_statistiche_finali_csv(const char *filename, const Statistiche *stat, int giorni_totali);
+void salva_statistiche_finali_csv(const char *filename, const Statistiche *stat, int giorni_totali);*/
 
 
 
@@ -438,6 +458,9 @@ int genera_valore_intervallo(int val, int percent);
 
 // Funzione per semplificare lo sleep in nanosecondi
 void sleep_ns(uint64_t ns);
+
+// Funzione equivalente a time(NULL) ma con precisione al nanosecondo
+uint64_t time_ns(void);
 
 // Funzione per semplificare gestione dei segnali
 void handle_signal(int sig, void (*handler)(int));

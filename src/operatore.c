@@ -8,19 +8,19 @@
 #include <ipc/message_queue.h>
 
 // --- GLOBALI ---
-char *ftok_file_path = NULL;
+static char *ftok_file_path = NULL;
 
-Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
+static Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 
-int indice_assegnazione = -1;
-TipoStazione stazione_assegnata = TS_NESSUNA;
-int posto_assegnato = -1;
+static int indice_assegnazione = -1;
+static TipoStazione stazione_assegnata = TS_NESSUNA;
+static int posto_assegnato = -1;
 
-int count_pause = 0;
+static AuxParams par_aux;
 
-AuxParams par_aux;
-
-Statistiche stat;
+static Statistiche stat;
+static int count_pause = 0;
+static int operatore_conteggiato = 0;
 
 // --- RISORSE IPC ---
 // Segmenti di memoria condivisa
@@ -186,6 +186,89 @@ retcode_t controlla_stato_simulazione(void) {
     return RET_SUCCESS;
 }
 
+// Aggiorna le statistiche
+int aggiorna_statistiche(CampoStat campo, void *valore) {
+    if(shmem_read_lock(&stat, &shmem_statistiche) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile leggere la memoria delle statistiche!");
+        return 0;
+    }
+
+    if(campo == STAT_NUM_PIATTI_SERVITI) {
+        switch(stazione_assegnata) {
+            case TS_PRIMI:
+                stat.num_piatti_serviti_day++;
+                stat.num_primi_serviti_day++;
+                break;
+            case TS_SECONDI:
+                stat.num_piatti_serviti_day++;
+                stat.num_secondi_serviti_day++;
+                break;
+            case TS_CAFFE:
+                stat.num_piatti_serviti_day++;
+                stat.num_caffe_serviti_day++;
+                break;
+            default:
+                break;
+        }
+    } else if(campo == STAT_NUM_PIATTI_AVANZATI) {
+        if(shmem_read_lock(&stazioni, &shmem_stazioni) != SHM_SUCCESS) {
+            LOG_ERROR("OPERATORE", "Impossibile leggere la memoria delle stazioni!");
+            return 0;
+        }
+
+        switch(stazione_assegnata) {
+            case TS_PRIMI:
+                if(stat.num_primi_avanzati_day > 0) {
+                    break;
+                }
+
+                for(int qt = 0; qt < stazioni[TS_PRIMI].num_piatti; qt++) {
+                    stat.num_primi_avanzati_day += stazioni[TS_PRIMI].quant[qt];
+                }
+                stat.num_piatti_avanzati_day += stat.num_primi_avanzati_day;
+                break;
+            case TS_SECONDI:
+                if(stat.num_secondi_avanzati_day > 0) {
+                    break;
+                }
+
+                for(int qt = 0; qt < stazioni[TS_SECONDI].num_piatti; qt++) {
+                    stat.num_secondi_avanzati_day += stazioni[TS_SECONDI].quant[qt];
+                }
+                stat.num_piatti_avanzati_day += stat.num_secondi_avanzati_day;
+                break;
+            case TS_CAFFE:
+                stat.num_caffe_avanzati_day = QT_INFINITA_PIATTI; // Sono infiniti da traccia
+                break;
+            default:
+                return 0;
+        }
+
+        if(shmem_write_release(&stazioni, &shmem_stazioni) != SHM_SUCCESS) {
+            LOG_ERROR("OPERATORE", "Impossibile scrivere nella memoria delle stazioni!");
+            return 0;
+        }
+    } else if(campo == STAT_NUM_OPERATORI_ATTIVI) {
+        if(operatore_conteggiato == 0) {
+            stat.num_operatori_attivi_day++;
+            operatore_conteggiato = 1;
+        }
+    } else if(campo == STAT_NUM_PAUSE) {
+        stat.num_pause_day++;
+    } else if(campo == STAT_RICAVO) {
+        stat.ricavo_day += *(double *)valore;
+    } else {
+        return 0;
+    }
+
+    if(shmem_write_release(&stat, &shmem_statistiche) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Impossibile scrivere nella memoria delle statistiche!");
+        return 0;
+    }
+
+    return 1;
+}
+
 // Consente al processo OPERATORE di cercare una postazione di lavoro a inizio giornata
 int cerca_posto_lavoro(void) {
     posto_assegnato = -1;
@@ -206,6 +289,10 @@ int cerca_posto_lavoro(void) {
     }
 
     if(posto_assegnato != -1) {
+        if(!aggiorna_statistiche(STAT_NUM_OPERATORI_ATTIVI, NULL)) {
+            return 0;
+        }
+
         LOG_OPR(id_sem_stdout, "Ho preso posizione alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
     } else {
         LOG_OPR(id_sem_stdout, "Tutte le postazioni alla stazione %s sono occupate, mi metto in attesa!", STAZIONE_TO_STR(stazione_assegnata));
@@ -241,8 +328,7 @@ retcode_t attendi_turno_di_lavoro(void) {
         return RET_INTERR;
     }
 
-    LOG_OPR(id_sem_stdout, "Si è liberato un posto alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
-
+    
     // L'OPERATORE occupa il posto
     if(sem_lock(id_sem_seats_operatori[stazione_assegnata], message.payload) != SEM_SUCCESS) {
         LOG_ERROR("OPERATORE", "Impossibile bloccare il semaforo controllo postazioni OPERATORI stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
@@ -250,6 +336,12 @@ retcode_t attendi_turno_di_lavoro(void) {
     }
 
     posto_assegnato = message.payload;
+
+    if(!aggiorna_statistiche(STAT_NUM_OPERATORI_ATTIVI, NULL)) {
+        return RET_GENERIC_ERR;
+    }
+
+    LOG_OPR(id_sem_stdout, "Si è liberato un posto alla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
 
     return RET_SUCCESS;
 }
@@ -318,6 +410,7 @@ retcode_t process_request(void) {
         .type = request.client,
         .server = getpid(),
         .status_code = SIP_CODE_AVAILABLE,
+        .time_served = time_ns(),
         .i_sem = posto_assegnato,
         .price = .0
     };
@@ -333,12 +426,22 @@ retcode_t process_request(void) {
         if(SIP_BW_IS_CHOSEN_CAT(request.payload, SIP_BW_COFFEE_CAT)) {
             response.price += stazioni[stazione_assegnata].prezzi[TS_CAFFE];
         }
+
+        // Aggiornamento statistiche
+        if(!aggiorna_statistiche(STAT_RICAVO, &response.price)) {
+            return RET_GENERIC_ERR;
+        }
     } else {
         int *quant = &stazioni[stazione_assegnata].quant[request.payload];
 
         if(*quant == QT_INFINITA_PIATTI || *quant > 0) {
             if(*quant > 0) {
                 (*quant)--;
+            }
+
+            // Aggiornamento statistiche
+            if(!aggiorna_statistiche(STAT_NUM_PIATTI_SERVITI, NULL)) {
+                return RET_GENERIC_ERR;
             }
         } else {
             response.status_code = SIP_CODE_FINISHED;
@@ -457,6 +560,10 @@ retcode_t decisione_pausa(void) {
 
     count_pause++;
 
+    if(!aggiorna_statistiche(STAT_NUM_PAUSE, NULL)) {
+        return RET_GENERIC_ERR;
+    }
+
     LOG_OPR(id_sem_stdout, "Vado in pausa dalla stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
 
     // L'OPERATORE lascia il posto di lavoro
@@ -563,6 +670,10 @@ int esegui_end_day_task(void) {
             LOG_ERROR("OPERATORE", "Impossibile rilasciare il semaforo controllo postazioni OPERATORE stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
             return 0;
         }
+    }
+
+    if(!aggiorna_statistiche(STAT_NUM_PIATTI_AVANZATI, NULL)) {
+        return 0;
     }
 
     LOG_OPR(id_sem_stdout, "Torno a casa!");

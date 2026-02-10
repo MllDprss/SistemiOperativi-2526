@@ -1085,7 +1085,7 @@ int gestione_comunicazioni_in_entrata(void) {
                 };
 
                 for(int i = 0; i < stazioni[TS_CASSA].posti_lavoro_totali; i++) {
-                    if(mqueue_send(id_mqueue_srvc_utenti[TS_CASSA], fake_sip_request.type, &fake_sip_request, sizeof(SIPRequest)) != MQUEUE_SUCCESS) {
+                    if(mqueue_send(id_mqueue_srvc_utenti[TS_CASSA], fake_sip_request.type, &fake_sip_request, sizeof(fake_sip_request)) != MQUEUE_SUCCESS) {
                         LOG_ERROR("RESPONSABILE MENSA", "Impossibile inviare messaggi nella coda servizio UTENTI della stazione CASSA!");
                         response.status_code = MCP_CODE_ERROR;
                         break;
@@ -1144,6 +1144,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
                     .type = request.client,
                     .server = getpid(),
                     .status_code = SIP_CODE_STOP_WAIT,
+                    .time_served = time_ns()
                 };
 
                 // Congedo l'UTENTE
@@ -1171,6 +1172,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
                     .type = request.client,
                     .server = getpid(),
                     .status_code = SIP_CODE_STOP_WAIT,
+                    .time_served = time_ns()
                 };
 
                 // Congedo l'UTENTE
@@ -1199,6 +1201,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
                         .type = request.client,
                         .server = getpid(),
                         .status_code = SIP_CODE_STOP_WAIT,
+                        .time_served = time_ns()
                     };
 
                     // Congedo l'UTENTE
@@ -1344,6 +1347,13 @@ int simulazione_mensa(void) {
             if(sovraccarico) {
                 break;
             }
+
+            sleep_ns(50e6);
+            shmem_read_lock(&stat, &shmem_statistiche);
+            stampa_statistiche_giornaliere(stdout, &stat, clock.day);
+            aggiorna_statistiche_totali(&stat);
+            stampa_statistiche_totali(stdout, &stat, clock.day);
+            shmem_write_release(&stat, &shmem_statistiche);
 
             set_clock_time(&clock, 23, 59);
         }
