@@ -468,7 +468,7 @@ retcode_t process_request(void) {
 
     if(response.status_code == SIP_CODE_AVAILABLE) {
         // Sleep (simulazione dell'esecuzione dell'OPERATORE)
-        uint64_t tsleep = (uint64_t)genera_valore_intervallo(stazioni[stazione_assegnata].tempo_medio_servizio, GET_PERCENT_AVG_SRVC(stazione_assegnata)) * par_aux.n_nano_secs / 60ULL;
+        uint64_t tsleep = (uint64_t)genera_valore_intervallo_percent(stazioni[stazione_assegnata].tempo_medio_servizio, GET_PERCENT_AVG_SRVC(stazione_assegnata)) * par_aux.n_nano_secs / 60ULL;
         sleep_ns(tsleep);
 
         // Rilascio il semaforo per liberare l'UTENTE
@@ -582,7 +582,7 @@ retcode_t decisione_pausa(void) {
     posto_assegnato = -1;
 
     // Simulazione tempo di pausa
-    uint64_t tempo_pausa = (uint64_t)genera_valore_intervallo(NUM_MIN_PERIODO_PAUSA, PERCENT_PERIODO_PAUSA) * par_aux.n_nano_secs;
+    uint64_t tempo_pausa = (uint64_t)genera_valore_intervallo_percent(NUM_MIN_PERIODO_PAUSA, PERCENT_PERIODO_PAUSA) * par_aux.n_nano_secs;
     sleep_ns(tempo_pausa);
 
     return RET_SUCCESS;

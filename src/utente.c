@@ -644,13 +644,13 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
 
     // Costruzione tempo di attesa proporzionale ai piatti scelti
     if(menu_scelto[TS_PRIMI] >= CODICE_PIATTO_SCELTO) {
-        min_consumazione += (uint64_t)genera_valore_intervallo(NUM_MIN_CONSUMAZIONE_PRIMO, PERCENT_CONSUMAZIONE_PASTO);
+        min_consumazione += (uint64_t)genera_valore_intervallo_percent(NUM_MIN_CONSUMAZIONE_PRIMO, PERCENT_CONSUMAZIONE_PASTO);
     }
     if(menu_scelto[TS_SECONDI] >= CODICE_PIATTO_SCELTO) {
-        min_consumazione += (uint64_t)genera_valore_intervallo(NUM_MIN_CONSUMAZIONE_SECONDO, PERCENT_CONSUMAZIONE_PASTO);
+        min_consumazione += (uint64_t)genera_valore_intervallo_percent(NUM_MIN_CONSUMAZIONE_SECONDO, PERCENT_CONSUMAZIONE_PASTO);
     }
     if(menu_scelto[TS_CAFFE] >= CODICE_PIATTO_SCELTO) {
-        min_consumazione += (uint64_t)genera_valore_intervallo(NUM_MIN_CONSUMAZIONE_CAFFE, PERCENT_CONSUMAZIONE_PASTO);
+        min_consumazione += (uint64_t)genera_valore_intervallo_percent(NUM_MIN_CONSUMAZIONE_CAFFE, PERCENT_CONSUMAZIONE_PASTO);
     }
 
     sleep_ns(min_consumazione * par_aux.n_nano_secs);

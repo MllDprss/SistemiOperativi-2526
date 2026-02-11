@@ -134,101 +134,6 @@ void LOG_NEW_USRS(int id_sem, const char *fmt, ...) {
     sem_release(id_sem, 0);
 }
 
-void set_clock_time(SimClock *clock, int hh, int mm) {
-    if(!clock) {
-        return;
-    }
-
-    if(hh < 0 || hh > 23) {
-        return;
-    }
-
-    if(mm < 0 || mm > 59) {
-        return;
-    }
-
-    uint64_t total_minutes = (uint64_t)hh * 60ULL + (uint64_t)mm;
-
-    clock->clock = total_minutes * clock->n_nano_secs;
-}
-
-// Confronta il clock corrente con un orario specifico (hh:mm)
-// Ritorna: -1 se clock < hh:mm, 0 se uguale, 1 se clock > hh:mm
-int compare_clock_time(const SimClock *clock, int hh, int mm) {
-    if(!clock) {
-        return -99;
-    }
-
-    // Converti hh:mm in nanosecondi dalla mezzanotte
-    uint64_t target_time = ((uint64_t)hh * 60ULL + (uint64_t)mm) * clock->n_nano_secs;
-
-    if(clock->clock > target_time) {
-        return 1;
-    } else if(clock->clock < target_time) {
-        return -1;
-    }
-
-    return 0;
-}
-
-// Verifica se il clock e' in un range temporale e se e' multiplo di mm minuti
-// mm: controllo multiplo di minuti (es: ogni 10 minuti)
-// shh:smm - ehh:emm: range orario di inizio e fine
-int in_range_clock_time(const SimClock *clock, int mm, int shh, int smm, int ehh, int emm) {
-    if(!clock) {
-        return 0;
-    }
-
-    // Verifica se siamo nel range orario
-    if(compare_clock_time(clock, shh, smm) < 0 || compare_clock_time(clock, ehh, emm) > 0) {
-        return 0;
-    }
-
-    if(mm == 0) {
-        return 1;
-    }
-
-    // Verifica se siamo su un multiplo di mm minuti
-    uint64_t minutes_from_midnight = clock->clock / clock->n_nano_secs;
-    return (minutes_from_midnight % (uint64_t)mm) == 0;
-}
-
-// Avanza il clock di un minuto simulato, gestendo il cambio giorno
-void step_clock_time(SimClock *clock) {
-    if(!clock) {
-        return;
-    }
-
-    // Dormi per il tempo necessario
-    sleep_ns(clock->n_nano_secs);
-
-    // Incrementa il clock di un minuto
-    clock->clock += clock->n_nano_secs;
-
-    // Gestisci il cambio giorno (24 ore = 1440 minuti)
-    uint64_t nanoseconds_per_day = 24ULL * 60ULL * clock->n_nano_secs;
-    if(clock->clock >= nanoseconds_per_day) {
-        clock->clock = clock->clock % nanoseconds_per_day;
-        clock->day++;
-    }
-}
-
-int get_clock_minutes(const SimClock *clock) {
-    if(!clock) {
-        return -1;
-    }
-
-    return (clock->clock / clock->n_nano_secs) % 60ULL;
-}
-
-int get_clock_hours(const SimClock *clock) {
-    if(!clock) {
-        return -1;
-    }
-
-    return (clock->clock / (clock->n_nano_secs * 60ULL)) % 24ULL;
-}
-
 int string_to_int(const char *s, int *i) {
     char *endptr;
 
@@ -255,12 +160,18 @@ int string_to_real(const char *s, double *d) {
     return 1;
 }
 
-int genera_valore_intervallo(int val, int percent) {
+int genera_valore_intervallo_percent(int val, int percent) {
     int valp = val + val * percent / 100.f;
     int valn = val - val * percent / 100.f;
 
     // 0 <> 32.000 % (valp + 1 - valn) = 0 <> (valp - valn) + valn = valn <> valp
-    return (rand() % (valp + 1 - valn)) + valn;
+    int x = (rand() % (valp + 1 - valn)) + valn;
+
+    if(x <= 0) {
+        x++;
+    }
+
+    return x;
 }
 
 void sleep_ns(uint64_t ns) {
@@ -298,26 +209,4 @@ void remove_crlf_from_line(char *line) {
         line[line_len - 1] = '\0';
         line_len--;
     }
-}
-
-int crea_sub_processo(const char *process, char *const *argv, pid_t *pgid) {
-    pid_t pid = fork();
-    switch(pid) {
-        case -1:
-            return 0;
-
-        case 0:
-            setpgid(pid, *pgid);
-            execve(process, argv, NULL);
-            return 0;
-
-        default:
-            setpgid(pid, *pgid);
-
-            if(*pgid == 0) {
-                *pgid = pid;
-            }
-    }
-
-    return 1;
 }

@@ -269,6 +269,11 @@ typedef struct OSPResponse {
 // Macro per generare un probabilità
 #define GENERA_PROBABILITA(percent) (rand() % 100 < (percent))
 
+// Macro percentuali politiche di refill
+#define PERCENT_AVG_SRVC_PRIMI   20
+#define PERCENT_AVG_SRVC_SECONDI 20
+#define PERCENT_AVG_REFILL_TIME  35
+
 // Tempo consumazione pasto MIN +/- PERCENTUALE
 #define NUM_MIN_CONSUMAZIONE_PRIMO   10
 #define NUM_MIN_CONSUMAZIONE_SECONDO 15
@@ -290,29 +295,15 @@ typedef struct AuxParams {
 
 
 
-// --- UTILITÀ CLOCK ---
-typedef struct SimClock {
-    uint64_t clock;
-    int day;
-    uint64_t n_nano_secs;
-} SimClock;
-
-void set_clock_time(SimClock *clock, int hh, int mm);
-int compare_clock_time(const SimClock *clock, int hh, int mm);
-int in_range_clock_time(const SimClock *clock, int mm, int shh, int smm, int ehh, int emm);
-void step_clock_time(SimClock *clock);
-int get_clock_minutes(const SimClock *clock);
-int get_clock_hours(const SimClock *clock);
-
-
-
 // --- UTILITÀ GENERALI ---
-// Funzioni per convertire stringhe in numeri interi/reali
+// Funzioni per convertire stringhe in numeri interi
 int string_to_int(const char *s, int *i);
+
+// Funzione per convertire stringhe in numeri reali
 int string_to_real(const char *s, double *d);
 
 // Funzione per generare un numero casuale nell'intervallo (%) del valore specificato
-int genera_valore_intervallo(int val, int percent);
+int genera_valore_intervallo_percent(int avg, int percent);
 
 // Funzione per semplificare lo sleep in nanosecondi
 void sleep_ns(uint64_t ns);
@@ -325,9 +316,5 @@ void handle_signal(int sig, void (*handler)(int));
 
 // Funzione per rimuovere caratteri \n e \r da stringhe lette da file
 void remove_crlf_from_line(char *line);
-
-// Effettua una fork() su operatore mensa e esegue, il processo specificato, con execve
-// Tutti i processi dello stesso tipo vengono messi nello stesso process group
-int crea_sub_processo(const char *process, char *const *argv, pid_t *pgid);
 
 #endif // __UTILITY_H__
