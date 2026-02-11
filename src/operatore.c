@@ -207,8 +207,10 @@ int aggiorna_statistiche(CampoStat campo, void *valore) {
                 stat.num_piatti_serviti_day++;
                 stat.num_caffe_serviti_day++;
                 break;
-            default:
+            case TS_CASSA:
                 break;
+            default:
+                return 0;
         }
     } else if(campo == STAT_NUM_PIATTI_AVANZATI) {
         if(shmem_read_lock(&stazioni, &shmem_stazioni) != SHM_SUCCESS) {
@@ -239,6 +241,8 @@ int aggiorna_statistiche(CampoStat campo, void *valore) {
                 break;
             case TS_CAFFE:
                 stat.num_caffe_avanzati_day = QT_INFINITA_PIATTI; // Sono infiniti da traccia
+                break;
+            case TS_CASSA:
                 break;
             default:
                 return 0;
@@ -675,6 +679,8 @@ int esegui_end_day_task(void) {
     if(!aggiorna_statistiche(STAT_NUM_PIATTI_AVANZATI, NULL)) {
         return 0;
     }
+
+    operatore_conteggiato = 0;
 
     LOG_OPR(id_sem_stdout, "Torno a casa!");
 

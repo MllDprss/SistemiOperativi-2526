@@ -428,6 +428,9 @@ typedef struct {
 void stampa_statistiche_giornaliere(FILE *stream, Statistiche *stat, int day);
 void stampa_statistiche_totali(FILE *stream, Statistiche *stat, int days);
 void aggiorna_statistiche_totali(Statistiche *stat);
+int inizializza_csv_statistiche(const char *filename);
+int append_dati_giornalieri_to_csv(const char *filename, Statistiche *stat, int giorno);
+int append_dati_finali_to_csv(const char *filename, Statistiche *stat, int giorno);
 
 // Funzioni che operano sulle statistiche
 /*void inizializzazione_statistiche(Statistiche *stats);

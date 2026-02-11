@@ -765,7 +765,7 @@ int esegui_task_utente(void) {
                 i = NUM_STAZIONI_DISTRIBUZIONE;
                 break;
             default:
-                termina_processo();
+                return 0;
         }
 
         i++;

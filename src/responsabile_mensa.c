@@ -7,7 +7,7 @@
 
 // --- MACRO RESPONSABILE ---
 // Numero di parametri previsti nel file .conf
-#define PARAMETER_NUM 24
+#define PARAMETER_NUM 25
 // Numero minimo di lavoratori per coprire tutte le postazioni
 #define MIN_NOF_WORKERS NUM_STAZIONI_DISTRIBUZIONE
 // Numero minimo di nanosecondi in un minuto di simulazione
@@ -1284,6 +1284,8 @@ int simulazione_mensa(void) {
     // Numero utenti in attesa alle code
     int num_utenti_attesa = 0;
 
+    inizializza_csv_statistiche("output/statistiche.csv");
+
     do {
         if(compare_clock_time(&clock, 0, 0) == 0) {
             set_clock_time(&clock, CLK_START_DAY_HH, CLK_START_DAY_MM);
@@ -1354,16 +1356,17 @@ int simulazione_mensa(void) {
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS);
             sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI);
 
-            if(sovraccarico) {
-                break;
-            }
-
             sleep_ns(50e6);
             shmem_read_lock(&stat, &shmem_statistiche);
             stampa_statistiche_giornaliere(stdout, &stat, clock.day);
+            append_dati_giornalieri_to_csv("output/statistiche.csv", &stat, clock.day);
             aggiorna_statistiche_totali(&stat);
             stampa_statistiche_totali(stdout, &stat, clock.day);
             shmem_write_release(&stat, &shmem_statistiche);
+
+            if(sovraccarico) {
+                break;
+            }
 
             set_clock_time(&clock, 23, 59);
         }
@@ -1383,6 +1386,10 @@ int simulazione_mensa(void) {
         // Avanzamento orologio di un minuto simulato
         step_clock_time(&clock);
     } while(clock.day <= SIM_DURATION);
+
+    shmem_read_lock(&stat, &shmem_statistiche);
+    append_dati_finali_to_csv("output/statistiche.csv", &stat, clock.day);
+    shmem_write_release(&stat, &shmem_statistiche);
 
     // Stampa messaggio causa terminazione
     if(sovraccarico) {

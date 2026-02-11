@@ -310,7 +310,7 @@ void stampa_statistiche_totali(FILE *stream, Statistiche *stat, int days) {
     fprintf(stream, LOG_COLOR_YELLOW "\n============= STATISTICHE TOTALI SIMULAZIONE =============\n\n" LOG_COLOR_END);
 
     fprintf(stream, LOG_COLOR_YELLOW "-------------------- SEZIONE OPERATORI -------------------\n"   LOG_COLOR_END);
-    fprintf(stream, LOG_COLOR_YELLOW "  - Numero di OPERATORI attivi:             %10d          \n"   LOG_COLOR_END, stat->num_operatori_attivi_tot);
+    fprintf(stream, LOG_COLOR_YELLOW "  - Numero di OPERATORI attivi:             %10d          \n"   LOG_COLOR_END, stat->num_operatori_attivi_tot / days);
     fprintf(stream, LOG_COLOR_YELLOW "  - Numero di PAUSE effettuate:             %10d          \n\n" LOG_COLOR_END, stat->num_pause_tot);
 
     fprintf(stream, LOG_COLOR_YELLOW "--------------------- SEZIONE UTENTI ---------------------\n"   LOG_COLOR_END);
@@ -411,477 +411,104 @@ void aggiorna_statistiche_totali(Statistiche *stat) {
     stat->ricavo_day = 0.0;
 }
 
-// /*void inizializzazione_statistiche(Statistiche *stat){
-//     if(!stat) {
-//         return;
-//     }
-
-//     stat->num_utenti_serviti_tot = 0;
-//     stat->num_utenti_non_serviti_tot = 0;
-//     stat->num_utenti_serviti_day = 0;
-//     stat->num_utenti_non_serviti_day = 0;
-//     stat->num_utenti_serviti_avg_day = 0;
-//     stat->num_utenti_non_serviti_avg_day = 0;
-
-//     stat->num_piatti_tot = 0;
-//     stat->num_primi_piatti_tot = 0;
-//     stat->num_secondi_piatti_tot = 0;
-//     stat->num_dolci_tot = 0;
-
-//     stat->num_piatti_day = 0;
-//     stat->num_primi_piatti_day = 0;
-//     stat->num_secondi_piatti_day = 0;
-//     stat->num_dolci_day = 0;
-
-//     stat->num_piatti_avg_day = 0;
-//     stat->num_primi_piatti_avg_day = 0;
-//     stat->num_secondi_piatti_avg_day = 0;
-//     stat->num_dolci_avg_day = 0;
-
-//     stat->num_piatti_avanzati_tot = 0;
-//     stat->num_primi_piatti_avanzati_tot = 0;
-//     stat->num_secondi_piatti_avanzati_tot = 0;
-//     stat->num_dolci_avanzati_tot = 0;
-
-//     stat->num_piatti_avanzati_day = 0;
-//     stat->num_primi_piatti_avanzati_day = 0;
-//     stat->num_secondi_piatti_avanzati_day = 0;
-//     stat->num_dolci_avanzati_day = 0;
-
-//     stat->num_piatti_avanzati_avg_day = 0;
-//     stat->num_primi_piatti_avanzati_avg_day = 0;
-//     stat->num_secondi_piatti_avanzati_avg_day = 0;
-//     stat->num_dolci_avanzati_avg_day = 0;
-
-//     stat->tempo_attesa_totale = 0.0;
-//     stat->tempo_attesa_primi_totale = 0.0;
-//     stat->tempo_attesa_secondi_totale = 0.0;
-//     stat->tempo_attesa_dolci_totale = 0.0;
-//     stat->tempo_attesa_cassa_totale = 0.0;
-    
-//     stat->tempo_attesa_day = 0.0;
-//     stat->tempo_attesa_primi_day = 0.0;
-//     stat->tempo_attesa_secondi_day = 0.0;
-//     stat->tempo_attesa_dolci_day = 0.0;
-//     stat->tempo_attesa_cassa_day = 0.0;
-
-//     stat->num_servizi_primi_tot = 0;
-//     stat->num_servizi_secondi_tot = 0;
-//     stat->num_servizi_dolci_tot = 0;
-//     stat->num_servizi_cassa_tot = 0;
-    
-//     stat->num_servizi_primi_day = 0;
-//     stat->num_servizi_secondi_day = 0;
-//     stat->num_servizi_dolci_day = 0;
-//     stat->num_servizi_cassa_day = 0;
-
-//     stat->tempo_attesa_medio_tot = 0.0;
-//     stat->tempo_attesa_medio_primi_tot = 0.0;
-//     stat->tempo_attesa_medio_secondi_tot = 0.0;
-//     stat->tempo_attesa_medio_dolci_tot = 0.0;
-//     stat->tempo_attesa_medio_avg_day = 0.0;
-//     stat->tempo_attesa_medio_primi_avg_day = 0.0;
-//     stat->tempo_attesa_medio_secondi_avg_day = 0.0;
-//     stat->tempo_attesa_medio_dolci_avg_day = 0.0;
-
-//     stat->num_operatori_attivi_day = 0;
-//     stat->num_operatori_attivi_tot = 0;
-//     stat->num_pause_day = 0;
-//     stat->num_pause_tot = 0;
-
-//     stat->incasso_day = 0.0;
-//     stat->incasso_tot = 0.0;
-//     stat->incasso_day_avg = 0.0;
-// }
-
-// void aggiorna_statistiche_fine_giornata(Statistiche *stat, int giorno_corrente) {
-//     if(!stat && giorno_corrente > 0) {
-//         return;
-//     }
-//     // Serve fare qualcosa qui?
-// }
-
-// void azzeramento_statistiche_giornaliere(Statistiche *stat){
-//     if(!stat) {
-//         return;
-//     }
-
-//     stat->num_utenti_serviti_day = 0;
-//     stat->num_utenti_non_serviti_day = 0;
-
-//     stat->num_piatti_day = 0;
-//     stat->num_primi_piatti_day = 0;
-//     stat->num_secondi_piatti_day = 0;
-//     stat->num_dolci_day = 0;
-
-//     stat->num_piatti_avanzati_day = 0;
-//     stat->num_primi_piatti_avanzati_day = 0;
-//     stat->num_secondi_piatti_avanzati_day = 0;
-//     stat->num_dolci_avanzati_day = 0;
-    
-//     stat->tempo_attesa_day = 0.0;
-//     stat->tempo_attesa_primi_day = 0.0;
-//     stat->tempo_attesa_secondi_day = 0.0;
-//     stat->tempo_attesa_dolci_day = 0.0;
-//     stat->tempo_attesa_cassa_day = 0.0;
-    
-//     stat->num_servizi_primi_day = 0;
-//     stat->num_servizi_secondi_day = 0;
-//     stat->num_servizi_dolci_day = 0;
-//     stat->num_servizi_cassa_day = 0;
-
-//     stat->num_operatori_attivi_day = 0;
-//     stat->num_pause_day = 0;
-
-//     stat->incasso_day = 0.0;
-// }
-
-// void stampa_statistiche_giornaliere(const Statistiche *stat, int giorno){
-//     if(!stat || giorno <= 0) {
-//         return;
-//     }
-//     /*
-
-//     printf("\n");
-//     printf("========================================\n");
-//     printf("    STATISTICHE GIORNO %d\n", giorno);
-//     printf("========================================\n\n");
-
-//     printf("--- UTENTI ---\n");
-//     printf("  Utenti serviti:      %d\n", stat->num_utenti_serviti_day);
-//     printf("  Utenti non serviti:  %d\n", stat->num_utenti_non_serviti_day);
-//     printf("\n");
-
-//     printf("--- PIATTI DISTRIBUITI ---\n");
-//     printf("  Totali:              %d\n", stat->num_piatti_day);
-//     printf("  Primi:               %d\n", stat->num_primi_piatti_day);
-//     printf("  Secondi:             %d\n", stat->num_secondi_piatti_day);
-//     printf("  Dolci/Caffe':        %d\n", stat->num_dolci_day);
-//     printf("\n");
-
-//     printf("--- TEMPI DI ATTESA MEDI (OGGI) ---\n");
-//     double avg_day = (stat->num_utenti_serviti_day > 0) ? (stat->tempo_attesa_day / stat->num_utenti_serviti_day) : 0.0;
-//     double avg_primi = (stat->num_servizi_primi_day > 0) ? (stat->tempo_attesa_primi_day / stat->num_servizi_primi_day) : 0.0;
-//     double avg_secondi = (stat->num_servizi_secondi_day > 0) ? (stat->tempo_attesa_secondi_day / stat->num_servizi_secondi_day) : 0.0;
-//     double avg_dolci = (stat->num_servizi_dolci_day > 0) ? (stat->tempo_attesa_dolci_day / stat->num_servizi_dolci_day) : 0.0;
-//     double avg_cassa = (stat->num_servizi_cassa_day > 0) ? (stat->tempo_attesa_cassa_day / stat->num_servizi_cassa_day) : 0.0;
-
-//     printf("  Complessivo:         %.6f s\n", avg_day);
-//     printf("  Primi:               %.6f s\n", avg_primi);
-//     printf("  Secondi:             %.6f s\n", avg_secondi);
-//     printf("  Dolci:               %.6f s\n", avg_dolci);
-//     printf("  Cassa:               %.6f s\n", avg_cassa);
-//     printf("\n");
-
-//     printf("--- PIATTI AVANZATI ---\n");
-//     printf("  Totali:              %d\n", stat->num_piatti_avanzati_day);
-//     printf("  Primi:               %d\n", stat->num_primi_piatti_avanzati_day);
-//     printf("  Secondi:             %d\n", stat->num_secondi_piatti_avanzati_day);
-//     printf("  Dolci:               %d\n", stat->num_dolci_avanzati_day);
-//     printf("\n");
-
-//     printf("--- OPERATORI ---\n");
-//     printf("  Operatori attivi:    %d\n", stat->num_operatori_attivi_day);
-//     printf("  Pause effettuate:    %d\n", stat->num_pause_day);
-//     printf("\n");
-
-//     printf("--- INCASSO ---\n");
-//     printf("  Incasso giornaliero: %.2f EUR\n", stat->incasso_day);
-//     printf("\n");*/
-// }
-
-// void stampa_statistiche_finali(const Statistiche *stat, int giorni_totali){
-//     if(!stat || giorni_totali <= 0) {
-//         return;
-//     }
-//     /*
-//     printf("\n");
-//     printf("========================================\n");
-//     printf("    STATISTICHE FINALI SIMULAZIONE\n");
-//     printf("========================================\n\n");
-
-//     printf("--- UTENTI (TOTALI) ---\n");
-//     printf("  Utenti serviti:                 %d\n", stat->num_utenti_serviti_tot);
-//     printf("  Utenti non serviti:             %d\n", stat->num_utenti_non_serviti_tot);
-//     printf("\n");
-
-//     printf("--- UTENTI (MEDIA GIORNALIERA) ---\n");
-//     printf("  Utenti serviti:                 %.2f\n", (double)stat->num_utenti_serviti_tot / giorni_totali);
-//     printf("  Utenti non serviti:             %.2f\n", (double)stat->num_utenti_non_serviti_tot / giorni_totali);
-//     printf("\n");
-
-//     printf("--- TEMPI DI ATTESA MEDI (TUTTA LA SIMULAZIONE) ---\n");
-//     double avg_tot = (stat->num_utenti_serviti_tot > 0) ? (stat->tempo_attesa_totale / stat->num_utenti_serviti_tot) : 0.0;
-//     double avg_primi = (stat->num_servizi_primi_tot > 0) ? (stat->tempo_attesa_primi_totale / stat->num_servizi_primi_tot) : 0.0;
-//     double avg_secondi = (stat->num_servizi_secondi_tot > 0) ? (stat->tempo_attesa_secondi_totale / stat->num_servizi_secondi_tot) : 0.0;
-//     double avg_dolci = (stat->num_servizi_dolci_tot > 0) ? (stat->tempo_attesa_dolci_totale / stat->num_servizi_dolci_tot) : 0.0;
-//     double avg_cassa = (stat->num_servizi_cassa_tot > 0) ? (stat->tempo_attesa_cassa_totale / stat->num_servizi_cassa_tot) : 0.0;
-
-//     printf("  Complessivo:                    %.6f s\n", avg_tot);
-//     printf("  Stazione PRIMI:                 %.6f s\n", avg_primi);
-//     printf("  Stazione SECONDI:               %.6f s\n", avg_secondi);
-//     printf("  Stazione DESSERT:               %.6f s\n", avg_dolci);
-//     printf("  Stazione CASSA:                 %.6f s\n", avg_cassa);
-//     printf("\n");
-
-//     printf("--- PIATTI DISTRIBUITI (TOTALI) ---\n");
-//     printf("  Totali:                         %d\n", stat->num_piatti_tot);
-//     printf("  Primi:                          %d\n", stat->num_primi_piatti_tot);
-//     printf("  Secondi:                        %d\n", stat->num_secondi_piatti_tot);
-//     printf("  Dolci/Caffe':                   %d\n", stat->num_dolci_tot);
-//     printf("\n");
-
-//     printf("--- PIATTI AVANZATI (TOTALI) ---\n");
-//     printf("  Totali:                         %d\n", stat->num_piatti_avanzati_tot);
-//     printf("  Primi:                          %d\n", stat->num_primi_piatti_avanzati_tot);
-//     printf("  Secondi:                        %d\n", stat->num_secondi_piatti_avanzati_tot);
-//     printf("  Dolci:                          %d\n", stat->num_dolci_avanzati_tot);
-//     printf("\n");
-
-//     printf("--- OPERATORI ---\n");
-//     printf("  Operatori attivi (totali):      %d\n", stat->num_operatori_attivi_tot);
-//     printf("  Pause totali:                   %d\n", stat->num_pause_tot);
-//     printf("  Pause medie giornaliere:        %.2f\n", (double)stat->num_pause_tot / giorni_totali);
-//     printf("\n");
-
-//     printf("--- INCASSO ---\n");
-//     printf("  Incasso totale:                 %.2f EUR\n", stat->incasso_tot);
-//     printf("  Incasso medio giornaliero:      %.2f EUR\n", stat->incasso_tot / giorni_totali);
-//     printf("\n");*/
-// }
-
-// void inizializza_file_output(const char *filename) {
-//     FILE *f = fopen(filename, "w"); // cancella il contenuto precedente
-//     if (f == NULL) {
-//         perror("Errore creazione file output");
-//         return;
-//     }
-//     fprintf(f, "--- LOG SIMULAZIONE MENSA ---\n");
-//     fclose(f);
-// }
-
-// void salva_statistiche_giornaliere_txt(const char *filename, const Statistiche *stat, int giorno) {
-//     if (!stat) return;
-
-//     FILE *f = fopen(filename, "a"); // scrive in coda
-//     if (f == NULL) return;
-
-//     fprintf(f, "\n");
-//     fprintf(f, "========================================\n");
-//     fprintf(f, "    STATISTICHE GIORNO %d\n", giorno);
-//     fprintf(f, "========================================\n\n");
-
-//     fprintf(f, "--- UTENTI ---\n");
-//     fprintf(f, "  Utenti serviti:      %d\n", stat->num_utenti_serviti_day);
-//     fprintf(f, "  Utenti non serviti:  %d\n", stat->num_utenti_non_serviti_day);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- PIATTI DISTRIBUITI ---\n");
-//     fprintf(f, "  Totali:              %d\n", stat->num_piatti_day);
-//     fprintf(f, "  Primi:               %d\n", stat->num_primi_piatti_day);
-//     fprintf(f, "  Secondi:             %d\n", stat->num_secondi_piatti_day);
-//     fprintf(f, "  Dolci/Caffe':        %d\n", stat->num_dolci_day);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- TEMPI DI ATTESA MEDI (OGGI) ---\n");
-//     double avg_day = (stat->num_utenti_serviti_day > 0) ? (stat->tempo_attesa_day / stat->num_utenti_serviti_day) : 0.0;
-//     double avg_primi = (stat->num_servizi_primi_day > 0) ? (stat->tempo_attesa_primi_day / stat->num_servizi_primi_day) : 0.0;
-//     double avg_secondi = (stat->num_servizi_secondi_day > 0) ? (stat->tempo_attesa_secondi_day / stat->num_servizi_secondi_day) : 0.0;
-//     double avg_dolci = (stat->num_servizi_dolci_day > 0) ? (stat->tempo_attesa_dolci_day / stat->num_servizi_dolci_day) : 0.0;
-//     double avg_cassa = (stat->num_servizi_cassa_day > 0) ? (stat->tempo_attesa_cassa_day / stat->num_servizi_cassa_day) : 0.0;
-
-//     fprintf(f, "  Complessivo:         %.6f s\n", avg_day);
-//     fprintf(f, "  Primi:               %.6f s\n", avg_primi);
-//     fprintf(f, "  Secondi:             %.6f s\n", avg_secondi);
-//     fprintf(f, "  Dolci:               %.6f s\n", avg_dolci);
-//     fprintf(f, "  Cassa:               %.6f s\n", avg_cassa);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- PIATTI AVANZATI ---\n");
-//     fprintf(f, "  Totali:              %d\n", stat->num_piatti_avanzati_day);
-//     fprintf(f, "  Primi:               %d\n", stat->num_primi_piatti_avanzati_day);
-//     fprintf(f, "  Secondi:             %d\n", stat->num_secondi_piatti_avanzati_day);
-//     fprintf(f, "  Dolci:               %d\n", stat->num_dolci_avanzati_day);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- OPERATORI ---\n");
-//     fprintf(f, "  Operatori attivi:    %d\n", stat->num_operatori_attivi_day);
-//     fprintf(f, "  Pause effettuate:    %d\n", stat->num_pause_day);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- INCASSO ---\n");
-//     fprintf(f, "  Incasso giornaliero: %.2f EUR\n", stat->incasso_day);
-//     fprintf(f, "\n");
-
-//     fclose(f);
-// }
-
-// void salva_statistiche_finali_txt(const char *filename, const Statistiche *stat, int giorni_totali) {
-//     if (!stat || giorni_totali <= 0) return;
-
-//     FILE *f = fopen(filename, "a");
-//     if (f == NULL) return;
-
-//     fprintf(f, "\n");
-//     fprintf(f, "========================================\n");
-//     fprintf(f, "    STATISTICHE FINALI SIMULAZIONE\n");
-//     fprintf(f, "========================================\n\n");
-
-//     fprintf(f, "--- UTENTI (TOTALI) ---\n");
-//     fprintf(f, "  Utenti serviti:                 %d\n", stat->num_utenti_serviti_tot);
-//     fprintf(f, "  Utenti non serviti:             %d\n", stat->num_utenti_non_serviti_tot);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- UTENTI (MEDIA GIORNALIERA) ---\n");
-//     fprintf(f, "  Utenti serviti:                 %.2f\n", (double)stat->num_utenti_serviti_tot / giorni_totali);
-//     fprintf(f, "  Utenti non serviti:             %.2f\n", (double)stat->num_utenti_non_serviti_tot / giorni_totali);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- TEMPI DI ATTESA MEDI (TUTTA LA SIMULAZIONE) ---\n");
-    
-//     double avg_tot = (stat->num_utenti_serviti_tot > 0) ? (stat->tempo_attesa_totale / stat->num_utenti_serviti_tot) : 0.0;
-//     double avg_primi = (stat->num_servizi_primi_tot > 0) ? (stat->tempo_attesa_primi_totale / stat->num_servizi_primi_tot) : 0.0;
-//     double avg_secondi = (stat->num_servizi_secondi_tot > 0) ? (stat->tempo_attesa_secondi_totale / stat->num_servizi_secondi_tot) : 0.0;
-//     double avg_dolci = (stat->num_servizi_dolci_tot > 0) ? (stat->tempo_attesa_dolci_totale / stat->num_servizi_dolci_tot) : 0.0;
-//     double avg_cassa = (stat->num_servizi_cassa_tot > 0) ? (stat->tempo_attesa_cassa_totale / stat->num_servizi_cassa_tot) : 0.0;
-
-//     fprintf(f, "  Complessivo:                    %.6f s\n", avg_tot);
-//     fprintf(f, "  Stazione PRIMI:                 %.6f s\n", avg_primi);
-//     fprintf(f, "  Stazione SECONDI:               %.6f s\n", avg_secondi);
-//     fprintf(f, "  Stazione DESSERT:               %.6f s\n", avg_dolci);
-//     fprintf(f, "  Stazione CASSA:                 %.6f s\n", avg_cassa);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- PIATTI DISTRIBUITI (TOTALI) ---\n");
-//     fprintf(f, "  Totali:                         %d\n", stat->num_piatti_tot);
-//     fprintf(f, "  Primi:                          %d\n", stat->num_primi_piatti_tot);
-//     fprintf(f, "  Secondi:                        %d\n", stat->num_secondi_piatti_tot);
-//     fprintf(f, "  Dolci/Caffe':                   %d\n", stat->num_dolci_tot);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- PIATTI AVANZATI (TOTALI) ---\n");
-//     fprintf(f, "  Totali:                         %d\n", stat->num_piatti_avanzati_tot);
-//     fprintf(f, "  Primi:                          %d\n", stat->num_primi_piatti_avanzati_tot);
-//     fprintf(f, "  Secondi:                        %d\n", stat->num_secondi_piatti_avanzati_tot);
-//     fprintf(f, "  Dolci:                          %d\n", stat->num_dolci_avanzati_tot);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- OPERATORI ---\n");
-//     fprintf(f, "  Operatori attivi (totali):      %d\n", stat->num_operatori_attivi_tot);
-//     fprintf(f, "  Pause totali:                   %d\n", stat->num_pause_tot);
-//     fprintf(f, "  Pause medie giornaliere:        %.2f\n", (double)stat->num_pause_tot / giorni_totali);
-//     fprintf(f, "\n");
-
-//     fprintf(f, "--- INCASSO ---\n");
-//     fprintf(f, "  Incasso totale:                 %.2f EUR\n", stat->incasso_tot);
-//     fprintf(f, "  Incasso medio giornaliero:      %.2f EUR\n", stat->incasso_tot / giorni_totali);
-//     fprintf(f, "\n");
-
-//     fclose(f);
-// }
-
-// void inizializza_file_output_csv(const char *filename){
-//     FILE *f = fopen(filename, "w"); // non c'e' bisogno del controllo per l'intestazione perche' apro in w
-//     if (f == NULL) return;
-
-//     fprintf(f, "Giorno,UtentiServiti,UtentiNonServiti,"
-//                "PiattiTot,Primi,Secondi,Dolci,"
-//                "AttesaMediaTot,AttesaPrimi,AttesaSecondi,AttesaDolci,AttesaCassa,"
-//                "AvanziTot,AvanziPrimi,AvanziSecondi,AvanziDolci,"
-//                "OperatoriAttivi,Pause,"
-//                "Incasso\n");
-
-//     fclose(f);
-// }
-
-// void salva_statistiche_giornaliere_csv(const char *filename, const Statistiche *stat, int giorno) {
-//     if (!stat) return;
-
-//     FILE *f = fopen(filename, "a");
-//     if (f == NULL) return;
-    
-
-//     double avg_day = (stat->num_utenti_serviti_day > 0) ? (stat->tempo_attesa_day / stat->num_utenti_serviti_day) : 0.0;
-//     double avg_primi = (stat->num_servizi_primi_day > 0) ? (stat->tempo_attesa_primi_day / stat->num_servizi_primi_day) : 0.0;
-//     double avg_secondi = (stat->num_servizi_secondi_day > 0) ? (stat->tempo_attesa_secondi_day / stat->num_servizi_secondi_day) : 0.0;
-//     double avg_dolci = (stat->num_servizi_dolci_day > 0) ? (stat->tempo_attesa_dolci_day / stat->num_servizi_dolci_day) : 0.0;
-//     double avg_cassa = (stat->num_servizi_cassa_day > 0) ? (stat->tempo_attesa_cassa_day / stat->num_servizi_cassa_day) : 0.0;
-
-//     // Scrittura dei dati in una singola riga
-//     fprintf(f, "%d,%d,%d,%d,%d,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%d,%d,%d,%d,%d,%d,%.2f\n",
-//             giorno,
-//             stat->num_utenti_serviti_day,
-//             stat->num_utenti_non_serviti_day,
-//             stat->num_piatti_day,
-//             stat->num_primi_piatti_day,
-//             stat->num_secondi_piatti_day,
-//             stat->num_dolci_day,
-//             avg_day,
-//             avg_primi,
-//             avg_secondi,
-//             avg_dolci,
-//             avg_cassa,
-//             stat->num_piatti_avanzati_day,
-//             stat->num_primi_piatti_avanzati_day,
-//             stat->num_secondi_piatti_avanzati_day,
-//             stat->num_dolci_avanzati_day,
-//             stat->num_operatori_attivi_day,
-//             stat->num_pause_day,
-//             stat->incasso_day
-//             );
-
-//     fclose(f);
-// }
-
-// void salva_statistiche_finali_csv(const char *filename, const Statistiche *stat, int giorni_totali) {
-//     //non ho bisogno di una inizializzazione preventiva, faccio tutto insieme
-//     if (!stat || giorni_totali <= 0) return;
-
-//     FILE *f = fopen(filename, "w");
-//     if (f == NULL) return;
-
-//     fprintf(f,  "Giorno,UtentiServiti,UtentiNonServiti,"
-//                 "PiattiTot,Primi,Secondi,Dolci,"
-//                 "AttesaMediaTot,AttesaPrimi,AttesaSecondi,AttesaDolci,AttesaCassa,"
-//                 "AvanziTot,AvanziPrimi,AvanziSecondi,AvanziDolci,"
-//                 "OperatoriAttivi,Pause,"
-//                 "Incasso\n");
-
-//     double avg_tot = (stat->num_utenti_serviti_tot > 0) ? (stat->tempo_attesa_totale / stat->num_utenti_serviti_tot) : 0.0;
-//     double avg_primi = (stat->num_servizi_primi_tot > 0) ? (stat->tempo_attesa_primi_totale / stat->num_servizi_primi_tot) : 0.0;
-//     double avg_secondi = (stat->num_servizi_secondi_tot > 0) ? (stat->tempo_attesa_secondi_totale / stat->num_servizi_secondi_tot) : 0.0;
-//     double avg_dolci = (stat->num_servizi_dolci_tot > 0) ? (stat->tempo_attesa_dolci_totale / stat->num_servizi_dolci_tot) : 0.0;
-//     double avg_cassa = (stat->num_servizi_cassa_tot > 0) ? (stat->tempo_attesa_cassa_totale / stat->num_servizi_cassa_tot) : 0.0;
-
-//     // Scrittura riga unica finale
-//     fprintf(f, "%d,%d,%d,%.2f,%.2f,%.6f,%.6f,%.6f,%.6f,%.6f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f\n",
-//             giorni_totali,
-//             stat->num_utenti_serviti_tot,
-//             stat->num_utenti_non_serviti_tot,
-//             (double)stat->num_utenti_serviti_tot / giorni_totali,     // media utenti giornalieri
-//             (double)stat->num_utenti_non_serviti_tot / giorni_totali, // media persi giornalieri
-//             avg_tot,
-//             avg_primi,
-//             avg_secondi,
-//             avg_dolci,
-//             avg_cassa,
-//             stat->num_piatti_tot,
-//             stat->num_primi_piatti_tot,
-//             stat->num_secondi_piatti_tot,
-//             stat->num_dolci_tot,
-//             stat->num_piatti_avanzati_tot,
-//             stat->num_primi_piatti_avanzati_tot,
-//             stat->num_secondi_piatti_avanzati_tot,
-//             stat->num_dolci_avanzati_tot,
-//             stat->num_operatori_attivi_tot,
-//             stat->num_pause_tot,
-//             (double)stat->num_pause_tot / giorni_totali, // media pause giornaliere
-//             stat->incasso_tot,
-//             stat->incasso_tot / giorni_totali // incasso medio
-//             );
-
-//     fclose(f);
-// }*/
+int inizializza_csv_statistiche(const char *filename) {
+    FILE *csv = fopen(filename, "wt");
+
+    if(!csv) {
+        return 0;
+    }
+
+    fprintf(
+        csv,
+        "TIPO,nr_operatori_attivi,nr_pause,nr_utenti_serviti,nr_utenti_non_serviti,nr_utenti_digiunanti,"
+        "tm_att_complessivo,tm_att_timbratrice,tm_att_primi,tm_att_secondi,tm_att_caffe,tm_att_cassa,"
+        "tm_att_tavoli,nr_piatti_distribuiti,nr_primi_distribuiti,nr_secondi_distribuiti,nr_caffe_distribuiti,"
+        "nr_piatti_avanzati,nr_primi_avanzati,nr_secondi_avanzati,nr_caffe_avanzati,ricavo_giornaliero,"
+        "ricavo_medio,ricavo_totale\n"
+    );
+
+    fclose(csv);
+
+    return 1;
+}
+
+int append_dati_giornalieri_to_csv(const char *filename, Statistiche *stat, int giorno) {
+    FILE *csv = fopen(filename, "at");
+
+    if(!csv) {
+        return 0;
+    }
+
+    double media_compl_day = (stat->campioni_compl_day > 0) ? 
+        stat->tempo_medio_complessivo_day / stat->campioni_compl_day : 0.0;
+    double media_timbr_day = (stat->campioni_timbr_day > 0) ? 
+        stat->tempo_medio_timbratrice_day / stat->campioni_timbr_day : 0.0;
+    double media_primi_day = (stat->campioni_primi_day > 0) ? 
+        stat->tempo_medio_primi_day / stat->campioni_primi_day : 0.0;
+    double media_secondi_day = (stat->campioni_secondi_day > 0) ? 
+        stat->tempo_medio_secondi_day / stat->campioni_secondi_day : 0.0;
+    double media_caffe_day = (stat->campioni_caffe_day > 0) ? 
+        stat->tempo_medio_caffe_day / stat->campioni_caffe_day : 0.0;
+    double media_cassa_day = (stat->campioni_cassa_day > 0) ? 
+        stat->tempo_medio_cassa_day / stat->campioni_cassa_day : 0.0;
+    double media_tavoli_day = (stat->campioni_tavoli_day > 0) ? 
+        stat->tempo_medio_tavoli_day / stat->campioni_tavoli_day : 0.0;
+
+    fprintf(
+        csv,
+        "GIORNO %d,%d,%d,%d,%d,%d,%lf,%lf,%lf,%lf,%lf,%lf,%lf,%d,%d,%d,%d,%d,%d,%d,%d,%.2lf,,\n",
+        giorno, stat->num_operatori_attivi_day, stat->num_pause_day, stat->num_utenti_serviti_day,
+        stat->num_utenti_non_serviti_day, stat->num_utenti_rinuncia_day, media_compl_day,
+        media_timbr_day, media_primi_day, media_secondi_day, media_caffe_day, media_cassa_day,
+        media_tavoli_day, stat->num_piatti_serviti_day, stat->num_primi_serviti_day,
+        stat->num_secondi_serviti_day, stat->num_caffe_serviti_day, stat->num_piatti_avanzati_day,
+        stat->num_primi_avanzati_day, stat->num_secondi_avanzati_day, stat->num_caffe_avanzati_day,
+        stat->ricavo_day
+    );
+
+    fclose(csv);
+
+    return 1;
+}
+
+int append_dati_finali_to_csv(const char *filename, Statistiche *stat, int giorni) {
+    FILE *csv = fopen(filename, "at");
+
+    if(!csv) {
+        return 0;
+    }
+
+    double media_compl_tot = (stat->campioni_compl_tot > 0) ? 
+        stat->tempo_medio_complessivo_tot / stat->campioni_compl_tot : 0.0;
+    double media_timbr_tot = (stat->campioni_timbr_tot > 0) ? 
+        stat->tempo_medio_timbratrice_tot / stat->campioni_timbr_tot : 0.0;
+    double media_primi_tot = (stat->campioni_primi_tot > 0) ? 
+        stat->tempo_medio_primi_tot / stat->campioni_primi_tot : 0.0;
+    double media_secondi_tot = (stat->campioni_secondi_tot > 0) ? 
+        stat->tempo_medio_secondi_tot / stat->campioni_secondi_tot : 0.0;
+    double media_caffe_tot = (stat->campioni_caffe_tot > 0) ? 
+        stat->tempo_medio_caffe_tot / stat->campioni_caffe_tot : 0.0;
+    double media_cassa_tot = (stat->campioni_cassa_tot > 0) ? 
+        stat->tempo_medio_cassa_tot / stat->campioni_cassa_tot : 0.0;
+    double media_tavoli_tot = (stat->campioni_tavoli_tot > 0) ? 
+        stat->tempo_medio_tavoli_tot / stat->campioni_tavoli_tot : 0.0;
+
+    fprintf(
+        csv,
+        "TOTALI,%d,%d,%d,%d,%d,%lf,%lf,%lf,%lf,%lf,%lf,%lf,%d,%d,%d,%d,%d,%d,%d,%d,,%.2lf,%.2lf\n",
+        stat->num_operatori_attivi_tot / giorni, stat->num_pause_tot, stat->num_utenti_serviti_tot,
+        stat->num_utenti_non_serviti_tot, stat->num_utenti_rinuncia_tot, media_compl_tot,
+        media_timbr_tot, media_primi_tot, media_secondi_tot, media_caffe_tot, media_cassa_tot,
+        media_tavoli_tot, stat->num_piatti_serviti_tot, stat->num_primi_serviti_tot,
+        stat->num_secondi_serviti_tot, stat->num_caffe_serviti_tot, stat->num_piatti_avanzati_tot,
+        stat->num_primi_avanzati_tot, stat->num_secondi_avanzati_tot, stat->num_caffe_avanzati_tot,
+        stat->ricavo_tot / giorni, stat->ricavo_tot
+    );
+
+    fclose(csv);
+
+    return 1;
+}
 
 int string_to_int(const char *s, int *i) {
     char *endptr;
