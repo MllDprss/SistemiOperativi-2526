@@ -78,7 +78,7 @@ int main(int argc, char *argv[]) {
             LOG_NEW_USRS(id_sem_stdout, "In questo momento non è possibile creare nuovi UTENTI!");
             break;
         case MCP_CODE_ERROR:
-            LOG_ERROR("ADD NEW USERS", "Errore durant la creazione dei nuovi UTENTI!");
+            LOG_ERROR("ADD NEW USERS", "Errore durante la creazione dei nuovi UTENTI!");
             exit(EXIT_FAILURE);
         default:
             break;
