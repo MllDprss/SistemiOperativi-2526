@@ -169,6 +169,8 @@ int esegui_task_terminale(void) {
             sem_release(id_sem_risorsa, 0);
         }
     }
+
+    return 1;
 }
 
 int main(int argc, char *argv[]) {

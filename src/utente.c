@@ -1,5 +1,6 @@
 #include <utility.h>
 #include <stazione_distribuzione.h>
+#include <statistiche.h>
 
 #include <ipc/shared_memory.h>
 #include <ipc/semaphores.h>

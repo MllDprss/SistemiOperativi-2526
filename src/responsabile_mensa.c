@@ -1,5 +1,6 @@
 #include <utility.h>
 #include <stazione_distribuzione.h>
+#include <statistiche.h>
 
 #include <ipc/shared_memory.h>
 #include <ipc/semaphores.h>
@@ -1358,10 +1359,7 @@ int simulazione_mensa(void) {
 
             sleep_ns(50e6);
             shmem_read_lock(&stat, &shmem_statistiche);
-            stampa_statistiche_giornaliere(stdout, &stat, clock.day);
-            append_dati_giornalieri_to_csv("output/statistiche.csv", &stat, clock.day);
-            aggiorna_statistiche_totali(&stat);
-            stampa_statistiche_totali(stdout, &stat, clock.day);
+            operazioni_statistiche_fine_giornata(stdout, "./output/statistiche.csv", &stat, clock.day);
             shmem_write_release(&stat, &shmem_statistiche);
 
             if(sovraccarico) {
@@ -1387,9 +1385,7 @@ int simulazione_mensa(void) {
         step_clock_time(&clock);
     } while(clock.day <= SIM_DURATION);
 
-    shmem_read_lock(&stat, &shmem_statistiche);
-    append_dati_finali_to_csv("output/statistiche.csv", &stat, clock.day);
-    shmem_write_release(&stat, &shmem_statistiche);
+    operazioni_statistiche_fine_simulazione(stdout, "./output/statistiche.csv", &stat, clock.day - (sovraccarico ? 0 : 1));
 
     // Stampa messaggio causa terminazione
     if(sovraccarico) {

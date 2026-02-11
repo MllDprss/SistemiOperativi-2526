@@ -2,6 +2,7 @@
 
 #include <utility.h>
 #include <stazione_distribuzione.h>
+#include <statistiche.h>
 
 #include <ipc/shared_memory.h>
 #include <ipc/semaphores.h>
@@ -12,7 +13,6 @@ static char *ftok_file_path = NULL;
 
 static Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 
-static int indice_assegnazione = -1;
 static TipoStazione stazione_assegnata = TS_NESSUNA;
 static int posto_assegnato = -1;
 
@@ -320,6 +320,8 @@ retcode_t attendi_turno_di_lavoro(void) {
             return RET_GENERIC_ERR;
     }
 
+    sem_release(id_sem_count_opr_wait, stazione_assegnata);
+
     // Attesa postazione di lavoro libera
     if(mqueue_receive(id_mqueue_seats_operatori[stazione_assegnata], -WNP_TYP_AVAIL, &message, sizeof(message)) != MQUEUE_SUCCESS) {
         LOG_ERROR("OPERATORE", "Impossibile ricevere messaggi dalla coda postazioni OPERATORI stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
@@ -332,7 +334,8 @@ retcode_t attendi_turno_di_lavoro(void) {
         return RET_INTERR;
     }
 
-    
+    sem_lock(id_sem_count_opr_wait, stazione_assegnata);
+
     // L'OPERATORE occupa il posto
     if(sem_lock(id_sem_seats_operatori[stazione_assegnata], message.payload) != SEM_SUCCESS) {
         LOG_ERROR("OPERATORE", "Impossibile bloccare il semaforo controllo postazioni OPERATORI stazione %s!", STAZIONE_TO_STR(stazione_assegnata));
@@ -681,6 +684,7 @@ int esegui_end_day_task(void) {
     }
 
     operatore_conteggiato = 0;
+    count_pause = 0;
 
     LOG_OPR(id_sem_stdout, "Torno a casa!");
 
