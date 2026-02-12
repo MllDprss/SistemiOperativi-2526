@@ -46,6 +46,7 @@ int id_mqueue_assign_operatori                            = -1;
 typedef enum {
     RET_SUCCESS = 0,    // Nessun errore
     RET_NO_PAUSE,       // L'operatore non va in pausa (non puo' o non vuole)
+    RET_SERVING,        // L'operatore sta ancora servendo l'utente
     RET_INTERR,         // L'operatore e' in coda per lavorare e la mensa sta chiudendo
     RET_GENERIC_ERR     // Errore generico (non dovuto a stati previsti nella simulazione)
 } retcode_t;
@@ -515,6 +516,8 @@ retcode_t process_request(void) {
             LOG_ERROR("OPERATORE", "Errore blocco semaforo servizio utenti stazione %s!", STAZIONE_TO_STR(staz_assegn));
             return RET_GENERIC_ERR;
         }
+
+        return RET_SERVING;
     }
 
     return RET_SUCCESS;
@@ -686,6 +689,9 @@ int esegui_task_apertura_mensa(void) {
         switch(process_request()) {
             case RET_SUCCESS:
                 break;
+            case RET_SERVING:
+                // Non ha finito di servire l'utente
+                continue;
             case RET_INTERR:
                 // Interrotto dalla chiusura della mensa
                 continue;
