@@ -769,7 +769,7 @@ int main(int argc, char *argv[]) {
 
     // Caricamento risorse ipc necessarie
     if(!load_ipc_resources()) {
-        termina_processo();
+        exit(EXIT_FAILURE);
     }
 
     // Notifica al responsabile l'avvenuta inizializzazione
