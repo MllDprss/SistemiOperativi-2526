@@ -13,7 +13,7 @@
 // Numero minimo di lavoratori per coprire tutte le postazioni
 #define MIN_NOF_WORKERS NUM_STAZIONI_DISTRIBUZIONE
 // Numero minimo di nanosecondi in un minuto di simulazione
-#define MIN_N_NANO_SECS 60
+#define MIN_N_NANO_SECS 1000000
 // Numero massimo di nanosecondi in un minuto di simulazione (tempi non fattibili oltre la soglia)
 #define MAX_N_NANO_SECS 60000000000
 // Numero massimo di giorni della simulazione
@@ -109,6 +109,7 @@ int id_sem_table_seats                                 = -1;
 int id_sem_count_opr_wait                              = -1;
 int id_sem_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
 int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
+int id_sem_user_groups                                 = -1;
 
 // Id delle code messaggi
 int id_mqueue_comunicazioni_resp                          = -1;
@@ -709,7 +710,7 @@ int inizializza_risorse_ipc(void) {
 
     id_sem_sim_status = sem_create(NUM_TIPO_PROCESSI, ftok_file_path, KEY_SEM_SIM_STATUS);
     if(id_sem_sim_status == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo controllo stato simulazione");
+        LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo controllo stato simulazione!");
         return 0;
     }
 
@@ -733,7 +734,7 @@ int inizializza_risorse_ipc(void) {
 
     id_sem_ticket_utenti = sem_create(1, ftok_file_path, KEY_SEM_TICKET_UTENTI);
     if(id_sem_ticket_utenti == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo controllo timbratrice");
+        LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo controllo timbratrice!");
         return 0;
     }
 
@@ -775,7 +776,8 @@ int inizializza_risorse_ipc(void) {
                 key_usr = KEY_SEM_SRVC_UTENTI_CASSA;
                 break;
             default:
-                break;
+                LOG_ERROR("RESPONSABILE MENSA", "Stazione %s non valida!", STAZIONE_TO_STR(s));
+                return 0;
         }
 
         id_sem_seats_operatori[s] = sem_create(n_sem, ftok_file_path, key_opr);
@@ -789,6 +791,12 @@ int inizializza_risorse_ipc(void) {
             LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo controllo servizio utenti stazione %s!", STAZIONE_TO_STR(s));
             return 0;
         }
+    }
+
+    id_sem_user_groups = sem_create(NOF_USERS / MAX_USERS_PER_GROUP + 1, ftok_file_path, KEY_SEM_USER_GROUPS);
+    if(id_sem_user_groups == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo controllo gruppi utenti!");
+        return 0;
     }
 
     // -- CODE DI MESSAGGI --
@@ -832,7 +840,8 @@ int inizializza_risorse_ipc(void) {
                 key_usr = KEY_MQUEUE_SRVC_UTENTI_CASSA;
                 break;
             default:
-                break;
+                LOG_ERROR("RESPONSABILE MENSA", "Stazione %s non valida!", STAZIONE_TO_STR(s));
+                return 0;
         }
 
         id_mqueue_seats_operatori[s] = mqueue_create(ftok_file_path, key_opr);
@@ -888,6 +897,8 @@ void libera_risorse_ipc(void) {
         sem_destroy(id_sem_seats_operatori[s]);
         sem_destroy(id_sem_srvc_utenti[s]);
     }
+
+    sem_destroy(id_sem_user_groups);
 
     // -- CODE DI MESSAGGI --
     mqueue_destroy(id_mqueue_comunicazioni_resp);
@@ -978,12 +989,12 @@ int assegna_operatori(int nof_workers) {
         request.payload = assegnazioni[i];
 
         if(mqueue_send(id_mqueue_assegnazione_operatori, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile inviare messaggi nella coda assegnazioni operatori!");
+            LOG_ERROR("RESPONSABILE MENSA", "Errore invio messaggi nella coda assegnazioni operatori!");
             return 0;
         }
 
         if(mqueue_receive(id_mqueue_assegnazione_operatori, getpid(), &response, sizeof(response)) != MQUEUE_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile ricevere messaggi dalla coda assegnazioni operatori!");
+            LOG_ERROR("RESPONSABILE MENSA", "Errore ricezione messaggi dalla coda assegnazioni operatori!");
             return 0;
         }
 
@@ -1082,63 +1093,28 @@ int inizializza_terminali(char *const *labels, int n) {
     return 1;
 }
 
-int attendi_inizializzazione_operatori(int nof_workers) {
-    if(sem_set_value(id_sem_ctrl_operatori, 0, nof_workers) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo di controllo degli operatori!");
+int attendi_azione_processi(const char *processi, const char *azione, int id_sem_ctrl, int idx_status_term, int n) {
+    if(sem_set_value(id_sem_ctrl, 0, n) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo %s!", processi);
         return 0;
     }
 
-    switch(sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM)) {
+    if(strequals(azione, "terminati")) {
+        if(sem_set_value(id_sem_sim_status, idx_status_term, n) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo stato simulazione!");
+            return 0;
+        }
+    }
+
+    switch(sem_wait_zero(id_sem_ctrl, 0, TIMEOUT_VALUE_SEM)) {
         case SEM_SUCCESS:
-            LOG_RSP(id_sem_stdout, "Tutti gli operatori sono stati inizializzati!");
+            LOG_RSP(id_sem_stdout, "Tutti i processi %s sono stati %s!", processi, azione);
             break;
         case SEM_TIMEOUT_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tutti gli operatori!");
+            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati %s tutti i processi %s, timeout raggiunto!", azione, processi);
             return 0;
         default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo operatori!");
-            return 0;
-    }
-
-    return 1;
-}
-
-int attendi_inizializzazione_utenti(int nof_users) {
-    if(sem_set_value(id_sem_ctrl_utenti, 0, nof_users) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo di controllo degli utenti!");
-        return 0;
-    }
-
-    switch(sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM)) {
-        case SEM_SUCCESS:
-            LOG_RSP(id_sem_stdout, "Tutti gli utenti sono stati inizializzati!");
-            break;
-        case SEM_TIMEOUT_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tutti gli utenti!");
-            return 0;
-        default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo utenti!");
-            return 0;
-    }
-
-    return 1;
-}
-
-int attendi_inizializzazione_terminali(int n) {
-    if(sem_set_value(id_sem_ctrl_terminali, 0, n) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo di controllo degli terminali!");
-        return 0;
-    }
-
-    switch(sem_wait_zero(id_sem_ctrl_terminali, 0, TIMEOUT_VALUE_SEM)) {
-        case SEM_SUCCESS:
-            LOG_RSP(id_sem_stdout, "Tutti i terminali sono stati inizializzati!");
-            break;
-        case SEM_TIMEOUT_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati inizializzati tutti i terminali!");
-            return 0;
-        default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo terminali!");
+            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo %s!", processi);
             return 0;
     }
 
@@ -1149,7 +1125,7 @@ int attendi_inizializzazione_terminali(int n) {
 int refill_stazioni_primi_secondi(SimClock *clock) {
     // Legge i valori delle stazioni e blocca la memoria
     if(shmem_read_lock(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile leggere dalla memoria condivisa delle stazioni!");
+        LOG_ERROR("RESPONSABILE MENSA", "Errore lettura dalla memoria condivisa stato simulazione!");
         return 0;
     }
 
@@ -1190,7 +1166,7 @@ int refill_stazioni_primi_secondi(SimClock *clock) {
 
     // Aggiorna le stazioni e rilascia la memoria
     if(shmem_write_release(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile scrivere nella memoria condivisa delle stazioni!");
+        LOG_ERROR("RESPONSABILE MENSA", "Errore scrittura sulla memoria condivisa stazioni!");
         return 0;
     }
 
@@ -1240,7 +1216,7 @@ int gestione_comunicazioni_in_entrata(void) {
             } else if(!inizializza_utenti(request.payload)) {
                 response.status_code = MCP_CODE_ERROR;
             } else {
-                if(!attendi_inizializzazione_utenti(request.payload)) {
+                if(!attendi_azione_processi("utenti", "inizializzati", id_sem_ctrl_utenti, -1, request.payload)) {
                     response.status_code = MCP_CODE_ERROR;
                 } else {
                     NOF_USERS += request.payload;
@@ -1681,7 +1657,7 @@ int main(int argc, char *argv[]) {
     if(!inizializza_risorse_ipc()) {
         exit(EXIT_FAILURE);
     }
-    LOG_RSP(id_sem_stdout, "Tutte le risorse IPC sono state inizializzate!");
+    LOG_RSP(id_sem_stdout, "Tutte le risorse ipc sono state inizializzate!");
 
     // -- CREAZIONE PROCESSI utente, operatore E terminale --
     // Creazione processi operatore
@@ -1689,7 +1665,7 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
     // Controllo che tutti gli operatori siano stati inizializzati
-    if(!attendi_inizializzazione_operatori(NOF_WORKERS)) {
+    if(!attendi_azione_processi("operatori", "inizializzati", id_sem_ctrl_operatori, -1, NOF_WORKERS)) {
         exit(EXIT_FAILURE);
     }
 
@@ -1698,7 +1674,7 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
     // Controllo che tutti gli utenti siano stati inizializzati
-    if(!attendi_inizializzazione_utenti(NOF_USERS)) {
+    if(!attendi_azione_processi("utenti", "inizializzati", id_sem_ctrl_utenti, -1, NOF_USERS)) {
         exit(EXIT_FAILURE);
     }
 
@@ -1707,13 +1683,13 @@ int main(int argc, char *argv[]) {
     if(!inizializza_terminali(label_terminali, NUM_TERMINALI)) {
         exit(EXIT_FAILURE);
     }
-    // Controllo che tutti gli utenti siano stati inizializzati
-    if(!attendi_inizializzazione_terminali(NUM_TERMINALI)) {
+    // Controllo che tutti i terminali siano stati inizializzati
+    if(!attendi_azione_processi("terminali", "inizializzati", id_sem_ctrl_terminali, -1, NUM_TERMINALI)) {
         exit(EXIT_FAILURE);
     }
 
     // -- INIZIO SIMULAZIONE --
-    LOG_RSP(id_sem_stdout, "Inizio simulazione (1h di simulazione = %.0lfs)!", 60LL * N_NANO_SECS / 1e9);
+    LOG_RSP(id_sem_stdout, "Inizio simulazione (1h di simulazione = %.5lfs)!", 60LL * N_NANO_SECS / 1e9);
 
     assegnazioni = (TipoStazione *)malloc(NOF_WORKERS * sizeof(TipoStazione));
     if(!assegnazioni) {
@@ -1735,79 +1711,19 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    // Impostazione semaforo controllo operatori per verifica terminazione
-    if(sem_set_value(id_sem_ctrl_operatori, 0, NOF_WORKERS) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo operatori!");
+    // Controllo che tutti gli operatori siano stati terminati
+    if(!attendi_azione_processi("operatori", "terminati", id_sem_ctrl_operatori, IDX_SEGNALA_OPERATORI, NOF_WORKERS)) {
         exit(EXIT_FAILURE);
     }
 
-    // Invio del segnale fine simulazione ai soli operatori
-    if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo stato simulazione!");
-        return 0;
-    }
-
-    // Controllo terminazione processi operatore
-    switch(sem_wait_zero(id_sem_ctrl_operatori, 0, TIMEOUT_VALUE_SEM)) {
-        case SEM_SUCCESS:
-            LOG_RSP(id_sem_stdout, "Tutti gli operatori sono stati terminati!");
-            break;
-        case SEM_TIMEOUT_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati terminati tutti gli operatori, timeout raggiunto!");
-            exit(EXIT_FAILURE);
-        default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo operatori!");
-            exit(EXIT_FAILURE);
-    }
-
-    // Impostazione semaforo controllo utenti per verifica terminazione
-    if(sem_set_value(id_sem_ctrl_utenti, 0, NOF_USERS) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo controllo utenti!");
+    // Controllo che tutti gli utenti siano stati terminati
+    if(!attendi_azione_processi("utenti", "terminati", id_sem_ctrl_utenti, IDX_SEGNALA_UTENTI, NOF_USERS)) {
         exit(EXIT_FAILURE);
     }
 
-    // Invio del segnale di fine simulazione ai soli utenti
-    if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo stato simulazione!");
-        return 0;
-    }
-
-    // Controllo terminazione processi utente
-    switch(sem_wait_zero(id_sem_ctrl_utenti, 0, TIMEOUT_VALUE_SEM)) {
-        case SEM_SUCCESS:
-            LOG_RSP(id_sem_stdout, "Tutti gli utenti sono stati terminati!");
-            break;
-        case SEM_TIMEOUT_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati terminati tutti gli utenti, timeout raggiunto!");
-            exit(EXIT_FAILURE);
-        default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo utenti!");
-            exit(EXIT_FAILURE);
-    }
-
-    // Impostazione semaforo controllo terminali per verifica terminazione
-    if(sem_set_value(id_sem_ctrl_terminali, 0, NUM_TERMINALI) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Impossibile impostare il valore del semaforo controllo terminali!");
+    // Controllo che tutti i terminali siano stati terminati
+    if(!attendi_azione_processi("terminali", "terminati", id_sem_ctrl_terminali, IDX_SEGNALA_TERMINALI, NUM_TERMINALI)) {
         exit(EXIT_FAILURE);
-    }
-
-    // Invio del segnale di fine simulazione ai soli terminali
-    if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo stato simulazione!");
-        return 0;
-    }
-
-    // Controllo terminazione processi terminale
-    switch(sem_wait_zero(id_sem_ctrl_terminali, 0, TIMEOUT_VALUE_SEM)) {
-        case SEM_SUCCESS:
-            LOG_RSP(id_sem_stdout, "Tutti i terminali sono stati terminati!");
-            break;
-        case SEM_TIMEOUT_ERR:
-            LOG_ERROR("RESPONSABILE MENSA", "Non sono stati terminati tutti i terminali, timeout raggiunto!");
-            exit(EXIT_FAILURE);
-        default:
-            LOG_ERROR("RESPONSABILE MENSA", "Impossibile effettuare l'attesa sul semaforo controllo terminali!");
-            exit(EXIT_FAILURE);
     }
 
     sleep_ns(50e6);
