@@ -13,7 +13,7 @@
 // Numero minimo di lavoratori per coprire tutte le postazioni
 #define MIN_NOF_WORKERS NUM_STAZIONI_DISTRIBUZIONE
 // Numero minimo di nanosecondi in un minuto di simulazione
-#define MIN_N_NANO_SECS 1000000
+#define MIN_N_NANO_SECS 60
 // Numero massimo di nanosecondi in un minuto di simulazione (tempi non fattibili oltre la soglia)
 #define MAX_N_NANO_SECS 60000000000
 // Numero massimo di giorni della simulazione

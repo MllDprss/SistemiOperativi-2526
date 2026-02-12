@@ -533,16 +533,6 @@ retcode_t decisione_pausa(void) {
         return RET_NO_PAUSE;
     }
 
-    // Controllo stato simulazione
-    int stato;
-    if(shmem_read(&stato, &shmem_sim_status) != SHM_SUCCESS) {
-        LOG_ERROR("OPERATORE", "Errore lettura memoria condivisa stato simulazione!");
-        return RET_GENERIC_ERR;
-    }
-    if(stato != SIM_STATUS_OPEN) {
-        return RET_INTERR;
-    }
-
     // Controllo se ci sono operatori in attesa
     switch(sem_lock_nowait(id_sem_count_wt_operatori, staz_assegn)) {
         case SEM_SUCCESS:
@@ -582,6 +572,16 @@ retcode_t decisione_pausa(void) {
         default:
             LOG_ERROR("OPERATORE", "Errore blocco semaforo conteggio operatori in attesa!");
             return RET_GENERIC_ERR;
+    }
+
+    // Controllo stato simulazione
+    int stato;
+    if(shmem_read(&stato, &shmem_sim_status) != SHM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Errore lettura memoria condivisa stato simulazione!");
+        return RET_GENERIC_ERR;
+    }
+    if(stato != SIM_STATUS_OPEN) {
+        return RET_INTERR;
     }
 
     // Costruzione notifica posto libero
