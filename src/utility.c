@@ -188,7 +188,7 @@ uint64_t time_ns(void) {
 
     clock_gettime(CLOCK_REALTIME, &ts);
 
-    return (uint64_t)ts.tv_sec * 1000000000ULL + ts.tv_nsec;
+    return ((uint64_t)ts.tv_sec) * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
 void handle_signal(int sig, void (*handler)(int)) {

@@ -310,6 +310,7 @@ int genera_valore_intervallo_percent(int avg, int percent);
 void sleep_ns(uint64_t ns);
 
 // Funzione equivalente a time(NULL) ma con precisione al nanosecondo
+// Restituisce il numero di nanosecondi a partire da 00:00:00 1 gennaio 1970
 uint64_t time_ns(void);
 
 // Funzione per semplificare gestione dei segnali
