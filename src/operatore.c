@@ -727,7 +727,7 @@ int esegui_task_fine_lavoro(void) {
         }
     } else {
         // L'operatore decrementa il semaforo conteggio utenti in attesa se era in attesa
-        if(sem_release(id_sem_count_wt_operatori, staz_assegn) != SEM_SUCCESS) {
+        if(sem_release(id_sem_count_wt_operatori, (int)staz_assegn) != SEM_SUCCESS) {
             LOG_ERROR("OPERATORE", "Errore rilascio semaforo conteggio operatori in attesa!");
             return 0;
         }
@@ -774,7 +774,7 @@ int main(int argc, char *argv[]) {
 
     // Notifica al responsabile l'avvenuta inizializzazione
     if(sem_lock(id_sem_ctrl_operatori, 0) != SEM_SUCCESS) {
-        LOG_ERROR("OPERATORE", "Errore rilascio semaforo controllo operatori!");
+        LOG_ERROR("OPERATORE", "Errore blocco semaforo controllo operatori!");
         exit(EXIT_FAILURE);
     }
 
