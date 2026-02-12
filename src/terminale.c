@@ -51,7 +51,7 @@ void signal_handler(int sig) {
 
 // Carica le risorse IPC utili al processo terminale
 int load_ipc_resources(void) {
-    if(shmem_get_ro(ftok_file_path, KEY_SHMEM_SIM_STATUS, &shmem_sim_status) != SHM_SUCCESS) {
+    if(shmem_get_ro(ftok_file_path, KEY_SHMEM_STATO_SIMULAZIONE, &shmem_sim_status) != SHM_SUCCESS) {
         LOG_ERROR("TERMINALE", "Impossibile collegarsi alla memoria condivisa dello stato della simulazione!");
         return 0;
     }
@@ -71,7 +71,7 @@ int load_ipc_resources(void) {
         return 0;
     }
 
-    id_sem_sim_status = sem_get(ftok_file_path, KEY_SEM_SIM_STATUS);
+    id_sem_sim_status = sem_get(ftok_file_path, KEY_SEM_STATO_SIMULAZIONE);
     if(id_sem_sim_status == -1) {
         LOG_ERROR("TERMINALE", "Impossibile collegarsi al semaforo di controllo stato simulazione!");
         return 0;
@@ -86,7 +86,7 @@ int load_ipc_resources(void) {
     if(strequals(label, TERM_LABEL_TICKET)) {
         id_sem_risorsa = sem_get(ftok_file_path, KEY_SEM_TICKET_UTENTI);
     } else if(strequals(label, TERM_LABEL_TABLES)) {
-        id_sem_risorsa = sem_get(ftok_file_path, KEY_SEM_TABLE_SEATS);
+        id_sem_risorsa = sem_get(ftok_file_path, KEY_SEM_TAVOLI);
     }
     if(id_sem_risorsa == -1) {
         LOG_ERROR("TERMINALE", "Impossibile collegarsi al semaforo di controllo %s!", label);
@@ -102,7 +102,7 @@ int load_ipc_resources(void) {
     if(strequals(label, TERM_LABEL_TICKET)) {
         id_mqueue_risorsa = mqueue_get(ftok_file_path, KEY_MQUEUE_TICKET_UTENTI);
     } else if(strequals(label, TERM_LABEL_TABLES)) {
-        id_mqueue_risorsa = mqueue_get(ftok_file_path, KEY_MQUEUE_TABLE_SEATS);
+        id_mqueue_risorsa = mqueue_get(ftok_file_path, KEY_MQUEUE_TAVOLI);
     }
     if(id_mqueue_risorsa == -1) {
         LOG_ERROR("TERMINALE", "Impossibile collegarsi alla coda messaggi controllo %s!", label);

@@ -105,7 +105,7 @@ int load_ipc_resources(void) {
         return 0;
     }
 
-    if(shmem_get_ro(ftok_file_path, KEY_SHMEM_SIM_STATUS, &shmem_sim_status) != SHM_SUCCESS) {
+    if(shmem_get_ro(ftok_file_path, KEY_SHMEM_STATO_SIMULAZIONE, &shmem_sim_status) != SHM_SUCCESS) {
         LOG_ERROR("UTENTE", "Impossibile collegarsi alla memoria condivisa dello stato della simulazione!");
         return 0;
     }
@@ -117,7 +117,7 @@ int load_ipc_resources(void) {
         return 0;
     }
 
-    id_sem_sim_status = sem_get(ftok_file_path, KEY_SEM_SIM_STATUS);
+    id_sem_sim_status = sem_get(ftok_file_path, KEY_SEM_STATO_SIMULAZIONE);
     if(id_sem_sim_status == -1) {
         LOG_ERROR("UTENTE", "Impossibile collegarsi al semaforo di controllo cambiamento stato!");
         return 0;
@@ -135,7 +135,7 @@ int load_ipc_resources(void) {
         return 0;
     }
 
-    id_sem_table_seats = sem_get(ftok_file_path, KEY_SEM_TABLE_SEATS);
+    id_sem_table_seats = sem_get(ftok_file_path, KEY_SEM_TAVOLI);
     if(id_sem_table_seats == -1) {
         LOG_ERROR("UTENTE", "Impossibile collegarsi al semaforo di controllo tavoli!");
         return 0;
@@ -162,7 +162,7 @@ int load_ipc_resources(void) {
         return 0;
     }
 
-    id_mqueue_table_seats = mqueue_get(ftok_file_path, KEY_MQUEUE_TABLE_SEATS);
+    id_mqueue_table_seats = mqueue_get(ftok_file_path, KEY_MQUEUE_TAVOLI);
     if(id_mqueue_table_seats == -1) {
         LOG_ERROR("UTENTE", "Impossibile collegarsi alla coda messaggi dei tavoli!");
         return 0;

@@ -76,17 +76,17 @@ void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 #define KEY_SHMEM_STATISTICHE              0x01
 #define KEY_SHMEM_STAZIONI                 0x02
 #define KEY_SHMEM_PARAMETRI_AUSILIARI      0x03
-#define KEY_SHMEM_SIM_STATUS               0x04
+#define KEY_SHMEM_STATO_SIMULAZIONE        0x04
 
 // Semafori
 #define KEY_SEM_STDOUT                     0x11
-#define KEY_SEM_SIM_STATUS                 0x12
+#define KEY_SEM_STATO_SIMULAZIONE          0x12
 #define KEY_SEM_CTRL_OPERATORI             0x13
 #define KEY_SEM_CTRL_UTENTI                0x14
 #define KEY_SEM_CTRL_TERMINALI             0x15
 #define KEY_SEM_TICKET_UTENTI              0x16
-#define KEY_SEM_TABLE_SEATS                0x17
-#define KEY_SEM_COUNT_OPR_WAIT             0x18
+#define KEY_SEM_TAVOLI                     0x17
+#define KEY_SEM_COUNT_OPERATORI_ATTESA     0x18
 #define KEY_SEM_SEATS_OPERATORI_PRIMI      0x19
 #define KEY_SEM_SEATS_OPERATORI_SECONDI    0x1A
 #define KEY_SEM_SEATS_OPERATORI_CAFFE      0x1B
@@ -95,12 +95,12 @@ void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 #define KEY_SEM_SRVC_UTENTI_SECONDI        0x1E
 #define KEY_SEM_SRVC_UTENTI_CAFFE          0x1F
 #define KEY_SEM_SRVC_UTENTI_CASSA          0x20
-#define KEY_SEM_USER_GROUPS                0x21
+#define KEY_SEM_GRUPPI_UTENTI              0x21
 
 // Code di messaggi
 #define KEY_MQUEUE_COMUNICAZIONI_RESP      0x31
 #define KEY_MQUEUE_TICKET_UTENTI           0x32
-#define KEY_MQUEUE_TABLE_SEATS             0x33
+#define KEY_MQUEUE_TAVOLI                  0x33
 #define KEY_MQUEUE_SEATS_OPERATORI_PRIMI   0x34
 #define KEY_MQUEUE_SEATS_OPERATORI_SECONDI 0x35
 #define KEY_MQUEUE_SEATS_OPERATORI_CAFFE   0x36
@@ -265,7 +265,7 @@ typedef struct OSPResponse {
 // --- MACRO PROBABILITÀ E PERCENTUALI ---
 // Valori percentuali probabilità
 #define PROB_PRENDI_CAFFE 70
-#define PROB_VA_IN_PAUSA 30
+#define PROB_VA_IN_PAUSA 50
 
 // Macro per generare un probabilità
 #define GENERA_PROBABILITA(percent) (rand() % 100 < (percent))

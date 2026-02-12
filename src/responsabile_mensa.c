@@ -688,7 +688,7 @@ int inizializza_risorse_ipc(void) {
         return 0;
     }
 
-    if(shmem_create(1, sizeof(int), ftok_file_path, KEY_SHMEM_SIM_STATUS, &shmem_sim_status) != SHM_SUCCESS) {
+    if(shmem_create(1, sizeof(int), ftok_file_path, KEY_SHMEM_STATO_SIMULAZIONE, &shmem_sim_status) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore creazione memoria condivisa stato simulazione!");
         return 0;
     }
@@ -708,7 +708,7 @@ int inizializza_risorse_ipc(void) {
         return 0;
     }
 
-    id_sem_sim_status = sem_create(NUM_TIPO_PROCESSI, ftok_file_path, KEY_SEM_SIM_STATUS);
+    id_sem_sim_status = sem_create(NUM_TIPO_PROCESSI, ftok_file_path, KEY_SEM_STATO_SIMULAZIONE);
     if(id_sem_sim_status == -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo controllo stato simulazione!");
         return 0;
@@ -738,13 +738,13 @@ int inizializza_risorse_ipc(void) {
         return 0;
     }
 
-    id_sem_table_seats = sem_create(1, ftok_file_path, KEY_SEM_TABLE_SEATS);
+    id_sem_table_seats = sem_create(1, ftok_file_path, KEY_SEM_TAVOLI);
     if(id_sem_table_seats == -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo controllo tavoli!");
         return 0;
     }
 
-    id_sem_count_opr_wait = sem_create(NUM_STAZIONI_DISTRIBUZIONE, ftok_file_path, KEY_SEM_COUNT_OPR_WAIT);
+    id_sem_count_opr_wait = sem_create(NUM_STAZIONI_DISTRIBUZIONE, ftok_file_path, KEY_SEM_COUNT_OPERATORI_ATTESA);
     if(id_sem_count_opr_wait == -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo conteggio operatori in attesa!");
         return 0;
@@ -793,7 +793,7 @@ int inizializza_risorse_ipc(void) {
         }
     }
 
-    id_sem_user_groups = sem_create(NOF_USERS / MAX_USERS_PER_GROUP + 1, ftok_file_path, KEY_SEM_USER_GROUPS);
+    id_sem_user_groups = sem_create(NOF_USERS / MAX_USERS_PER_GROUP + 1, ftok_file_path, KEY_SEM_GRUPPI_UTENTI);
     if(id_sem_user_groups == -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo controllo gruppi utenti!");
         return 0;
@@ -812,7 +812,7 @@ int inizializza_risorse_ipc(void) {
         return 0;
     }
 
-    id_mqueue_table_seats = mqueue_create(ftok_file_path, KEY_MQUEUE_TABLE_SEATS);
+    id_mqueue_table_seats = mqueue_create(ftok_file_path, KEY_MQUEUE_TAVOLI);
     if(id_mqueue_table_seats == -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore creazione coda messaggi tavoli!");
         return 0;
