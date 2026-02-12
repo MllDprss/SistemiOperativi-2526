@@ -3,14 +3,14 @@
 #include <ipc/semaphores.h>
 #include <ipc/message_queue.h>
 
-// Valore massimo STOP_DURATION (3 ore)
-#define MAX_STOP_DURATION (60 * 60 * 3)
+// Valore massimo STOP_DURATION (1 ora)
+#define MAX_STOP_DURATION 3600
 
 int main(int argc, char *argv[]) {
     char *ftok_file_path = NULL;
 
     int id_sem_stdout = -1;
-    int id_mqueue_comunicazioni_resp = -1;
+    int id_mqueue_comm_resp = -1;
 
     int STOP_DURATION = -1;
 
@@ -38,34 +38,34 @@ int main(int argc, char *argv[]) {
     // Semaforo mutex stdout
     id_sem_stdout = sem_get(ftok_file_path, KEY_SEM_STDOUT);
     if(id_sem_stdout == -1) {
-        LOG_ERROR("COMMUNICATION DISORDER", "Impossibile collegarsi al semaforo di controllo dello STDOUT!");
+        LOG_ERROR("COMMUNICATION DISORDER", "Errore collegamento semaforo stdout!");
         exit(EXIT_FAILURE);
     }
 
-    // Coda comunicazioni RESPONSABILE MENSA
-    id_mqueue_comunicazioni_resp = mqueue_get(ftok_file_path, KEY_MQUEUE_COMUNICAZIONI_RESP);
-    if(id_mqueue_comunicazioni_resp == -1) {
-        LOG_ERROR("COMMUNICATION DISORDER", "Impossibile collegarsi alla coda messaggi per la comunicazione con il RESPONSABILE MENSA!");
+    // Coda comunicazioni responsabile
+    id_mqueue_comm_resp = mqueue_get(ftok_file_path, KEY_MQUEUE_COMUNICAZIONI_RESP);
+    if(id_mqueue_comm_resp == -1) {
+        LOG_ERROR("COMMUNICATION DISORDER", "Errore collegamento coda messaggi comunicazioni responsabile!");
         exit(EXIT_FAILURE);
     }
 
-    // Comunico al RESPONSABILE che deve inviare il COMMUNICATION DISORDER
+    // Comunico al responsabile che deve inviare il COMMUNICATION DISORDER
     MCPRequest request = {
         .type = MCP_TYP_COMM_DISRD,
         .client = getpid(),
         .payload = STOP_DURATION
     };
 
-    if(mqueue_send(id_mqueue_comunicazioni_resp, request.type, &request, sizeof(MCPRequest)) != MQUEUE_SUCCESS) {
-        LOG_ERROR("COMMUNICATION DISORDER", "Impossibile inviare messaggi nella coda per la comunicazione con il RESPONSABILE MENSA!");
+    if(mqueue_send(id_mqueue_comm_resp, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("COMMUNICATION DISORDER", "Errore invio messaggi coda comunicazioni responsabile!");
         exit(EXIT_FAILURE);
     }
 
-    // Attendo risposta dal RESPONSABILE
+    // Attendo risposta dal responsabile
     MCPResponse response;
 
-    if(mqueue_receive(id_mqueue_comunicazioni_resp, getpid(), &response, sizeof(MCPResponse)) != MQUEUE_SUCCESS) {
-        LOG_ERROR("COMMUNICATION DISORDER", "Impossibile ricevere messaggi dalla coda per la comunicazione con il RESPONSABILE MENSA!");
+    if(mqueue_receive(id_mqueue_comm_resp, getpid(), &response, sizeof(response)) != MQUEUE_SUCCESS) {
+        LOG_ERROR("COMMUNICATION DISORDER", "Errore ricezione messaggi coda comunicazioni responsabile!");
         exit(EXIT_FAILURE);
     }
 
@@ -74,7 +74,7 @@ int main(int argc, char *argv[]) {
             LOG_COMM_DIS(id_sem_stdout, "Interruzione servizio della stazione CASSA per %d secondi!", STOP_DURATION);
             break;
         case MCP_CODE_OVERTIME:
-            LOG_COMM_DIS(id_sem_stdout, "In questo momento non è possibile inviare il COMMUNICATION DISORDER!");
+            LOG_COMM_DIS(id_sem_stdout, "In questo momento non e' possibile inviare il COMMUNICATION DISORDER!");
             break;
         case MCP_CODE_ERROR:
             LOG_ERROR("COMMUNICATION DISORDER", "Errore durante l'invio del COMMUNICATION DISORDER!");
