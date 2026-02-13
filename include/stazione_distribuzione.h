@@ -31,10 +31,10 @@ typedef enum {
 
 // Macro per ottenere la stringa della stazione a partire dal codice
 #define STAZIONE_TO_STR(s) ( \
-    (s) == TS_PRIMI ? "PRIMI" : ( \
-        (s) == TS_SECONDI ? "SECONDI" : ( \
-            (s) == TS_CAFFE ? "CAFFE'" : ( \
-                (s) == TS_CASSA ? "CASSA" : "NESSUNA" \
+    (s) == TS_PRIMI ? "primi" : ( \
+        (s) == TS_SECONDI ? "secondi" : ( \
+            (s) == TS_CAFFE ? "caffe'" : ( \
+                (s) == TS_CASSA ? "cassa" : "nessuna" \
             ) \
         ) \
     ) \
@@ -45,46 +45,6 @@ typedef enum {
         (s) == TS_SECONDI ? 50 : ( \
             (s) == TS_CAFFE ? 80 : ( \
                 (s) == TS_CASSA ? 20 : 0 \
-            ) \
-        ) \
-    ) \
-)
-
-#define GET_SEM_SEATS_OPERATORI_KEY(s) ( \
-    (s) == TS_PRIMI ? KEY_SEM_SEATS_OPERATORI_PRIMI : ( \
-        (s) == TS_SECONDI ? KEY_SEM_SEATS_OPERATORI_SECONDI : ( \
-            (s) == TS_CAFFE ? KEY_SEM_SEATS_OPERATORI_CAFFE : ( \
-                (s) == TS_CASSA ? KEY_SEM_SEATS_OPERATORI_CASSA : -1 \
-            ) \
-        ) \
-    ) \
-)
-
-#define GET_SEM_SRVC_UTENTI_KEY(s) ( \
-    (s) == TS_PRIMI ? KEY_SEM_SRVC_UTENTI_PRIMI : ( \
-        (s) == TS_SECONDI ? KEY_SEM_SRVC_UTENTI_SECONDI : ( \
-            (s) == TS_CAFFE ? KEY_SEM_SRVC_UTENTI_CAFFE : ( \
-                (s) == TS_CASSA ? KEY_SEM_SRVC_UTENTI_CASSA : -1 \
-            ) \
-        ) \
-    ) \
-)
-
-#define GET_MQUEUE_SRVC_UTENTI_KEY(s) ( \
-    (s) == TS_PRIMI ? KEY_MQUEUE_SRVC_UTENTI_PRIMI : ( \
-        (s) == TS_SECONDI ? KEY_MQUEUE_SRVC_UTENTI_SECONDI : ( \
-            (s) == TS_CAFFE ? KEY_MQUEUE_SRVC_UTENTI_CAFFE : ( \
-                (s) == TS_CASSA ? KEY_MQUEUE_SRVC_UTENTI_CASSA : -1 \
-            ) \
-        ) \
-    ) \
-)
-
-#define GET_MQUEUE_SEATS_OPERATORI_KEY(s) ( \
-    (s) == TS_PRIMI ? KEY_MQUEUE_SEATS_OPERATORI_PRIMI : ( \
-        (s) == TS_SECONDI ? KEY_MQUEUE_SEATS_OPERATORI_SECONDI : ( \
-            (s) == TS_CAFFE ? KEY_MQUEUE_SEATS_OPERATORI_CAFFE : ( \
-                (s) == TS_CASSA ? KEY_MQUEUE_SEATS_OPERATORI_CASSA : -1 \
             ) \
         ) \
     ) \
