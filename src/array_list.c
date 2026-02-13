@@ -51,6 +51,10 @@ int arraylist_random_choice(const ArrayList *array, int *data) {
         return 0;
     }
 
+    if(array->length == 0) {
+        return 0;
+    }
+
     *data = array->array[rand() % array->length];
 
     return 1;

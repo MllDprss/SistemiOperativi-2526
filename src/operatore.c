@@ -23,24 +23,24 @@ static int count_pause = 0;
 
 // --- RISORSE IPC ---
 // Segmenti di memoria condivisa
-shmem_seg shmem_stat        = EMPTY_SHMEM_SEG;
-shmem_seg shmem_stazioni    = EMPTY_SHMEM_SEG;
-shmem_seg shmem_par_aux     = EMPTY_SHMEM_SEG;
-shmem_seg shmem_sim_status  = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_stat        = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_stazioni    = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_par_aux     = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_sim_status  = EMPTY_SHMEM_SEG;
 
 // Semafori
-int id_sem_stdout                                      = -1;
-int id_sem_sim_status                                  = -1;
-int id_sem_ctrl_operatori                              = -1;
-int id_sem_count_wt_operatori                          = -1;
-int id_sem_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
-int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
+static int id_sem_stdout                                      = -1;
+static int id_sem_sim_status                                  = -1;
+static int id_sem_ctrl_operatori                              = -1;
+static int id_sem_count_wt_operatori                          = -1;
+static int id_sem_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
+static int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
 
 // Code di messaggi
-int id_mqueue_comm_resp                                   = -1;
-int id_mqueue_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
-int id_mqueue_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
-int id_mqueue_assign_operatori                            = -1;
+static int id_mqueue_comm_resp                                   = -1;
+static int id_mqueue_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
+static int id_mqueue_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
+static int id_mqueue_assign_operatori                            = -1;
 
 // --- ENUM CODICI DI RITORNO ---
 typedef enum {
@@ -151,7 +151,7 @@ int load_ipc_resources(void) {
                 key_srvc = KEY_SEM_SRVC_UTENTI_CASSA;
                 break;
             default:
-                LOG_ERROR("OPERATORE", "Stazione %s non valida!", STAZIONE_TO_STR(s));
+                LOG_ERROR("OPERATORE", "Chiave ipc stazione %s non valida!", STAZIONE_TO_STR(s));
                 return 0;
         }
 
@@ -203,7 +203,7 @@ int load_ipc_resources(void) {
                 key_srvc = KEY_MQUEUE_SRVC_UTENTI_CASSA;
                 break;
             default:
-                LOG_ERROR("OPERATORE", "Stazione %s non valida!", STAZIONE_TO_STR(s));
+                LOG_ERROR("OPERATORE", "Chiave ipc stazione %s non valida!", STAZIONE_TO_STR(s));
                 return 0;
         }
 
@@ -249,7 +249,7 @@ int aggiorna_statistiche(CampoStat campo, void *valore) {
             case TS_CASSA:
                 break;
             default:
-                LOG_ERROR("OPERATORE", "Stazione %s non valida!", STAZIONE_TO_STR(staz_assegn));
+                LOG_ERROR("OPERATORE", "Statistica piatti serviti stazione %s non valida!", STAZIONE_TO_STR(staz_assegn));
                 return 0;
         }
         break;
