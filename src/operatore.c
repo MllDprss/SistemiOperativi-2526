@@ -177,7 +177,7 @@ int load_ipc_resources(void) {
 
     id_mqueue_assign_operatori = mqueue_get(ftok_file_path, KEY_MQUEUE_ASSEGNAZIONE_OPERATORI);
     if(id_mqueue_assign_operatori == -1) {
-        LOG_ERROR("OPERATORE", "Errore collegamento coda messaggi assegnazione operatori!");
+        LOG_ERROR("OPERATORE", "Errore collegamento coda messaggi assegnazioni operatori!");
         return 0;
     }
 
@@ -269,6 +269,7 @@ int aggiorna_statistiche(CampoStat campo, void *valore) {
 
                 for(int qt = 0; qt < stazioni[TS_PRIMI].num_piatti; qt++) {
                     stat.num_primi_avanzati_day += stazioni[TS_PRIMI].quant[qt];
+                    stazioni[TS_PRIMI].quant[qt] = 0;
                 }
                 stat.num_piatti_avanzati_day += stat.num_primi_avanzati_day;
                 break;
@@ -280,6 +281,7 @@ int aggiorna_statistiche(CampoStat campo, void *valore) {
 
                 for(int qt = 0; qt < stazioni[TS_SECONDI].num_piatti; qt++) {
                     stat.num_secondi_avanzati_day += stazioni[TS_SECONDI].quant[qt];
+                    stazioni[TS_SECONDI].quant[qt] = 0;
                 }
                 stat.num_piatti_avanzati_day += stat.num_secondi_avanzati_day;
                 break;
@@ -573,7 +575,7 @@ retcode_t decisione_pausa(void) {
             break;
 
         default:
-            LOG_ERROR("OPERATORE", "Errore blocco semaforo conteggio operatori in attesa!");
+            LOG_ERROR("OPERATORE", "Errore decremento semaforo conteggio operatori in attesa!");
             return RET_GENERIC_ERR;
     }
 
@@ -727,8 +729,8 @@ int esegui_task_fine_lavoro(void) {
         }
     } else {
         // L'operatore decrementa il semaforo conteggio utenti in attesa se era in attesa
-        if(sem_release(id_sem_count_wt_operatori, (int)staz_assegn) != SEM_SUCCESS) {
-            LOG_ERROR("OPERATORE", "Errore rilascio semaforo conteggio operatori in attesa!");
+        if(sem_lock(id_sem_count_wt_operatori, (int)staz_assegn) != SEM_SUCCESS) {
+            LOG_ERROR("OPERATORE", "Errore decremento semaforo conteggio operatori in attesa!");
             return 0;
         }
     }
