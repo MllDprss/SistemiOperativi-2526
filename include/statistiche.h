@@ -31,7 +31,7 @@ typedef struct {
 
     /* ===== UTENTI ===== */
     // Totali
-    int num_utenti_serviti_tot;     // Hanno ricevuto primo, secondo (1 o entrambi) e hanno mangiato
+    int num_utenti_serviti_tot;     // Hanno ricevuto primo, secondo (1 o entrambi) ed hanno pagato
     int num_utenti_non_serviti_tot; // Non hanno ricevuto ne primo ne secondo
     int num_utenti_rinuncia_tot;    // Sono stati serviti ma non hanno mangiato
 
