@@ -1,2 +1,0 @@
-- verificare che responsabile invii NOF_WORKERS WNPMessage fasulli a ogni coda operatori delle stazioni
-- Azzerare il semaforo conteggio operatori in attesa all'inizio di ogni giorno
