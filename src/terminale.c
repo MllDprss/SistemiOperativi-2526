@@ -144,9 +144,15 @@ int esegui_task_terminale(void) {
 
         // Lavoro del terminale dei tavoli
         if(strequals(label, TERM_LABEL_TABLES)) {
-            // Blocco il terminale finche' non si libera un tavolo per l'utente
-            // Nel caso venga chiusa la mensa l'utente viene congedati prima
-            sem_lock(id_sem_risorsa, 0);
+            // Blocco il terminale finche' non si libera un numero di posti
+            // pari al numero richiesto.
+            // Nel caso venga chiusa la mensa gli utenti vengono congedati prima
+            for(int64_t k = 0; k < request.payload; k++) {
+                if(sem_lock(id_sem_risorsa, 0) != SEM_SUCCESS) {
+                    LOG_ERROR("TERMINALE", "Errore decremento semaforo tavoli!");
+                    return 0;
+                }
+            }
         }
 
         // Costruzione risposta per l'utente
@@ -165,8 +171,12 @@ int esegui_task_terminale(void) {
         if(strequals(label, TERM_LABEL_TICKET)) {
             // Simulazione tempo di validazione del biglietto
             sleep_ns((uint64_t)par_aux.avg_srvc_ticket * par_aux.n_nano_secs / 60ULL);
+
             // Rilascio dell'utente
-            sem_release(id_sem_risorsa, 0);
+            if(sem_release(id_sem_risorsa, 0) != SEM_SUCCESS) {
+                LOG_ERROR("TERMINALE", "Errore rilascio semaforo timbratrice!");
+                return 0;
+            }
         }
     }
 

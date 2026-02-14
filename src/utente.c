@@ -12,6 +12,10 @@
 #define CODICE_PIATTO_NON_SCELTO -1
 #define CODICE_CATEGORIA_FINITA  -2
 
+#define NO_GROUP 0
+#define IS_GROUP_LEADER(gid) ((gid) < 0)
+#define GET_GROUP_SEM_IDX(x) (((x) < 0 ? -(x) : (x)) - 1)
+
 // --- GLOBALI ---
 static char *ftok_file_path = NULL;
 
@@ -20,7 +24,8 @@ static ArrayList *available_dishes[NUM_CATEGORIE_PIATTI] = {NULL, NULL, NULL};
 static ArrayList *staz_rimaste = NULL;
 
 static int flag_ticket = 0;
-static int id_gruppo = -1;
+static int id_gruppo = NO_GROUP;
+static int num_utenti_gruppo_init = 0;
 
 static AuxParams par_aux;
 
@@ -40,6 +45,8 @@ static int id_sem_ctrl_utenti                             = -1;
 static int id_sem_ticket_utenti                           = -1;
 static int id_sem_tavoli                                  = -1;
 static int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
+static int id_sem_wait_groups                             = -1;
+static int id_sem_count_groups                            = -1;
 
 // Code di messaggi
 static int id_mqueue_comm_resp                               = -1;
@@ -165,6 +172,30 @@ int load_ipc_resources(void) {
         id_sem_srvc_utenti[s] = sem_get(ftok_file_path, key_srvc);
         if(id_sem_srvc_utenti[s] == -1) {
             LOG_ERROR("UTENTE", "Errore collegamento semaforo servizio utenti stazione %s!", STAZIONE_TO_STR(s));
+            return 0;
+        }
+    }
+
+    id_sem_wait_groups = sem_get(ftok_file_path, KEY_SEM_ATTESA_GRUPPI);
+    if(id_sem_wait_groups == -1) {
+        LOG_ERROR("UTENTE", "Errore collegamento semaforo attesa gruppi utenti!");
+        return 0;
+    }
+
+    id_sem_count_groups = sem_get(ftok_file_path, KEY_SEM_COUNT_GRUPPI);
+    if(id_sem_count_groups == -1) {
+        LOG_ERROR("UTENTE", "Errore collegamento semaforo conteggio gruppi utenti!");
+        return 0;
+    }
+
+    if(IS_GROUP_LEADER(id_gruppo)) {
+        if(sem_get_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), &num_utenti_gruppo_init) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore lettura semaforo conteggio gruppi utenti!");
+            return 0;
+        }
+
+        if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo_init) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo conteggio gruppi utenti!");
             return 0;
         }
     }
@@ -513,13 +544,18 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
     // Impostazione payload a seconda della stazione
     if(stazione == TS_CASSA) {
         if(menu_scelto[TS_PRIMI] >= CODICE_PIATTO_SCELTO) {
-            request.payload = SIP_BW_CHOOSE_CAT(request.payload, SIP_BW_FIRST_CAT);
+            request.payload = SIP_BW_SET_FIELD(request.payload, SIP_BW_FIRST_CAT);
         }
         if(menu_scelto[TS_SECONDI] >= CODICE_PIATTO_SCELTO) {
-            request.payload = SIP_BW_CHOOSE_CAT(request.payload, SIP_BW_SECOND_CAT);
+            request.payload = SIP_BW_SET_FIELD(request.payload, SIP_BW_SECOND_CAT);
         }
         if(menu_scelto[TS_CAFFE] >= CODICE_PIATTO_SCELTO) {
-            request.payload = SIP_BW_CHOOSE_CAT(request.payload, SIP_BW_COFFEE_CAT);
+            request.payload = SIP_BW_SET_FIELD(request.payload, SIP_BW_COFFEE_CAT);
+        }
+
+        // Gestione sconto ticket
+        if(flag_ticket) {
+            request.payload = SIP_BW_SET_FIELD(request.payload, SIP_BW_DISCOUNT);
         }
     } else {
         request.payload = menu_scelto[stazione];
@@ -624,19 +660,86 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
     return RET_SUCCESS;
 }
 
-// Consente all'utente di cercare un posto a tavola per consumare
-retcode_t trova_posto_tavolo(int menu_scelto[]) {
-    // Costruzione della richiesta
-    SIPRequest request = {
-        .type = SIP_TYP_PROC_WAIT,
-        .client = getpid(),
-        .time_enqueue = time_ns(),
-        .payload = 0
-    };
+// Consente all'utente di aspettare che gli altri membri del gruppo finiscano i task
+retcode_t attendi_membri_gruppo(int avoid_deadlock) {
+    LOG_USR(id_sem_stdout, "Aspetto gli altri membri del gruppo!");
+
+    int should_wait = 1;
+
+    if(avoid_deadlock) {
+        int value;
+        if(sem_get_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), &value) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore lettura valore semaforo attesa gruppi utenti!");
+            return RET_GENERIC_ERR;
+        }
+        should_wait = (value > 1);
+    }
+
+    // l'utente ha finito il task e attende gli altri membri del gruppo
+    if(sem_lock(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Errore decremento semaforo attesa gruppi utenti!");
+        return RET_GENERIC_ERR;
+    }
+
+    if(should_wait) {
+        // Attesa degli altri membri
+        if(sem_wait_zero(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), TIMEOUT_VALUE_SEM) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore attesa semaforo attesa gruppi utenti!");
+            return RET_GENERIC_ERR;
+        }
+    }
+
+    // Ripristino valore semaforo per attesa successiva
+    if(IS_GROUP_LEADER(id_gruppo)) {
+        int num_utenti_gruppo;
+        if(sem_get_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), &num_utenti_gruppo) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore lettura valore semaforo conteggio gruppi utenti!");
+            return RET_GENERIC_ERR;
+        }
+
+        if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore impostazione semaforo attesa gruppi utenti!");
+            return RET_GENERIC_ERR;
+        }
+    }
+
+    // Controllo se nel frattempo la mensa e' stata chiusa
+    switch(controlla_stato_simulazione()) {
+        case RET_SUCCESS:
+            break;
+        case RET_INTERR:
+            LOG_USR(id_sem_stdout, "Ero in attesa dei membri del mio gruppo ma la mensa e' stata chiusa!");
+            return RET_INTERR;
+        default:
+            return RET_GENERIC_ERR;
+    }
+
+    return RET_SUCCESS;
+}
+
+// Consente all'utente di lasciare il gruppo (e' stato interrotto o non ha preso ne PRIMO e SECONDO)
+int libera_membri_gruppo_attesa(void) {
+    // Decremento il numero di membri del gruppo
+    if(sem_lock(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Errore decremento valore semaforo conteggio gruppi utenti!");
+        return 0;
+    }
+
+    // Libera dall'attesa gli altri membri del gruppo
+    if(sem_lock(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Errore decremento valore semaforo attesa gruppi utenti!");
+        return 0;
+    }
+
+    return 1;
+}
+
+// Invia una richiesta al terminale dei tavoli per un numero di posti
+retcode_t invia_richiesta_tavoli(const SIPRequest *request) {
     SIPResponse response;
 
     // Invio richiesta
-    if(mqueue_send(id_mqueue_tavoli, request.type, &request, sizeof(request)) != MQUEUE_SUCCESS) {
+    if(mqueue_send(id_mqueue_tavoli, request->type, request, sizeof(SIPRequest)) != MQUEUE_SUCCESS) {
         LOG_ERROR("UTENTE", "Errore invio messaggi coda tavoli!");
         return RET_GENERIC_ERR;
     }
@@ -660,7 +763,7 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
     }
 
     // Calcolo del tempo di attesa e aggiornamento statistiche
-    uint64_t elapsed = response.time_served - request.time_enqueue;
+    uint64_t elapsed = response.time_served - request->time_enqueue;
     if(!aggiorna_statistiche(STAT_TEMPO_MEDIO_TAVOLI, &elapsed, TS_NESSUNA)) {
         return RET_GENERIC_ERR;
     }
@@ -672,6 +775,77 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
     }
 
     LOG_USR(id_sem_stdout, "Si e' liberato un posto, mi siedo a tavola!");
+
+    return RET_SUCCESS;
+}
+
+// Consente all'utente di cercare un posto a tavola per consumare
+retcode_t trova_posto_tavolo(int menu_scelto[]) {
+    // Costruzione della richiesta
+    SIPRequest request = {
+        .type = SIP_TYP_PROC_WAIT,
+        .client = getpid(),
+        .time_enqueue = time_ns(),
+        .payload = 1
+    };
+
+    // Conteggio numero di posti da richiedere
+    if(id_gruppo != NO_GROUP) {
+        if(IS_GROUP_LEADER(id_gruppo)) {
+            // Il leader del gruppo conta i membri e richiede un numero di posti corrispondente
+            int num_posti;
+
+            if(sem_get_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), &num_posti) != SEM_SUCCESS) {
+                LOG_ERROR("UTENTE", "Errore lettura valore semaforo conteggio gruppi utenti!");
+                return RET_GENERIC_ERR;
+            }
+
+            request.payload = num_posti;
+            retcode_t ret_code = invia_richiesta_tavoli(&request);
+
+            switch(ret_code) {
+                case RET_SUCCESS:
+                    break;
+                case RET_INTERR:
+                    break;
+                default:
+                    return RET_GENERIC_ERR;
+            }
+
+            // Il leader da il via al gruppo (i membri terminano l'attesa)
+            if(sem_lock(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+                LOG_ERROR("UTENTE", "Errore decremento semaforo attesa gruppi utenti!");
+                return 0;
+            }
+
+            if(ret_code == RET_INTERR) {
+                return RET_INTERR;
+            }
+        } else {
+            // Gli altri membri del gruppo attendono che il leader riservi i tavoli
+            switch(attendi_membri_gruppo(0)) {
+                case RET_SUCCESS:
+                    LOG_USR(id_sem_stdout, "Si e' liberato un posto, mi siedo a tavola!");
+                    break;
+                case RET_INTERR:
+                    return RET_INTERR;
+                default:
+                    return RET_GENERIC_ERR;
+            }
+        }
+    } else {
+        // Utente senza gruppo
+        request.payload = 1;
+
+        switch(invia_richiesta_tavoli(&request)) {
+            case RET_SUCCESS:
+                break;
+            case RET_INTERR:
+                return RET_INTERR;
+            default:
+                return RET_GENERIC_ERR;
+        }
+    }
 
     // Simulazione tempo consumazione pasto
     uint64_t min_consumazione = 0;
@@ -773,6 +947,21 @@ int esegui_task_utente(void) {
             continue;
         }
 
+        // Controllo se l'utente fa parte di un gruppo
+        if(id_gruppo != NO_GROUP && stazione == TS_CASSA) {
+            // Gli utenti del gruppo aspettano che tutti i membri finiscano di ordinare
+            switch(attendi_membri_gruppo(1)) {
+                case RET_SUCCESS:
+                    break;
+                case RET_INTERR:
+                    // L'utente e' stato interrotto per chiusura
+                    i = NUM_STAZIONI_DISTRIBUZIONE;
+                    continue;
+                default:
+                    return 0;
+            }
+        }
+
         switch(effettua_ordinazione(menu_scelto, stazione, &retry_sem_idx)) {
             case RET_SUCCESS:
                 // L'utente ha preso il piatto, deve andare alla stazione successiva
@@ -783,6 +972,13 @@ int esegui_task_utente(void) {
                 break;
             case RET_INTERR:
                 // L'utente e' stato interrotto per chiusura
+                if(id_gruppo != NO_GROUP) {
+                    // Se l'utente fa parte di un gruppo avvisa gli altri membri di non aspettarlo
+                    if(!libera_membri_gruppo_attesa()) {
+                        return 0;
+                    }
+                }
+
                 retry_sem_idx = -1;
                 i = NUM_STAZIONI_DISTRIBUZIONE;
                 break;
@@ -796,6 +992,13 @@ int esegui_task_utente(void) {
                 break;
             case RET_GIVE_UP:
                 // L'utente non ha trovato nessun PRIMO e nessun SECONDO
+                if(id_gruppo != NO_GROUP) {
+                    // Se l'utente fa parte di un gruppo avvisa gli altri membri di non aspettarlo
+                    if(!libera_membri_gruppo_attesa()) {
+                        return 0;
+                    }
+                }
+
                 retry_sem_idx = -1;
                 i = NUM_STAZIONI_DISTRIBUZIONE;
                 break;
@@ -818,6 +1021,20 @@ int esegui_task_utente(void) {
         }
     }
 
+    // Controllo se l'utente fa parte di un gruppo
+    if(id_gruppo != NO_GROUP) {
+        // Gli utenti del gruppo aspettano che tutti i membri finiscano di pagare
+        switch(attendi_membri_gruppo(1)) {
+            case RET_SUCCESS:
+                break;
+            case RET_INTERR:
+                // L'utente e' stato interrotto per chiusura
+                return 1;
+            default:
+                return 0;
+        }
+    }
+
     switch(trova_posto_tavolo(menu_scelto)) {
         case RET_SUCCESS:
             LOG_USR(id_sem_stdout, "Torno a casa!");
@@ -830,6 +1047,14 @@ int esegui_task_utente(void) {
             break;
         default:
             return 0;
+    }
+
+    // I leader ripristinano il numero originale di membri nei gruppo
+    if(IS_GROUP_LEADER(id_gruppo)) {
+        if(sem_set_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo_init) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore impostazione semaforo conteggio gruppi utenti!");
+            return 0;
+        }
     }
 
     return 1;
@@ -892,7 +1117,16 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    LOG_USR(id_sem_stdout, "Sono stato inizializzato correttamente!");
+    char buf[LOG_BUF_SIZE];
+    if(id_gruppo == NO_GROUP) {
+        snprintf(buf, LOG_BUF_SIZE, "Sono stato inizializzato correttamente, non faccio parte di nessun gruppo!");
+    } else if(IS_GROUP_LEADER(id_gruppo)) {
+        snprintf(buf, LOG_BUF_SIZE, "Sono stato inizializzato correttamente, sono il leader del gruppo %d!", -id_gruppo);
+    } else {
+        snprintf(buf, LOG_BUF_SIZE, "Sono stato inizializzato correttamente, faccio parte del gruppo %d!", id_gruppo);
+    }
+
+    LOG_USR(id_sem_stdout, buf);
 
 
 

@@ -95,7 +95,8 @@ void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
 #define KEY_SEM_SRVC_UTENTI_SECONDI        0x1E
 #define KEY_SEM_SRVC_UTENTI_CAFFE          0x1F
 #define KEY_SEM_SRVC_UTENTI_CASSA          0x20
-#define KEY_SEM_GRUPPI_UTENTI              0x21
+#define KEY_SEM_ATTESA_GRUPPI              0x21
+#define KEY_SEM_COUNT_GRUPPI               0x22
 
 // Code di messaggi
 #define KEY_MQUEUE_COMUNICAZIONI_RESP      0x31
@@ -211,12 +212,13 @@ typedef struct SIPResponse {
 #define SIP_CODE_STOP_WAIT 0x02
 
 // - Gestione bitwise del payload per le categorie scelte
-#define SIP_BW_FIRST_CAT  01
-#define SIP_BW_SECOND_CAT 02
-#define SIP_BW_COFFEE_CAT 04
+#define SIP_BW_FIRST_CAT   01
+#define SIP_BW_SECOND_CAT  02
+#define SIP_BW_COFFEE_CAT  04
+#define SIP_BW_DISCOUNT   010
 
-#define SIP_BW_CHOOSE_CAT(payload, category) ((payload) | (category))
-#define SIP_BW_IS_CHOSEN_CAT(payload, category) ((payload) & (category))
+#define SIP_BW_SET_FIELD(payload, field) ((payload) | (field))
+#define SIP_BW_IS_FIELD_SET(payload, field) ((payload) & (field))
 
 /**
  * -- Protocollo WNP (Workstation Notification Protocol) --
@@ -291,6 +293,7 @@ typedef struct OSPResponse {
 typedef struct AuxParams {
     uint64_t n_nano_secs;
     int avg_srvc_ticket;
+    double discount_percent;
     int nof_pause;
 } AuxParams;
 

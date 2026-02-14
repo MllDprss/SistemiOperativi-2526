@@ -455,14 +455,18 @@ retcode_t process_request(void) {
     // Costruzione payload a seconda della stazione
     if(staz_assegn == TS_CASSA) {
         // Calcolo del prezzo del pranzo
-        if(SIP_BW_IS_CHOSEN_CAT(request.payload, SIP_BW_FIRST_CAT)) {
+        if(SIP_BW_IS_FIELD_SET(request.payload, SIP_BW_FIRST_CAT)) {
             response.price += stazioni[staz_assegn].prezzi[TS_PRIMI];
         }
-        if(SIP_BW_IS_CHOSEN_CAT(request.payload, SIP_BW_SECOND_CAT)) {
+        if(SIP_BW_IS_FIELD_SET(request.payload, SIP_BW_SECOND_CAT)) {
             response.price += stazioni[staz_assegn].prezzi[TS_SECONDI];
         }
-        if(SIP_BW_IS_CHOSEN_CAT(request.payload, SIP_BW_COFFEE_CAT)) {
+        if(SIP_BW_IS_FIELD_SET(request.payload, SIP_BW_COFFEE_CAT)) {
             response.price += stazioni[staz_assegn].prezzi[TS_CAFFE];
+        }
+
+        if(SIP_BW_IS_FIELD_SET(request.payload, SIP_BW_DISCOUNT)) {
+            response.price = response.price * (100.0 - par_aux.discount_percent) / 100.0;
         }
 
         // Aggiornamento statistiche sul ricavo giornaliero

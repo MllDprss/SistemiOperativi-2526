@@ -9,19 +9,58 @@
 
 // --- MACRO ---
 // Numero di parametri previsti nel file .conf
-#define PARAMETER_NUM 25
-// Numero minimo di lavoratori per coprire tutte le postazioni
-#define MIN_NOF_WORKERS NUM_STAZIONI_DISTRIBUZIONE
-// Numero minimo di nanosecondi in un minuto di simulazione
-#define MIN_N_NANO_SECS 60 // 1000000
-// Numero massimo di nanosecondi in un minuto di simulazione (tempi non fattibili oltre la soglia)
-#define MAX_N_NANO_SECS 60000000000
-// Numero massimo di giorni della simulazione
-#define MAX_SIM_DURATION 365
+#define PARAMETER_NUM 26
 // Percentuale utenti con ticket (80%)
 #define PRECENT_USR_W_TICKET .8
 // Nome file csv delle statistiche
 #define NOME_CSV_STATISTICHE "./output/statistiche.csv"
+
+// Limiti dei parametri
+#define MIN_SIM_DURATION 1   // 1 giorno
+#define MAX_SIM_DURATION 90  // 3 mesi
+
+#define MIN_N_NANO_SECS 60              // 1000000 Valore minimo per rimuovere interferenza overhead
+#define MAX_N_NANO_SECS ((int64_t)60e9) // Valore massimo tempo ragionevole
+
+#define MIN_OVERLOAD_THR 0
+#define MAX_OVERLOAD_THR 500
+
+#define MIN_WORKERS NUM_STAZIONI_DISTRIBUZIONE
+#define MAX_WORKERS 50
+
+#define MIN_PAUSE 0
+#define MAX_PAUSE 10
+
+#define MIN_USERS 1
+#define MAX_USERS 250
+
+#define MIN_X_USERS_PER_GROUP 2
+#define MAX_X_USERS_PER_GROUP 10
+
+#define NO_GROUPS 0
+#define MAX_GROUPS (MAX_USERS / MIN_X_USERS_PER_GROUP)
+
+#define MIN_TABLE_SEATS 10
+#define MAX_TABLE_SEATS 500
+
+#define MIN_AVG_TIME 5    // 5 secondi
+#define MAX_AVG_TIME 1200 // 20 minuti
+
+#define MIN_AVG_REFILL 1   // refill 1 porzione
+#define MAX_AVG_REFILL 100 // refill 100 porzioni
+
+#define MIN_PORZIONI 1
+#define MAX_PORZIONI 1000
+
+#define MIN_SEATS_PER_STATION 1
+#define MAX_SEATS_PER_STATION 20
+
+#define MIN_PRICE 0.01
+#define MAX_PRICE 50.0
+
+#define MIN_DISCOUNT 5
+#define MAX_DISCOUNT 50
+
 
 // Ora di inizio lavoro operatori
 #define CLK_START_DAY_HH 11
@@ -44,80 +83,86 @@
 
 // --- GLOBALI ---
 // Parametri della simulazione
-int SIM_DURATION = -1;
-int64_t N_NANO_SECS = -1;
-int OVERLOAD_THRESHOLD = -1;
+static int SIM_DURATION = -1;
+static int64_t N_NANO_SECS = -1;
+static int OVERLOAD_THRESHOLD = -1;
 
-int MAX_USERS_PER_GROUP = -1;
+static int MAX_USERS_PER_GROUP = -1;
 
-int NOF_WORKERS = -1;
-int NOF_USERS = -1;
-int NOF_WK_SEATS_PRIMI = -1;
-int NOF_WK_SEATS_SECONDI = -1;
-int NOF_WK_SEATS_COFFEE = -1;
-int NOF_WK_SEATS_CASSA = -1;
-int NOF_TABLE_SEATS = -1;
-int NOF_PAUSE = -1;
+static int NOF_WORKERS = -1;
+static int NOF_USERS = -1;
+static int NOF_WK_SEATS_PRIMI = -1;
+static int NOF_WK_SEATS_SECONDI = -1;
+static int NOF_WK_SEATS_COFFEE = -1;
+static int NOF_WK_SEATS_CASSA = -1;
+static int NOF_TABLE_SEATS = -1;
+static int NOF_PAUSE = -1;
 
-int AVG_SRVC_PRIMI = -1;
-int AVG_SRVC_SECONDI = -1;
-int AVG_SRVC_COFFEE = -1;
-int AVG_SRVC_CASSA = -1;
+static int AVG_SRVC_PRIMI = -1;
+static int AVG_SRVC_SECONDI = -1;
+static int AVG_SRVC_COFFEE = -1;
+static int AVG_SRVC_CASSA = -1;
 
-int AVG_REFILL_TIME = -1;
-int AVG_REFILL_PRIMI = -1;
-int MAX_PORZIONI_PRIMI = -1;
-int AVG_REFILL_SECONDI = -1;
-int MAX_PORZIONI_SECONDI = -1;
+static int AVG_REFILL_TIME = -1;
+static int AVG_REFILL_PRIMI = -1;
+static int MAX_PORZIONI_PRIMI = -1;
+static int AVG_REFILL_SECONDI = -1;
+static int MAX_PORZIONI_SECONDI = -1;
 
-double PRICE_PRIMI = -1;
-double PRICE_SECONDI = -1;
-double PRICE_COFFEE = -1;
+static double PRICE_PRIMI = -1;
+static double PRICE_SECONDI = -1;
+static double PRICE_COFFEE = -1;
 
-int AVG_SRVC_TICKET = -1;
+static int AVG_SRVC_TICKET = -1;
+
+static double DISCOUNT_PERCENT = -1;
 
 // Array delle stazioni di distribuzione
-Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
+static Stazione stazioni[NUM_STAZIONI_DISTRIBUZIONE];
 
 // Path del file per la generazione della chiave
-char *ftok_file_path = NULL;
+static char *ftok_file_path = NULL;
 
 // Struttura gestione statistiche
-Statistiche stat;
+static Statistiche stat;
 
 // Process group id dei processi figli (DEVE ESSERE INIZIALIZZATO a 0!)
-pid_t pgid_figli = 0;
+static pid_t pgid_figli = 0;
 
 // Array assegnazioni operatori
-TipoStazione *assegnazioni = NULL;
+static TipoStazione *assegnazioni = NULL;
+
+// Numero totale gruppi di utenti nella simulazione
+static int num_gruppi_utenti = 0;
 
 // --- RISORSE ipc ---
 // Segmenti di memoria condivisa
-shmem_seg shmem_stat        = EMPTY_SHMEM_SEG;
-shmem_seg shmem_stazioni    = EMPTY_SHMEM_SEG;
-shmem_seg shmem_par_aux     = EMPTY_SHMEM_SEG;
-shmem_seg shmem_sim_status  = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_stat          = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_stazioni      = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_par_aux       = EMPTY_SHMEM_SEG;
+static shmem_seg shmem_sim_status    = EMPTY_SHMEM_SEG;
 
 // Semafori
-int id_sem_stdout                                      = -1;
-int id_sem_sim_status                                  = -1;
-int id_sem_ctrl_operatori                              = -1;
-int id_sem_ctrl_utenti                                 = -1;
-int id_sem_ctrl_terminali                              = -1;
-int id_sem_ticket_utenti                               = -1;
-int id_sem_tavoli                                      = -1;
-int id_sem_count_wt_operatori                          = -1;
-int id_sem_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
-int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
-int id_sem_gruppi_utenti                               = -1;
+static int id_sem_stdout                                      = -1;
+static int id_sem_sim_status                                  = -1;
+static int id_sem_ctrl_operatori                              = -1;
+static int id_sem_ctrl_utenti                                 = -1;
+static int id_sem_ctrl_terminali                              = -1;
+static int id_sem_ticket_utenti                               = -1;
+static int id_sem_tavoli                                      = -1;
+static int id_sem_count_wt_operatori                          = -1;
+static int id_sem_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
+static int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
+static int id_sem_wait_groups                                 = -1;
+static int id_sem_count_groups                                = -1;
 
 // Code di messaggi
-int id_mqueue_comm_resp                                   = -1;
-int id_mqueue_ticket_utenti                               = -1;
-int id_mqueue_tavoli                                      = -1;
-int id_mqueue_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
-int id_mqueue_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
-int id_mqueue_assign_operatori                            = -1;
+static int id_mqueue_comm_resp                                   = -1;
+static int id_mqueue_ticket_utenti                               = -1;
+static int id_mqueue_tavoli                                      = -1;
+static int id_mqueue_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
+static int id_mqueue_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
+static int id_mqueue_assign_operatori                            = -1;
 
 // --- FUNZIONI ---
 // Handler dei segnali del responsabile
@@ -353,6 +398,10 @@ int recupero_dati(FILE *file){
             if(!set_parametro_int(&AVG_SRVC_TICKET, (int)value, parameter, &parameter_count)) {
                 return 0;
             }
+        } else if(strequals(parameter, "DISCOUNT_PERCENT")) {
+            if(!set_parametro_double(&DISCOUNT_PERCENT, value, parameter, &parameter_count)) {
+                return 0;
+            }
         } else {
             LOG_ERROR("RESPONSABILE MENSA", "Parametro <%s> non identificato!", parameter);
             return 0;
@@ -371,132 +420,138 @@ int recupero_dati(FILE *file){
 // Controlla che il valore dei parametri letti sia corretto
 int controllo_parametri(void) {
     // Controllo sulla durata della simulazione
-    if(SIM_DURATION <= 0 || SIM_DURATION > MAX_SIM_DURATION) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il numero di giorni della simulazioni deve essere fra 1 e %d!", MAX_SIM_DURATION);
+    if(SIM_DURATION < MIN_SIM_DURATION || SIM_DURATION > MAX_SIM_DURATION) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro SIM_DURATION = [%d, %d]!", MIN_SIM_DURATION, MAX_SIM_DURATION);
         return 0;
     }
 
     // Controllo sul numero di durata (ns) dei minuti
     if(N_NANO_SECS < MIN_N_NANO_SECS || N_NANO_SECS > MAX_N_NANO_SECS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore, in nanosecondi, della durata di un minuto deve essere fra %.0e e %.0e!", (double)MIN_N_NANO_SECS, (double)MAX_N_NANO_SECS);
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro N_NANO_SECS = [%.0e, %.0e]!", (double)MIN_N_NANO_SECS, (double)MAX_N_NANO_SECS);
         return 0;
     }
 
     // Controllo sul valore di soglia degli utenti in attesa
-    if(OVERLOAD_THRESHOLD < 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore della soglia di sovraccarico deve essere pari o superiore a 0!");
+    if(OVERLOAD_THRESHOLD < MIN_OVERLOAD_THR || OVERLOAD_THRESHOLD > MAX_OVERLOAD_THR) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro OVERLOAD_THRESHOLD = [%d, %d]!", MIN_OVERLOAD_THR, MAX_OVERLOAD_THR);
         return 0;
     }
 
     // Controllo sul valore di numero utenti massimo per gruppo
-    if(MAX_USERS_PER_GROUP <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore del numero massimo di utenti per gruppo deve essere pari o superiore a 1!");
+    if(MAX_USERS_PER_GROUP != 0 && (MAX_USERS_PER_GROUP < MIN_X_USERS_PER_GROUP || MAX_USERS_PER_GROUP > MAX_X_USERS_PER_GROUP)) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro MAX_USERS_PER_GROUP = %d, [%d, %d]!", NO_GROUPS, MIN_X_USERS_PER_GROUP, MAX_X_USERS_PER_GROUP);
         return 0;
     }
 
     //Controllo sul numero minimo di lavoratori
-    if(NOF_WORKERS < MIN_NOF_WORKERS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il numero di operatori deve essere pari o superiore a %d!", MIN_NOF_WORKERS);
+    if(NOF_WORKERS < MIN_WORKERS || NOF_WORKERS > MAX_WORKERS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro NOF_WORKERS = [%d, %d]!", MIN_WORKERS, MAX_WORKERS);
         return 0;
     }
 
     //Controllo sul numero minimo di utenti
-    if(NOF_USERS <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il numero di utenti deve essere pari o superiore a 1!");
+    if(NOF_USERS < MIN_USERS || NOF_USERS > MAX_USERS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro NOF_USERS = [%d, %d]!", MIN_USERS, MAX_USERS);
         return 0;
     }
 
     // Controllo sul numero di posti di lavoro per gli operatori
-    if(NOF_WK_SEATS_PRIMI <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il numero di posti nella stazione primi deve essere pari o superiore a 1!");
+    if(NOF_WK_SEATS_PRIMI < MIN_SEATS_PER_STATION || NOF_WK_SEATS_PRIMI > MAX_SEATS_PER_STATION) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro NOF_WK_SEATS_PRIMI = [%d, %d]!", MIN_SEATS_PER_STATION, MAX_SEATS_PER_STATION);
         return 0;
     }
-    if(NOF_WK_SEATS_SECONDI <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il numero di posti nella stazione secondi deve essere pari o superiore a 1!");
+    if(NOF_WK_SEATS_SECONDI < MIN_SEATS_PER_STATION || NOF_WK_SEATS_SECONDI > MAX_SEATS_PER_STATION) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro NOF_WK_SEATS_SECONDI = [%d, %d]!", MIN_SEATS_PER_STATION, MAX_SEATS_PER_STATION);
         return 0;
     }
-    if(NOF_WK_SEATS_COFFEE <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il numero di posti nella stazione caffe' deve essere pari o superiore a 1!");
+    if(NOF_WK_SEATS_COFFEE < MIN_SEATS_PER_STATION || NOF_WK_SEATS_COFFEE > MAX_SEATS_PER_STATION) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro NOF_WK_SEATS_COFFEE = [%d, %d]!", MIN_SEATS_PER_STATION, MAX_SEATS_PER_STATION);
         return 0;
     }
-    if(NOF_WK_SEATS_CASSA <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il numero di posti nella stazione cassa deve essere pari o superiore a 1!");
+    if(NOF_WK_SEATS_CASSA < MIN_SEATS_PER_STATION || NOF_WK_SEATS_CASSA > MAX_SEATS_PER_STATION) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro NOF_WK_SEATS_CASSA = [%d, %d]!", MIN_SEATS_PER_STATION, MAX_SEATS_PER_STATION);
         return 0;
     }
 
     // Controllo valore numero di tavoli
-    if(NOF_TABLE_SEATS <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il numero di posti dei tavoli deve essere pari o superiore a 1!");
+    if(NOF_TABLE_SEATS < MIN_TABLE_SEATS || NOF_TABLE_SEATS > MAX_TABLE_SEATS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro NOF_TABLE_SEATS = [%d, %d]!", MIN_TABLE_SEATS, MAX_TABLE_SEATS);
         return 0;
     }
 
     // Controllo del valore di pause giornaliere
-    if(NOF_PAUSE <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il numero di pause deve essere pari o superiore a 1!");
+    if(NOF_PAUSE < MIN_PAUSE || NOF_PAUSE > MAX_PAUSE) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro NOF_PAUSE = [%d, %d]!", MIN_PAUSE, MAX_PAUSE);
         return 0;
     }
 
     // Controllo dei valori medi per tipologia servizio
-    if(AVG_SRVC_PRIMI <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore, in secondi, del tempo medio erogazione primi deve essere pari o superiore a 1!");
+    if(AVG_SRVC_PRIMI < MIN_AVG_TIME || AVG_SRVC_PRIMI > MAX_AVG_TIME) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro AVG_SRVC_PRIMI = [%d, %d]!", MIN_AVG_TIME, MAX_AVG_TIME);
         return 0;
     }
-    if(AVG_SRVC_SECONDI <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore, in secondi, del tempo medio erogazione secondi deve essere pari o superiore a 1!");
+    if(AVG_SRVC_SECONDI < MIN_AVG_TIME || AVG_SRVC_SECONDI > MAX_AVG_TIME) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro AVG_SRVC_SECONDI = [%d, %d]!", MIN_AVG_TIME, MAX_AVG_TIME);
         return 0;
     }
-    if(AVG_SRVC_COFFEE <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore, in secondi, del tempo medio erogazione caffe' deve essere pari o superiore a 1!");
+    if(AVG_SRVC_COFFEE < MIN_AVG_TIME || AVG_SRVC_COFFEE > MAX_AVG_TIME) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro AVG_SRVC_COFFEE = [%d, %d]!", MIN_AVG_TIME, MAX_AVG_TIME);
         return 0;
     }
-    if(AVG_SRVC_CASSA <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore, in secondi, del tempo medio servizio cassa deve essere pari o superiore a 1!");
+    if(AVG_SRVC_CASSA < MIN_AVG_TIME || AVG_SRVC_CASSA > MAX_AVG_TIME) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro AVG_SRVC_CASSA = [%d, %d]!", MIN_AVG_TIME, MAX_AVG_TIME);
         return 0;
     }
 
     // Controllo sil valore medio tempo di rifornimento
-    if(AVG_REFILL_TIME <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore, in secondi, del tempo di rifornimento deve essere pari o superiore a 1!");
+    if(AVG_REFILL_TIME < MIN_AVG_TIME || AVG_REFILL_TIME > MAX_AVG_TIME) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro AVG_REFILL_TIME = [%d, %d]!", MIN_AVG_TIME, MAX_AVG_TIME);
         return 0;
     }
 
     // Controllo valori di rifornimento periodico e numero massimo rifornimento giornaliero primi
-    if(MAX_PORZIONI_PRIMI <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore massimo del rifornimento giornaliero primi deve essere pari o superiore a 1!");
+    if(MAX_PORZIONI_PRIMI < MIN_PORZIONI || MAX_PORZIONI_PRIMI > MAX_PORZIONI) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro MAX_PORZIONI_PRIMI = [%d, %d]!", MIN_PORZIONI, MAX_PORZIONI);
         return 0;
     }
-    if(AVG_REFILL_PRIMI <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore del rifornimento periodico primi deve essere pari o superiore a 1!");
+    if(AVG_REFILL_PRIMI < MIN_AVG_REFILL || AVG_REFILL_PRIMI > MAX_AVG_REFILL) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro AVG_REFILL_PRIMI = [%d, %d]!", MIN_AVG_REFILL, MAX_AVG_REFILL);
         return 0;
     }
 
     // Controllo valori di rifornimento periodico e numero massimo rifornimento giornaliero secondi
-    if(MAX_PORZIONI_SECONDI <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore massimo del rifornimento giornaliero secondi deve essere pari o superiore a 1!");
+    if(MAX_PORZIONI_SECONDI < MIN_PORZIONI || MAX_PORZIONI_SECONDI > MAX_PORZIONI) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro MAX_PORZIONI_SECONDI = [%d, %d]!", MIN_PORZIONI, MAX_PORZIONI);
         return 0;
     }
-    if(AVG_REFILL_SECONDI <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore del rifornimento periodico secondi deve essere pari o superiore a 1!");
+    if(AVG_REFILL_SECONDI < MIN_AVG_REFILL || AVG_REFILL_SECONDI > MAX_AVG_REFILL) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro AVG_REFILL_SECONDI = [%d, %d]!", MIN_AVG_REFILL, MAX_AVG_REFILL);
         return 0;
     }
 
     // Controllo valori dei prezzi
-    if(PRICE_PRIMI < 0.01) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore del prezzo dei primi deve essere pari o superiore a $ 0.01!");
+    if(PRICE_PRIMI < MIN_PRICE || PRICE_PRIMI > MAX_PRICE) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro PRICE_PRIMI = [%.2f, %.2f]!", MIN_PRICE, MAX_PRICE);
         return 0;
     }
-    if(PRICE_SECONDI < 0.01) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore del prezzo dei secondi deve essere pari o superiore a $ 0.01!");
+    if(PRICE_SECONDI < MIN_PRICE || PRICE_SECONDI > MAX_PRICE) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro PRICE_SECONDI = [%.2f, %.2f]!", MIN_PRICE, MAX_PRICE);
         return 0;
     }
-    if(PRICE_COFFEE < 0.01) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore del prezzo dei caffe' deve essere pari o superiore a $ 0.01!");
+    if(PRICE_COFFEE < MIN_PRICE || PRICE_COFFEE > MAX_PRICE) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro PRICE_COFFEE = [%.2f, %.2f]!", MIN_PRICE, MAX_PRICE);
         return 0;
     }
 
     // Controllo tempo medio validazione biglietto
-    if(AVG_SRVC_TICKET <= 0) {
-        LOG_ERROR("RESPONSABILE MENSA", "Il valore, in secondi, del tempo validazione biglietto deve essere pari o superiore a 1!");
+    if(AVG_SRVC_TICKET < MIN_AVG_TIME || AVG_SRVC_TICKET > MAX_AVG_TIME) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro AVG_SRVC_TICKET = [%d, %d]!", MIN_AVG_TIME, MAX_AVG_TIME);
+        return 0;
+    }
+
+    // Controllo sconto utenti con ticket
+    if(DISCOUNT_PERCENT < MIN_DISCOUNT || DISCOUNT_PERCENT > MAX_DISCOUNT) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro DISCOUNT_PERCENT = [%d, %d]!", MIN_DISCOUNT, MAX_DISCOUNT);
         return 0;
     }
 
@@ -681,6 +736,7 @@ int inizializza_risorse_ipc(void) {
     AuxParams aux = {
         .n_nano_secs = (uint64_t)N_NANO_SECS,
         .avg_srvc_ticket = AVG_SRVC_TICKET,
+        .discount_percent = DISCOUNT_PERCENT,
         .nof_pause = NOF_PAUSE
     };
     if(shmem_write(&aux, &shmem_par_aux) != SHM_SUCCESS) {
@@ -793,9 +849,15 @@ int inizializza_risorse_ipc(void) {
         }
     }
 
-    id_sem_gruppi_utenti = sem_create(NOF_USERS / MAX_USERS_PER_GROUP + 1, ftok_file_path, KEY_SEM_GRUPPI_UTENTI);
-    if(id_sem_gruppi_utenti == -1) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo gruppi utenti!");
+    id_sem_wait_groups = sem_create(MAX_GROUPS, ftok_file_path, KEY_SEM_ATTESA_GRUPPI);
+    if(id_sem_wait_groups == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo attesa gruppi utenti!");
+        return 0;
+    }
+
+    id_sem_count_groups = sem_create(MAX_GROUPS, ftok_file_path, KEY_SEM_COUNT_GRUPPI);
+    if(id_sem_count_groups == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo conteggio gruppi utenti!");
         return 0;
     }
 
@@ -898,7 +960,8 @@ void libera_risorse_ipc(void) {
         sem_destroy(id_sem_srvc_utenti[s]);
     }
 
-    sem_destroy(id_sem_gruppi_utenti);
+    sem_destroy(id_sem_wait_groups);
+    sem_destroy(id_sem_count_groups);
 
     // -- CODE DI MESSAGGI --
     mqueue_destroy(id_mqueue_comm_resp);
@@ -924,7 +987,7 @@ void inizializza_array_assegnazioni(int nof_workers) {
         offset++;
     }
 
-    int restanti = nof_workers - MIN_NOF_WORKERS;
+    int restanti = nof_workers - MIN_WORKERS;
 
     // Assegnazione lavoratori restanti in base alla priorita'
     double prior[NUM_STAZIONI_DISTRIBUZIONE] = {
@@ -1008,6 +1071,73 @@ int assegna_operatori(int nof_workers) {
     return 1;
 }
 
+// Crea un array di N identificatori per assegnare N utenti ai gruppi
+int inizializza_gruppi_utenti(int nof_users, int groups[]) {
+    // Se i gruppi sono disabilitati, assegna tutti come singoli
+    if(MAX_USERS_PER_GROUP == NO_GROUPS || num_gruppi_utenti >= MAX_GROUPS) {
+        for(int i = 0; i < nof_users; i++) {
+            groups[i] = NO_GROUPS;
+        }
+        return 1;
+    }
+
+    int max_gruppi = nof_users / MIN_X_USERS_PER_GROUP;
+
+    int nuovi_gruppi = (rand() % max_gruppi) + 1;
+    int remaining_users = nof_users;
+    int user_idx = 0;
+
+    while(remaining_users > 1 && nuovi_gruppi > 0) {
+        // Determina dimensione del gruppo corrente
+        int max_size = (remaining_users > MAX_USERS_PER_GROUP) ? MAX_USERS_PER_GROUP : remaining_users;
+        int group_size = (rand() % (max_size - MIN_X_USERS_PER_GROUP + 1)) + MIN_X_USERS_PER_GROUP;
+
+        // Impostazione numero membri del gruppo in memoria condivisa
+        if(sem_set_value(id_sem_count_groups, num_gruppi_utenti, group_size) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo conteggio gruppi utenti!");
+            return 0;
+        }
+
+        // Assegna gli utenti a questo gruppo
+        for(int i = 0; i < group_size; i++) {
+            if(i == 0) {
+                // Primo utente = leader (valore negativo)
+                groups[user_idx] = -(num_gruppi_utenti + 1);
+            } else {
+                // Altri membri (valore positivo)
+                groups[user_idx] = num_gruppi_utenti + 1;
+            }
+            user_idx++;
+        }
+
+        remaining_users -= group_size;
+        num_gruppi_utenti++;
+        nuovi_gruppi--;
+    }
+
+    // Se ci sono utenti rimasti e non possiamo creare più gruppi, assegnali come singoli
+    while(user_idx < nof_users) {
+        groups[user_idx] = NO_GROUPS;  // utente singolo
+        user_idx++;
+    }
+
+    // Mescola l'array
+    for(int i = nof_users - 1; i > 0; i--) {
+        int random_index = rand() % (i + 1);
+
+        int tmp = groups[i];
+        groups[i] = groups[random_index];
+        groups[random_index] = tmp;
+    }
+
+    for(int i = 0; i < nof_users; i++) {
+        printf("%d ", groups[i]);
+    }
+    printf("\n");
+
+    return 1;
+}
+
 // Effettua una fork() sul responsabile ed esegue il figlio con execve
 int crea_sub_processo(const char *process, char *const *argv, pid_t *pgid) {
     pid_t pid = fork();
@@ -1054,9 +1184,20 @@ int inizializza_utenti(int nof_users) {
     char str_flag_ticket[MAX_LINE_LEN];
     char str_id_gruppo[MAX_LINE_LEN];
 
-    for(int k = 0; k < nof_users; k++) {
-        snprintf(str_flag_ticket, MAX_LINE_LEN, "%d", k < nof_users * PRECENT_USR_W_TICKET ? 1 : 0);
-        snprintf(str_id_gruppo, MAX_LINE_LEN, "0");
+    int *groups = (int *)malloc(nof_users * sizeof(int));
+    if(!groups) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore allocazione array gruppi utenti!");
+        return 0;
+    }
+
+    if(!inizializza_gruppi_utenti(nof_users, groups)) {
+        free(groups);
+        return 0;
+    }
+
+    for(int i = 0; i < nof_users; i++) {
+        snprintf(str_flag_ticket, MAX_LINE_LEN, "%d", i < nof_users * PRECENT_USR_W_TICKET ? 1 : 0);
+        snprintf(str_id_gruppo, MAX_LINE_LEN, "%d", groups[i]);
 
         char *argv_utente[ARG_COUNT_UTENTE + 1] = {
             "utente",
@@ -1068,9 +1209,12 @@ int inizializza_utenti(int nof_users) {
 
         if(!crea_sub_processo("./bin/utente", argv_utente, &pgid_figli)) {
             LOG_ERROR("RESPONSABILE MENSA", "Impossibile inizializzare utente!");
+            free(groups);
             return 0;
         }
     }
+
+    free(groups);
 
     return 1;
 }
