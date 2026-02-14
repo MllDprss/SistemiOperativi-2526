@@ -67,7 +67,7 @@ void LOG_OPR(int id_sem, const char *fmt, ...);
 void LOG_USR(int id_sem, const char *fmt, ...);
 void LOG_TER(int id_sem, const char *fmt, ...);
 void LOG_COMM_DIS(int id_sem, const char *fmt, ...);
-void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
+void LOG_NEW_USRS(int id_sem, const char *fmt, ...);
 
 
 
@@ -150,7 +150,7 @@ void LOG_NEW_USRS(int id_sem, const char *ftm, ...);
  * -- Protocollo MCP (Mess Control Protocol) --
  * 
  * Usato da un processo figlio o esterno per
- * comunicare con il RESPONSABILE in modo da
+ * comunicare con il responsabile in modo da
  * alterare lo stato della simulazione.
  */
 // - Formato richiesta -
@@ -180,7 +180,12 @@ typedef struct MCPResponse {
 /**
  * -- Protocollo SIP (Service Interaction Protocol) --
  * 
- * DEBUG
+ * Protocollo usato dagli utenti per richiedere servizi
+ * agli addetti. Usato per i ticket, alle stazioni di
+ * distribuzione cibo, cassa e tavoli.
+ * Viene anche usato dal responsabile alla chiusura
+ * della mensa per congedare gli utenti in attesa nelle
+ * code.
  */
 // - Formato richiesta -
 typedef struct SIPRequest {
@@ -223,7 +228,8 @@ typedef struct SIPResponse {
 /**
  * -- Protocollo WNP (Workstation Notification Protocol) --
  * 
- * DEBUG
+ * Usato dagli operatori per notificare/attendere un posto
+ * di lavoro alla stazione a cui sono stati assegnati.
  */
 // - Formato notifica -
 typedef struct WNPMessage {
@@ -239,7 +245,8 @@ typedef struct WNPMessage {
 /**
  * -- Protocollo OSP (Operator Scheduling Protocol) --
  * 
- * DEBUG
+ * Utilizzato dal responsabile per notificare agli
+ * operatori a quali stazioni sono state assegnate.
  */
 // - Formato richiesta -
 typedef struct OSPRequest {
@@ -273,8 +280,6 @@ typedef struct OSPResponse {
 #define GENERA_PROBABILITA(percent) (rand() % 100 < (percent))
 
 // Macro percentuali politiche di refill
-#define PERCENT_AVG_SRVC_PRIMI   20
-#define PERCENT_AVG_SRVC_SECONDI 20
 #define PERCENT_AVG_REFILL_TIME  35
 
 // Tempo consumazione pasto MIN +/- PERCENTUALE

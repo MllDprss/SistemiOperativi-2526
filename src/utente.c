@@ -195,7 +195,7 @@ int load_ipc_resources(void) {
         }
 
         if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo_init) != SEM_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo conteggio gruppi utenti!");
+            LOG_ERROR("UTENTE", "Errore impostazione semaforo conteggio gruppi utenti!");
             return 0;
         }
     }

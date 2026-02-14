@@ -11,7 +11,7 @@
 // Numero di parametri previsti nel file .conf
 #define PARAMETER_NUM 26
 // Percentuale utenti con ticket (80%)
-#define PRECENT_USR_W_TICKET .8
+#define PERCENT_USR_W_TICKET .8
 // Nome file csv delle statistiche
 #define NOME_CSV_STATISTICHE "./output/statistiche.csv"
 
@@ -76,7 +76,7 @@
 #define CLK_END_DAY_MM 30
 // Range orario refill
 #define CLK_REFILL_START_HH 12
-#define CLK_REFILL_START_MM  0
+#define CLK_REFILL_START_MM 10
 #define CLK_REFILL_END_HH   13
 #define CLK_REFILL_END_MM   50
 #define CLK_REFILL_STEP_MM  10
@@ -704,6 +704,11 @@ void inizializza_stazioni(void) {
     stazioni[TS_CAFFE].tempo_medio_servizio = AVG_SRVC_COFFEE;
     stazioni[TS_CAFFE].posti_lavoro_totali = NOF_WK_SEATS_COFFEE;
 
+    // Impostazione quantita' infinita dolci/caffe'
+    for(int k = 0; k < stazioni[TS_CAFFE].num_piatti ; k++) {
+        stazioni[TS_CAFFE].quant[k] = QT_INFINITA_PIATTI;
+    }
+
     stazioni[TS_CASSA].tempo_medio_servizio = AVG_SRVC_CASSA;
     stazioni[TS_CASSA].posti_lavoro_totali = NOF_WK_SEATS_CASSA;
     stazioni[TS_CASSA].prezzi[TS_PRIMI] = PRICE_PRIMI;
@@ -1196,7 +1201,7 @@ int inizializza_utenti(int nof_users) {
     }
 
     for(int i = 0; i < nof_users; i++) {
-        snprintf(str_flag_ticket, MAX_LINE_LEN, "%d", i < nof_users * PRECENT_USR_W_TICKET ? 1 : 0);
+        snprintf(str_flag_ticket, MAX_LINE_LEN, "%d", i < nof_users * PERCENT_USR_W_TICKET ? 1 : 0);
         snprintf(str_id_gruppo, MAX_LINE_LEN, "%d", groups[i]);
 
         char *argv_utente[ARG_COUNT_UTENTE + 1] = {
@@ -1281,7 +1286,7 @@ int refill_stazioni_primi_secondi(SimClock *clock) {
     // Refill stazione primi
     for(int k = 0; k < stazioni[TS_PRIMI].num_piatti; k++) {
         if(stazioni[TS_PRIMI].quant[k] < MAX_PORZIONI_PRIMI) {
-            stazioni[TS_PRIMI].quant[k] += genera_valore_intervallo_percent(AVG_REFILL_PRIMI, PERCENT_AVG_SRVC_PRIMI);
+            stazioni[TS_PRIMI].quant[k] += AVG_REFILL_PRIMI;
             refill_primi = 1;
         }
     }
@@ -1294,7 +1299,7 @@ int refill_stazioni_primi_secondi(SimClock *clock) {
     // Refill stazione secondi
     for(int k = 0; k < stazioni[TS_SECONDI].num_piatti; k++) {
         if(stazioni[TS_SECONDI].quant[k] < MAX_PORZIONI_SECONDI) {
-            stazioni[TS_SECONDI].quant[k] += genera_valore_intervallo_percent(AVG_REFILL_SECONDI, PERCENT_AVG_SRVC_SECONDI);
+            stazioni[TS_SECONDI].quant[k] += AVG_REFILL_SECONDI;
             refill_secondi = 1;
         }
     }
@@ -1302,11 +1307,6 @@ int refill_stazioni_primi_secondi(SimClock *clock) {
     if(refill_secondi) {
         t_refill = (uint64_t)genera_valore_intervallo_percent(AVG_REFILL_TIME, PERCENT_AVG_REFILL_TIME) * N_NANO_SECS / 60ULL;
         sleep_ns(t_refill);
-    }
-
-    // Refill stazione caffe'
-    for(int k = 0; k < stazioni[TS_CAFFE].num_piatti ; k++) {
-        stazioni[TS_CAFFE].quant[k] = QT_INFINITA_PIATTI;
     }
 
     // Aggiorna le stazioni e rilascia la memoria
@@ -1696,6 +1696,11 @@ int simulazione_mensa(void) {
             }
 
             if(!assegna_operatori(NOF_WORKERS)) {
+                return 0;
+            }
+
+            // Primo refill della giornata
+            if(!refill_stazioni_primi_secondi(&clock)) {
                 return 0;
             }
         }

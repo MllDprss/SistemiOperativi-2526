@@ -229,7 +229,7 @@ int main(int argc, char *argv[]) {
 
         // Lettura valore dello stato
         if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
-            LOG_ERROR("UTENTE", "Impossibile leggere dalla memoria condivisa dello stato della simulazione!");
+            LOG_ERROR("TERMINALE", "Impossibile leggere dalla memoria condivisa dello stato della simulazione!");
             termina_processo();
         }
 
