@@ -726,22 +726,16 @@ int esegui_task_apertura_mensa(void) {
 // Task dell'operatore appena finisce la giornata di lavoro
 int esegui_task_fine_lavoro(void) {
     if(posto_assegn != -1) {
+        // Aggiornamento statistiche sui piatti avanzati
+        if(!aggiorna_statistiche(STAT_NUM_PIATTI_AVANZATI, NULL)) {
+            return 0;
+        }
+
         // L'operatore lascia il posto se stava lavorando
         if(sem_release(id_sem_seats_operatori[staz_assegn], posto_assegn) != SEM_SUCCESS) {
             LOG_ERROR("OPERATORE", "Errore rilascio semaforo postazioni operatori stazione %s!", STAZIONE_TO_STR(staz_assegn));
             return 0;
         }
-    } else {
-        // L'operatore decrementa il semaforo conteggio utenti in attesa se era in attesa
-        if(sem_lock(id_sem_count_wt_operatori, (int)staz_assegn) != SEM_SUCCESS) {
-            LOG_ERROR("OPERATORE", "Errore decremento semaforo conteggio operatori in attesa!");
-            return 0;
-        }
-    }
-
-    // Aggiornamento statistiche sui piatti avanzati
-    if(!aggiorna_statistiche(STAT_NUM_PIATTI_AVANZATI, NULL)) {
-        return 0;
     }
 
     // Reset flag conteggio operatore attivo e conteggio pause giornaliere

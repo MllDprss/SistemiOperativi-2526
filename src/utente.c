@@ -1049,14 +1049,6 @@ int esegui_task_utente(void) {
             return 0;
     }
 
-    // I leader ripristinano il numero originale di membri nei gruppo
-    if(IS_GROUP_LEADER(id_gruppo)) {
-        if(sem_set_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo_init) != SEM_SUCCESS) {
-            LOG_ERROR("UTENTE", "Errore impostazione semaforo conteggio gruppi utenti!");
-            return 0;
-        }
-    }
-
     return 1;
 }
 
@@ -1151,6 +1143,20 @@ int main(int argc, char *argv[]) {
                 break;
 
             case SIM_STATUS_START_DAY:
+                utente_processato = 0;
+
+                // I leader ripristinano il numero originale di membri nei gruppo
+                if(IS_GROUP_LEADER(id_gruppo)) {
+                    if(sem_set_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo_init) != SEM_SUCCESS) {
+                        LOG_ERROR("UTENTE", "Errore impostazione semaforo conteggio gruppi utenti!");
+                        return 0;
+                    }
+
+                    if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo_init) != SEM_SUCCESS) {
+                        LOG_ERROR("UTENTE", "Errore impostazione semaforo conteggio gruppi utenti!");
+                        return 0;
+                    }
+                }
                 break;
             
             case SIM_STATUS_OPEN:
@@ -1167,7 +1173,6 @@ int main(int argc, char *argv[]) {
                 break;
 
             case SIM_STATUS_CLOSE:
-                utente_processato = 0;
                 break;
 
             case SIM_STATUS_END_DAY:
