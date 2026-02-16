@@ -379,6 +379,12 @@ retcode_t attendi_turno_di_lavoro(void) {
         return RET_GENERIC_ERR;
     }
 
+    // Decremento semaforo conteggio utenti
+    if(sem_lock(id_sem_count_wt_operatori, staz_assegn) != SEM_SUCCESS) {
+        LOG_ERROR("OPERATORE", "Errore decremento semaforo conteggio operatori in attesa!");
+        return RET_GENERIC_ERR;
+    }
+
     // Controllo se il responsabile ha congedato l'operatore
     if(message.type == WNP_TYP_INT_WAIT) {
         LOG_OPR(id_sem_stdout, "Ero in attesa che si liberasse un posto di lavoro ma la mensa e' stata chiusa!");
@@ -545,7 +551,11 @@ retcode_t decisione_pausa(void) {
     // Controllo se ci sono operatori in attesa
     switch(sem_lock_nowait(id_sem_count_wt_operatori, staz_assegn)) {
         case SEM_SUCCESS:
-            // C'e' almeno un operatore in attesa, non eseguo nulla e invio notifica posto libero
+            // C'e' almeno un operatore in attesa, incremento il semaforo e invio notifica posto libero
+            if(sem_release(id_sem_count_wt_operatori, staz_assegn) != SEM_SUCCESS) {
+                LOG_ERROR("OPERATORE", "Errore incremento semaforo conteggio operatori in attesa!");
+                return RET_GENERIC_ERR;
+            }
             break;
 
         case SEM_ZERO_VAL_ERR:

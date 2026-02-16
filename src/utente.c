@@ -915,6 +915,12 @@ int esegui_task_utente(void) {
             case RET_SUCCESS:
                 break;
             case RET_INTERR:
+                if(id_gruppo != NO_GROUP) {
+                    // Se l'utente fa parte di un gruppo avvisa gli altri membri di non aspettarlo
+                    if(!libera_membri_gruppo_attesa()) {
+                        return 0;
+                    }
+                }
                 return 1;
             default:
                 return 0;
