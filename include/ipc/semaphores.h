@@ -31,6 +31,7 @@ semerr_t sem_set_all(int id, int num, int val);
 semerr_t sem_lock(int id, int i);
 semerr_t sem_lock_nowait(int id, int i);
 semerr_t sem_release(int id, int i);
+semerr_t sem_check_zero_release_by(int id, int i, int val);
 semerr_t sem_get_value(int id, int i, int *value);
 semerr_t sem_destroy(int id);
 
