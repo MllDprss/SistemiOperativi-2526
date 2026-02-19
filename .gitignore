@@ -2,4 +2,6 @@ bin/
 obj/
 .vscode/
 output/
-simula.sh
+.DS_Store
+error.txt
+output.txt
