@@ -74,6 +74,6 @@ clean:
 
 free:
 	-ipcrm --all
-	-killall operatore
-	-killall utente
-	-killall responsabile_mensa
+	-killall -sSIGKILL operatore
+	-killall -sSIGKILL utente
+	-killall -sSIGKILL responsabile_mensa

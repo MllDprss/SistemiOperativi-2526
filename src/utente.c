@@ -665,7 +665,7 @@ retcode_t attendi_membri_gruppo() {
         return RET_GENERIC_ERR;
     }
 
-    switch(sem_aggiorna(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), value)) {
+    switch(sem_check_zero_release_by(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), value)) {
         case SEM_SUCCESS:
             // Primo in attesa
             break;
@@ -705,6 +705,24 @@ retcode_t attendi_membri_gruppo() {
 
 // Consente all'utente di lasciare il gruppo (e' stato interrotto o non ha preso ne PRIMO e SECONDO)
 int libera_membri_gruppo_attesa(void) {
+    int value;
+    if(sem_get_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), &value) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Errore lettura valore semaforo attesa gruppi utenti!");
+        return RET_GENERIC_ERR;
+    }
+
+    switch(sem_check_zero_release_by(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), value)) {
+        case SEM_SUCCESS:
+            // Primo in attesa
+            break;
+        case SEM_ZERO_VAL_ERR:
+            // Non e' il primo
+            break;
+        default:
+            LOG_ERROR("UTENTE", "Errore controllo-impostazione semaforo attesa gruppi utenti!");
+            return RET_GENERIC_ERR;
+    }
+
     // Decremento il numero di membri del gruppo
     if(sem_lock(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
         LOG_ERROR("UTENTE", "Errore decremento valore semaforo conteggio gruppi utenti!");
@@ -798,10 +816,14 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
                     return RET_GENERIC_ERR;
             }
 
-            // Il leader da il via al gruppo (i membri terminano l'attesa)
-            if(sem_lock(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
-                LOG_ERROR("UTENTE", "Errore decremento semaforo attesa gruppi utenti!");
-                return 0;
+            switch(attendi_membri_gruppo()) {
+                case RET_SUCCESS:
+                    LOG_USR(id_sem_stdout, "Si e' liberato un posto, mi siedo a tavola!");
+                    break;
+                case RET_INTERR:
+                    return RET_INTERR;
+                default:
+                    return RET_GENERIC_ERR;
             }
 
             if(ret_code == RET_INTERR) {
@@ -1145,7 +1167,7 @@ int main(int argc, char *argv[]) {
                     }
 
                     if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), 0) != SEM_SUCCESS) {
-                        LOG_ERROR("UTENTE", "Errore impostazione semaforo conteggio gruppi utenti!");
+                        LOG_ERROR("UTENTE", "Errore impostazione semaforo attesa gruppi utenti!");
                         return 0;
                     }
                 }
