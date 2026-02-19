@@ -655,16 +655,18 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
     return RET_SUCCESS;
 }
 
-// Consente all'utente di aspettare che gli altri membri del gruppo finiscano i task
-retcode_t attendi_membri_gruppo() {
-    LOG_USR(id_sem_stdout, "Aspetto gli altri membri del gruppo!");
-
+// Gestione generale sui semafori dei gruppi
+int gestione_gruppo_utenti(void) {
     int value;
+
+    // Ottiene il numero dei membri del gruppo ancora attivi
     if(sem_get_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), &value) != SEM_SUCCESS) {
         LOG_ERROR("UTENTE", "Errore lettura valore semaforo attesa gruppi utenti!");
-        return RET_GENERIC_ERR;
+        return 0;
     }
 
+    // Se l'utente e' il primo che attende imposta il valore del semaforo di attesa
+    // in base al numero di membri attivi, altrimenti non esegue nulla.
     switch(sem_check_zero_release_by(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), value)) {
         case SEM_SUCCESS:
             // Primo in attesa
@@ -674,12 +676,23 @@ retcode_t attendi_membri_gruppo() {
             break;
         default:
             LOG_ERROR("UTENTE", "Errore controllo-impostazione semaforo attesa gruppi utenti!");
-            return RET_GENERIC_ERR;
+            return 0;
     }
 
-    // L'utente ha finito il task e attende gli altri membri del gruppo
+    // L'utente segnala che e' in attesa degli altri membri del gruppo
     if(sem_lock(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
         LOG_ERROR("UTENTE", "Errore decremento semaforo attesa gruppi utenti!");
+        return 0;
+    }
+
+    return 1;
+}
+
+// Consente all'utente di aspettare che gli altri membri del gruppo finiscano i task
+retcode_t attendi_membri_gruppo() {
+    LOG_USR(id_sem_stdout, "Aspetto gli altri membri del gruppo!");
+
+    if(!gestione_gruppo_utenti()) {
         return RET_GENERIC_ERR;
     }
 
@@ -705,33 +718,13 @@ retcode_t attendi_membri_gruppo() {
 
 // Consente all'utente di lasciare il gruppo (e' stato interrotto o non ha preso ne PRIMO e SECONDO)
 int libera_membri_gruppo_attesa(void) {
-    int value;
-    if(sem_get_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), &value) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Errore lettura valore semaforo attesa gruppi utenti!");
-        return RET_GENERIC_ERR;
-    }
-
-    switch(sem_check_zero_release_by(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), value)) {
-        case SEM_SUCCESS:
-            // Primo in attesa
-            break;
-        case SEM_ZERO_VAL_ERR:
-            // Non e' il primo
-            break;
-        default:
-            LOG_ERROR("UTENTE", "Errore controllo-impostazione semaforo attesa gruppi utenti!");
-            return RET_GENERIC_ERR;
-    }
-
-    // Decremento il numero di membri del gruppo
-    if(sem_lock(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Errore decremento valore semaforo conteggio gruppi utenti!");
+    if(!gestione_gruppo_utenti()) {
         return 0;
     }
 
-    // Libera dall'attesa gli altri membri del gruppo
-    if(sem_lock(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Errore decremento valore semaforo attesa gruppi utenti!");
+    // Decremento il numero di membri del gruppo attivi
+    if(sem_lock(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Errore decremento valore semaforo conteggio gruppi utenti!");
         return 0;
     }
 
@@ -818,9 +811,9 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
 
             switch(attendi_membri_gruppo()) {
                 case RET_SUCCESS:
-                    LOG_USR(id_sem_stdout, "Si e' liberato un posto, mi siedo a tavola!");
                     break;
                 case RET_INTERR:
+                    LOG_USR(id_sem_stdout, "Stavo per sedermi al tavolo ma la mensa e' stata chiusa!");
                     return RET_INTERR;
                 default:
                     return RET_GENERIC_ERR;
@@ -833,9 +826,9 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
             // Gli altri membri del gruppo attendono che il leader riservi i tavoli
             switch(attendi_membri_gruppo()) {
                 case RET_SUCCESS:
-                    LOG_USR(id_sem_stdout, "Si e' liberato un posto, mi siedo a tavola!");
                     break;
                 case RET_INTERR:
+                    LOG_USR(id_sem_stdout, "Stavo per sedermi al tavolo ma la mensa e' stata chiusa!");
                     return RET_INTERR;
                 default:
                     return RET_GENERIC_ERR;
@@ -849,11 +842,14 @@ retcode_t trova_posto_tavolo(int menu_scelto[]) {
             case RET_SUCCESS:
                 break;
             case RET_INTERR:
+                LOG_USR(id_sem_stdout, "Stavo per sedermi al tavolo ma la mensa e' stata chiusa!");
                 return RET_INTERR;
             default:
                 return RET_GENERIC_ERR;
         }
     }
+
+    LOG_USR(id_sem_stdout, "Si e' liberato un posto, mi siedo a tavola!");
 
     // Simulazione tempo consumazione pasto
     uint64_t min_consumazione = 0;

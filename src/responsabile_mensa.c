@@ -1503,7 +1503,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
                     return 0;
                 }
 
-                (*num_utenti_attesa)++;
+                (*num_utenti_attesa) += request.payload;
                 break;
 
             case MQUEUE_EMPTY_ERR:
