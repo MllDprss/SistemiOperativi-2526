@@ -1518,10 +1518,14 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     // Conto gli utenti in attesa alle stazioni primi, secondi, caffe' e cassa
     for(TipoStazione s = TS_PRIMI; s <= TS_CASSA; s++) {
         do {
-            err = mqueue_receive_nowait(id_mqueue_srvc_utenti[s], SIP_TYP_PROC_WAIT, &request, sizeof(request));
+            err = mqueue_receive_nowait(id_mqueue_srvc_utenti[s], -SIP_TYP_PROC_WAIT, &request, sizeof(request));
 
             switch(err) {
                 case MQUEUE_SUCCESS:
+                    if(request.type != SIP_TYP_PROC_WAIT || request.type != SIP_TYP_PROC_RETR) {
+                        continue;
+                    }
+
                     // Costruzione risposta fasulla
                     fake_response = (SIPResponse){
                         .type = request.client,

@@ -697,7 +697,7 @@ retcode_t attendi_membri_gruppo() {
     }
 
     // Attesa degli altri membri
-    if(sem_wait_zero(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), TIMEOUT_VALUE_SEM) != SEM_SUCCESS) {
+    if(sem_wait_zero(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), -1) != SEM_SUCCESS) {
         LOG_ERROR("UTENTE", "Errore attesa semaforo attesa gruppi utenti!");
         return RET_GENERIC_ERR;
     }
