@@ -1522,7 +1522,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
 
             switch(err) {
                 case MQUEUE_SUCCESS:
-                    if(request.type != SIP_TYP_PROC_WAIT || request.type != SIP_TYP_PROC_RETR) {
+                    if(request.type != SIP_TYP_PROC_WAIT && request.type != SIP_TYP_PROC_RETR) {
                         continue;
                     }
 
