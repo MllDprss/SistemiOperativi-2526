@@ -73,7 +73,7 @@ int main(int argc, char *argv[]) {
         case MCP_CODE_SUCCESS:
             LOG_COMM_DIS(id_sem_stdout, "Interruzione servizio della stazione cassa per %d secondi!", STOP_DURATION);
             break;
-        case MCP_CODE_OVERTIME:
+        case MCP_CODE_REJECTED:
             LOG_COMM_DIS(id_sem_stdout, "In questo momento non e' possibile inviare il COMMUNICATION DISORDER!");
             break;
         case MCP_CODE_ERROR:

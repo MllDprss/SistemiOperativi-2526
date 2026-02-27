@@ -106,18 +106,6 @@ typedef struct {
     /* ===== RICAVI ===== */
     double ricavo_tot;
     double ricavo_day;
-
-    /*// Contatori Servizi
-    // Totali
-    int num_servizi_primi_tot;
-    int num_servizi_secondi_tot;
-    int num_servizi_dolci_tot;
-    int num_servizi_cassa_tot;
-    // Giornalieri
-    int num_servizi_primi_day;
-    int num_servizi_secondi_day;
-    int num_servizi_dolci_day;
-    int num_servizi_cassa_day;*/
 } Statistiche;
 
 // Funzioni che operano sulle statistiche

@@ -438,7 +438,7 @@ int controllo_parametri(void) {
     }
 
     // Controllo sul valore di numero utenti massimo per gruppo
-    if(MAX_USERS_PER_GROUP != 0 && (MAX_USERS_PER_GROUP < MIN_X_USERS_PER_GROUP || MAX_USERS_PER_GROUP > MAX_X_USERS_PER_GROUP)) {
+    if(MAX_USERS_PER_GROUP != NO_GROUPS && (MAX_USERS_PER_GROUP < MIN_X_USERS_PER_GROUP || MAX_USERS_PER_GROUP > MAX_X_USERS_PER_GROUP)) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro MAX_USERS_PER_GROUP = %d, [%d, %d]!", NO_GROUPS, MIN_X_USERS_PER_GROUP, MAX_X_USERS_PER_GROUP);
         return 0;
     }
@@ -1103,6 +1103,12 @@ int inizializza_gruppi_utenti(int nof_users, int groups[]) {
             return 0;
         }
 
+        // Impostazione semaforo barriera attesa membri gruppo utenti
+        if(sem_set_value(id_sem_wait_groups, num_gruppi_utenti, 0) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo attesa gruppi utenti!");
+            return 0;
+        }
+
         // Assegna gli utenti a questo gruppo
         for(int i = 0; i < group_size; i++) {
             if(i == 0) {
@@ -1360,8 +1366,10 @@ int gestione_comunicazioni_in_entrata(void) {
 
         case MCP_TYP_NEW_USRS:
             // Richiesta creazione nuovi utenti
-            if(!CHECK_SIM_STATUS_FOR_NEW_USRS(stato_simulazione)) {
-                response.status_code = MCP_CODE_OVERTIME;
+            if(NOF_USERS + request.payload > MAX_USERS) {
+                response.status_code = MCP_CODE_REJECTED;
+            } else if(!CHECK_SIM_STATUS_FOR_NEW_USRS(stato_simulazione)) {
+                response.status_code = MCP_CODE_REJECTED;
             } else if(!inizializza_utenti(request.payload)) {
                 response.status_code = MCP_CODE_ERROR;
             } else {
@@ -1383,7 +1391,7 @@ int gestione_comunicazioni_in_entrata(void) {
         case MCP_TYP_COMM_DISRD:
             // Richiesta invio communication disorder
             if(!CHECK_SIM_STATUS_FOR_COMM_DISRD(stato_simulazione)) {
-                response.status_code = MCP_CODE_OVERTIME;
+                response.status_code = MCP_CODE_REJECTED;
             } else {
                 // Invio richiesta fasulla alla cassa
                 SIPRequest fake_sip_request = {

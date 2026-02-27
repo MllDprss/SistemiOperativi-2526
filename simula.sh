@@ -1,19 +1,12 @@
 #!/bin/bash
 
-# Numero di volte da eseguire il comando
-VOLTE=200
+rm output-*.txt
+rm error-*.txt
 
-# Il comando da eseguire
-COMANDO="./bin/responsabile_mensa ./input/token.key ./input/config_overload.conf ./input/menu.txt"
+for i in $(seq 1 5000); do
+    echo "Simulazione $i/5000"
 
-# Cancella i file di log
-> output.txt
-> error.txt
-
-# Esegue il comando X volte
-for i in $(seq 1 $VOLTE); do
-    echo "Esecuzione $i di $VOLTE..."
-    $COMANDO >> output.txt 2>> error.txt
+    make run >> output-gen.txt 2>> error-gen.txt
+    make overload >> output-ovr.txt 2>> error-ovr.txt
+    make timeout >> output-tim.txt 2>> error-tim.txt
 done
-
-echo "Completato! Controlla output.ans e error.txt"

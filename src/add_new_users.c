@@ -74,7 +74,7 @@ int main(int argc, char *argv[]) {
         case MCP_CODE_SUCCESS:
             LOG_NEW_USRS(id_sem_stdout, "Sono stati creati %d nuovi utenti!", N_NEW_USERS);
             break;
-        case MCP_CODE_OVERTIME:
+        case MCP_CODE_REJECTED:
             LOG_NEW_USRS(id_sem_stdout, "In questo momento non e' possibile creare nuovi utenti!");
             break;
         case MCP_CODE_ERROR:

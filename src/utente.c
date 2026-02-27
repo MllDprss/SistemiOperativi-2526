@@ -1031,20 +1031,6 @@ int esegui_task_utente(void) {
         }
     }
 
-    // Controllo se l'utente fa parte di un gruppo
-    if(id_gruppo != NO_GROUP) {
-        // Gli utenti del gruppo aspettano che tutti i membri finiscano di pagare
-        switch(attendi_membri_gruppo()) {
-            case RET_SUCCESS:
-                break;
-            case RET_INTERR:
-                // L'utente e' stato interrotto per chiusura
-                return 1;
-            default:
-                return 0;
-        }
-    }
-
     switch(trova_posto_tavolo(menu_scelto)) {
         case RET_SUCCESS:
             LOG_USR(id_sem_stdout, "Torno a casa!");
@@ -1153,20 +1139,6 @@ int main(int argc, char *argv[]) {
                 break;
 
             case SIM_STATUS_START_DAY:
-                utente_processato = 0;
-
-                // I leader ripristinano il numero originale di membri nei gruppo
-                if(IS_GROUP_LEADER(id_gruppo)) {
-                    if(sem_set_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo_init) != SEM_SUCCESS) {
-                        LOG_ERROR("UTENTE", "Errore impostazione semaforo conteggio gruppi utenti!");
-                        return 0;
-                    }
-
-                    if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), 0) != SEM_SUCCESS) {
-                        LOG_ERROR("UTENTE", "Errore impostazione semaforo attesa gruppi utenti!");
-                        return 0;
-                    }
-                }
                 break;
             
             case SIM_STATUS_OPEN:
@@ -1186,6 +1158,20 @@ int main(int argc, char *argv[]) {
                 break;
 
             case SIM_STATUS_END_DAY:
+                utente_processato = 0;
+
+                // I leader ripristinano il numero originale di membri nei gruppo
+                if(IS_GROUP_LEADER(id_gruppo)) {
+                    if(sem_set_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo_init) != SEM_SUCCESS) {
+                        LOG_ERROR("UTENTE", "Errore impostazione semaforo conteggio gruppi utenti!");
+                        return 0;
+                    }
+
+                    if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), 0) != SEM_SUCCESS) {
+                        LOG_ERROR("UTENTE", "Errore impostazione semaforo attesa gruppi utenti!");
+                        return 0;
+                    }
+                }
                 break;
 
             default:

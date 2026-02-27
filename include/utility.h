@@ -174,7 +174,7 @@ typedef struct MCPResponse {
 
 // - Codici di stato della risposta -
 #define MCP_CODE_SUCCESS   0x00
-#define MCP_CODE_OVERTIME  0x01
+#define MCP_CODE_REJECTED  0x01
 #define MCP_CODE_ERROR     0x02
 
 /**
