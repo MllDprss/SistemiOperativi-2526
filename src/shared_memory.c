@@ -119,7 +119,7 @@ shmerr_t shmem_get_ro(const char *key_path, char key_id, shmem_seg *shm) {
         return SHM_KEYGEN_ERR;
     }
 
-    shm->id = shmget(shmem_key, 1, SHM_RDONLY);
+    shm->id = shmget(shmem_key, 1, 0);
     if(shm->id == -1) {
         return SHM_CREATE_ERR;
     }
@@ -129,7 +129,7 @@ shmerr_t shmem_get_ro(const char *key_path, char key_id, shmem_seg *shm) {
         return SHM_SEM_GET_ERR;
     }
 
-    shm->segment = shmat(shm->id, NULL, 0);
+    shm->segment = shmat(shm->id, NULL, SHM_RDONLY);
     if(shm->segment == (void *)-1) {
         return SHM_ATTACH_ERR;
     }
