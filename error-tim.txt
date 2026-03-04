@@ -1,0 +1,2 @@
+[0;31m[ 84622] RESPONSABILE MENSA: Intercettato SIGINT. Terminazione simulazione e rilascio risorse ipc![0m
+make: *** [Makefile:61: timeout] Error 1

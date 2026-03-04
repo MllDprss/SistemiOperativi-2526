@@ -97,6 +97,7 @@ void LOG_NEW_USRS(int id_sem, const char *fmt, ...);
 #define KEY_SEM_SRVC_UTENTI_CASSA          0x20
 #define KEY_SEM_ATTESA_GRUPPI              0x21
 #define KEY_SEM_COUNT_GRUPPI               0x22
+#define KEY_SEM_MUTEX_GRUPPI               0x23
 
 // Code di messaggi
 #define KEY_MQUEUE_COMUNICAZIONI_RESP      0x31

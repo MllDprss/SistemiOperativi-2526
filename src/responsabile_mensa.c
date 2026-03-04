@@ -153,6 +153,7 @@ static int id_sem_tavoli                                      = -1;
 static int id_sem_count_wt_operatori                          = -1;
 static int id_sem_seats_operatori[NUM_STAZIONI_DISTRIBUZIONE] = {-1, -1, -1, -1};
 static int id_sem_srvc_utenti[NUM_STAZIONI_DISTRIBUZIONE]     = {-1, -1, -1, -1};
+static int id_sem_mutex_groups                                = -1;
 static int id_sem_wait_groups                                 = -1;
 static int id_sem_count_groups                                = -1;
 
@@ -854,6 +855,12 @@ int inizializza_risorse_ipc(void) {
         }
     }
 
+    id_sem_mutex_groups = sem_create(MAX_GROUPS, ftok_file_path, KEY_SEM_MUTEX_GRUPPI);
+    if(id_sem_mutex_groups == -1) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo mutex gruppi utenti!");
+        return 0;
+    }
+
     id_sem_wait_groups = sem_create(MAX_GROUPS, ftok_file_path, KEY_SEM_ATTESA_GRUPPI);
     if(id_sem_wait_groups == -1) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore creazione semaforo attesa gruppi utenti!");
@@ -965,6 +972,7 @@ void libera_risorse_ipc(void) {
         sem_destroy(id_sem_srvc_utenti[s]);
     }
 
+    sem_destroy(id_sem_mutex_groups);
     sem_destroy(id_sem_wait_groups);
     sem_destroy(id_sem_count_groups);
 
@@ -1096,6 +1104,12 @@ int inizializza_gruppi_utenti(int nof_users, int groups[]) {
         // Determina dimensione del gruppo corrente
         int max_size = (remaining_users > MAX_USERS_PER_GROUP) ? MAX_USERS_PER_GROUP : remaining_users;
         int group_size = (rand() % (max_size - MIN_X_USERS_PER_GROUP + 1)) + MIN_X_USERS_PER_GROUP;
+
+        // Impostazione semaforo mutex gruppi utenti
+        if(sem_set_value(id_sem_mutex_groups, num_gruppi_utenti, 1) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo mutex gruppi utenti!");
+            return 0;
+        }
 
         // Impostazione numero membri del gruppo in memoria condivisa
         if(sem_set_value(id_sem_count_groups, num_gruppi_utenti, group_size) != SEM_SUCCESS) {
