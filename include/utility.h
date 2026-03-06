@@ -240,8 +240,8 @@ typedef struct WNPMessage {
 } WNPMessage;
 
 // - Tipi di notifica (da priorità più alta a più bassa) -
-#define WNP_TYP_INT_WAIT  0xF6
-#define WNP_TYP_AVAIL     0xF7
+#define WNP_TYP_INT_WAIT  0xF7
+#define WNP_TYP_AVAIL     0xF8
 
 /**
  * -- Protocollo OSP (Operator Scheduling Protocol) --
@@ -264,7 +264,7 @@ typedef struct OSPResponse {
 } OSPResponse;
 
 // - Tipi di richiesta -
-#define OSP_TYP_ASSIGN_OPR 0xF8
+#define OSP_TYP_ASSIGN_OPR 0xF6
 
 // - Codici stato della risposta -
 #define OSP_CODE_SUCCESS   0x00
