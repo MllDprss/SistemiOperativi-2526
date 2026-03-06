@@ -26,7 +26,6 @@ typedef enum {
     SHM_SEM_DESTROY_ERR,
     SHM_ATTACH_ERR,
     SHM_DETACH_ERR,
-    SHM_SIZE_ERR,
     SHM_LOCK_ERR,
     SHM_RELEASE_ERR,
     SHM_WRITE_ERR,

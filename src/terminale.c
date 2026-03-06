@@ -220,18 +220,23 @@ int main(int argc, char *argv[]) {
 
 
     int stato_simulazione = SIM_STATUS_INIT_RESPONSABILE;
+    int stato_precedente = SIM_STATUS_INIT_RESPONSABILE;
     while(stato_simulazione != SIM_STATUS_END_SIM) {
         // Attesa del prossimo stato della simulazione
-        if(sem_wait_zero(id_sem_sim_status, IDX_SEGNALA_TERMINALI, -1) != SEM_SUCCESS) {
-            LOG_ERROR("TERMINALE", "Impossibile bloccare il semaforo dello stato della simulazione!");
-            termina_processo();
-        }
+        do {
+            if(sem_lock(id_sem_sim_status, IDX_SEGNALA_TERMINALI) != SEM_SUCCESS) {
+                LOG_ERROR("UTENTE", "Errore blocco semaforo stato simulazione!");
+                termina_processo();
+            }
 
-        // Lettura valore dello stato
-        if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
-            LOG_ERROR("TERMINALE", "Impossibile leggere dalla memoria condivisa dello stato della simulazione!");
-            termina_processo();
-        }
+            // Lettura valore stato simulazione memoria condivisa
+            if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
+                LOG_ERROR("UTENTE", "Errore lettura memoria condivisa stato simulazione!");
+                termina_processo();
+            }
+        } while(stato_simulazione == stato_precedente);
+
+        stato_precedente = stato_simulazione;
 
         // Macchina a stati del terminale
         switch(stato_simulazione) {

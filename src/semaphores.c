@@ -190,30 +190,6 @@ semerr_t sem_release(int id, int i){
     return SEM_SUCCESS;
 }
 
-semerr_t sem_check_zero_release_by(int id, int i, int val) {
-    if(id == -1 || i < 0) {
-        return SEM_GENERIC_ERR;
-    }
-
-    struct sembuf sops[2] = {
-        {.sem_op = 0, .sem_num = i, .sem_flg = IPC_NOWAIT},
-        {.sem_op = val, .sem_num = i, .sem_flg = 0}
-    };
-
-    if(semop(id, sops, 2) == -1) {
-        if(errno == EAGAIN) {
-            return SEM_ZERO_VAL_ERR;
-        }
-        if(errno == EINTR) {
-            return SEM_INT_ERR;
-        }
-
-        return SEM_GENERIC_ERR;
-    }
-
-    return SEM_SUCCESS;
-}
-
 semerr_t sem_get_value(int id, int i, int *value) {
     if(id == -1 || !value) {
         return SEM_GENERIC_ERR;

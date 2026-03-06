@@ -1082,7 +1082,7 @@ int assegna_operatori(int nof_workers) {
         }
 
         // Per DEBUG
-        if(response.type == OSP_CODE_ERROR) {
+        if(response.status_code == OSP_CODE_ERROR) {
             LOG_ERROR("RESPONSABILE MENSA", "Operatore %d ricevuto NESSUNA. In array: %s", response.server, STAZIONE_TO_STR(assegnazioni[i]));
             return 0;
         }
@@ -1161,11 +1161,6 @@ int inizializza_gruppi_utenti(int nof_users, int groups[]) {
         groups[i] = groups[random_index];
         groups[random_index] = tmp;
     }
-
-    for(int i = 0; i < nof_users; i++) {
-        printf("%d ", groups[i]);
-    }
-    printf("\n");
 
     return 1;
 }
@@ -1273,31 +1268,24 @@ int inizializza_terminali(char *const *labels, int n) {
 // Sblocca i processi figli dalla lock sul semaforo controllo stato simulazione
 int segnala_processi_nuovo_stato(int flags) {
     if(flags & AVVISA_OPERATORI) {
-        if(sem_lock(id_sem_sim_status, IDX_SEGNALA_OPERATORI) != SEM_SUCCESS) {
+        if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Errore blocco semaforo stato simulazione!");
             return 0;
         }
     }
 
     if(flags & AVVISA_UTENTI) {
-        if(sem_lock(id_sem_sim_status, IDX_SEGNALA_UTENTI) != SEM_SUCCESS) {
+        if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS * 2) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Errore blocco semaforo stato simulazione!");
             return 0;
         }
     }
 
     if(flags & AVVISA_TERMINALI) {
-        if(sem_lock(id_sem_sim_status, IDX_SEGNALA_TERMINALI) != SEM_SUCCESS) {
+        if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI) != SEM_SUCCESS) {
             LOG_ERROR("RESPONSABILE MENSA", "Errore blocco semaforo stato simulazione!");
             return 0;
         }
-    }
-
-    sleep_ns(N_NANO_SECS * 3);
-
-    if(sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 1) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
-        return 0;
     }
 
     return 1;
@@ -1650,7 +1638,7 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
 // Funzione che resetta i valori dei semafori delle stazioni e dei tavoli
 int resetta_ipc_nuovo_giorno(void) {
     // Semafori
-    if(sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 1) != SEM_SUCCESS) {
+    if(sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0) != SEM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
         return 0;
     }

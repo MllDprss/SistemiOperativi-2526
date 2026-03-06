@@ -707,8 +707,6 @@ retcode_t invia_richiesta_tavoli(const SIPRequest *request) {
         return RET_INTERR;
     }
 
-    LOG_USR(id_sem_stdout, "Si e' liberato un posto, mi siedo a tavola!");
-
     return RET_SUCCESS;
 }
 
@@ -1125,20 +1123,24 @@ int main(int argc, char *argv[]) {
 
 
 
-    int utente_processato = 0;
     int stato_simulazione = SIM_STATUS_INIT_RESPONSABILE;
+    int stato_precedente = SIM_STATUS_INIT_RESPONSABILE;
     while(stato_simulazione != SIM_STATUS_END_SIM) {
         // In attesa del nuovo stato
-        if(sem_wait_zero(id_sem_sim_status, IDX_SEGNALA_UTENTI, -1) != SEM_SUCCESS) {
-            LOG_ERROR("UTENTE", "Errore blocco semaforo stato simulazione!");
-            termina_processo();
-        }
+        do {
+            if(sem_lock(id_sem_sim_status, IDX_SEGNALA_UTENTI) != SEM_SUCCESS) {
+                LOG_ERROR("UTENTE", "Errore blocco semaforo stato simulazione!");
+                termina_processo();
+            }
 
-        // Lettura valore stato simulazione memoria condivisa
-        if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
-            LOG_ERROR("UTENTE", "Errore lettura memoria condivisa stato simulazione!");
-            termina_processo();
-        }
+            // Lettura valore stato simulazione memoria condivisa
+            if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
+                LOG_ERROR("UTENTE", "Errore lettura memoria condivisa stato simulazione!");
+                termina_processo();
+            }
+        } while(stato_simulazione == stato_precedente);
+
+        stato_precedente = stato_simulazione;
 
         // Macchina a stati dell'UTENTE
         switch(stato_simulazione) {
@@ -1149,11 +1151,6 @@ int main(int argc, char *argv[]) {
                 break;
             
             case SIM_STATUS_OPEN:
-                if(utente_processato) {
-                    break;
-                }
-
-                utente_processato = 1;
                 reset_arraylist();
 
                 if(!esegui_task_utente()) {
@@ -1165,8 +1162,6 @@ int main(int argc, char *argv[]) {
                 break;
 
             case SIM_STATUS_END_DAY:
-                utente_processato = 0;
-
                 // I leader ripristinano il numero originale di membri nei gruppo
                 if(IS_GROUP_LEADER(id_gruppo)) {
                     if(sem_lock(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
