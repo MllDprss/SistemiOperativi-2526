@@ -1,2 +1,0 @@
-[0;31m[483504] RESPONSABILE MENSA: Intercettato SIGINT. Terminazione simulazione e rilascio risorse ipc![0m
-make: *** [Makefile:58: overload] Error 1
