@@ -67,7 +67,7 @@ typedef enum {
 
 // --- ENUM GESTIONE GRUPPI ---
 typedef enum {
-    GRP_ATTENDI, GRP_LASCIA
+    GRP_ATTENDI, GRP_LASCIA, GRP_PRENOTA
 } AzioneGruppo;
 
 // --- FUNZIONI ---
@@ -667,83 +667,6 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
     return RET_SUCCESS;
 }
 
-// Consente all'utente di aspettare gli altri membri del gruppo o di lasciare il gruppo
-retcode_t gestione_membri_gruppo(AzioneGruppo az) {
-    LOG_USR(id_sem_stdout, "Aspetto gli altri membri del gruppo!");
-
-    int value;
-
-    // Blocco risorsa gestione gruppi
-    if(sem_lock(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Errore blocco semaforo mutex gruppi utenti!");
-        return RET_GENERIC_ERR;
-    }
-
-    // Ottiene il valore corrente del semaforo
-    if(sem_get_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), &value) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Errore lettura valore semaforo attesa gruppi utenti!");
-        return RET_GENERIC_ERR;
-    }
-
-    // Verifico se l'utente e' il primo ad arrivare alla barriera
-    if(value == 0) {
-        // Ottiene il numero dei membri del gruppo ancora attivi
-        if(sem_get_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), &value) != SEM_SUCCESS) {
-            LOG_ERROR("UTENTE", "Errore lettura valore semaforo conteggio gruppi utenti!");
-            return RET_GENERIC_ERR;
-        }
-
-        // Impostazione valore della barriera
-        if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), value) != SEM_SUCCESS) {
-            LOG_ERROR("UTENTE", "Errore impostazione semaforo attesa gruppi utenti!");
-            return RET_GENERIC_ERR;
-        }
-    }
-
-    // Consuma arrivo in barriera
-    if(sem_lock(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Errore decremento semaforo attesa gruppi utenti!");
-        return RET_GENERIC_ERR;
-    }
-
-    // Controllo se l'utente vuole lasciare il gruppo
-    if(az == GRP_LASCIA) {
-        // Decremento numero membri attivi del gruppo
-        if(sem_lock(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
-            LOG_ERROR("UTENTE", "Errore decremento semaforo conteggio gruppi utenti!");
-            return RET_GENERIC_ERR;
-        }
-    }
-
-    // Rilascio risorsa gestione gruppi
-    if(sem_release(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
-        LOG_ERROR("UTENTE", "Errore rilascio semaforo mutex gruppi utenti!");
-        return 0;
-    }
-
-    // Verifico se l'utente vuole attendere gli altri membri
-    if(az == GRP_ATTENDI) {
-        // Attende gli altri membri del gruppo
-        if(sem_wait_zero(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), -1) != SEM_SUCCESS) {
-            LOG_ERROR("UTENTE", "Errore attesa semaforo attesa gruppi utenti!");
-            return RET_GENERIC_ERR;
-        }
-
-        // Controllo se nel frattempo la mensa e' stata chiusa
-        switch(controlla_stato_simulazione()) {
-            case RET_SUCCESS:
-                break;
-            case RET_INTERR:
-                LOG_USR(id_sem_stdout, "Ero in attesa dei membri del mio gruppo ma la mensa e' stata chiusa!");
-                return RET_INTERR;
-            default:
-                return RET_GENERIC_ERR;
-        }
-    }
-
-    return RET_SUCCESS;
-}
-
 // Invia una richiesta al terminale dei tavoli per un numero di posti
 retcode_t invia_richiesta_tavoli(const SIPRequest *request) {
     SIPResponse response;
@@ -789,79 +712,145 @@ retcode_t invia_richiesta_tavoli(const SIPRequest *request) {
     return RET_SUCCESS;
 }
 
-// Consente all'utente di cercare un posto a tavola per consumare
-retcode_t trova_posto_tavolo(int menu_scelto[]) {
-    // Costruzione della richiesta
-    SIPRequest request = {
-        .type = SIP_TYP_PROC_WAIT,
-        .client = getpid(),
-        .time_enqueue = time_ns(),
-        .payload = 1
-    };
+// Consente all'utente di aspettare gli altri membri del gruppo o di lasciare il gruppo
+retcode_t gestione_membri_gruppo(AzioneGruppo az) {
+    int value;
+    retcode_t retcode = RET_SUCCESS;
 
-    // Conteggio numero di posti da richiedere
-    if(id_gruppo != NO_GROUP) {
-        if(IS_GROUP_LEADER(id_gruppo)) {
-            // Il leader del gruppo conta i membri e richiede un numero di posti corrispondente
-            int num_posti;
+    // Blocco risorsa gestione gruppi
+    if(sem_lock(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Errore blocco semaforo mutex gruppi utenti!");
+        return RET_GENERIC_ERR;
+    }
 
-            // Blocco risorsa gestione gruppi
-            if(sem_lock(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
-                LOG_ERROR("UTENTE", "Errore blocco semaforo mutex gruppi utenti!");
+    // Verifico se l'utente vuole lasciare il gruppo
+    if(az == GRP_LASCIA) {
+        if(sem_lock(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore decremento semaforo conteggio gruppi utenti!");
+            return RET_GENERIC_ERR;
+        }
+
+        switch(sem_lock_nowait(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo))) {
+            case SEM_SUCCESS:
+                break;
+            case SEM_ZERO_VAL_ERR:
+                break;
+            default:
+                LOG_ERROR("UTENTE", "Errore decremento semaforo attesa gruppi utenti!");
                 return RET_GENERIC_ERR;
-            }
+        }
 
-            if(sem_get_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), &num_posti) != SEM_SUCCESS) {
-                LOG_ERROR("UTENTE", "Errore lettura valore semaforo conteggio gruppi utenti!");
-                return RET_GENERIC_ERR;
-            }
+        if(sem_release(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore rilascio semaforo mutex gruppi utenti!");
+            return RET_GENERIC_ERR;
+        }
 
-            // Blocco risorsa gestione gruppi
-            if(sem_release(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
-                LOG_ERROR("UTENTE", "Errore blocco semaforo mutex gruppi utenti!");
-                return RET_GENERIC_ERR;
-            }
+        return RET_SUCCESS;
+    }
 
-            request.payload = num_posti;
-            retcode_t ret_code = invia_richiesta_tavoli(&request);
+    // Ottiene il valore corrente del semaforo di attesa
+    if(sem_get_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), &value) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Errore lettura valore semaforo attesa gruppi utenti!");
+        return RET_GENERIC_ERR;
+    }
 
-            switch(ret_code) {
+    // Verifico se l'utente e' il primo ad arrivare alla barriera
+    if(value == 0) {
+        // Ottiene il numero dei membri del gruppo ancora attivi
+        if(sem_get_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), &value) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore lettura valore semaforo conteggio gruppi utenti!");
+            return RET_GENERIC_ERR;
+        }
+
+        // Impostazione valore della barriera
+        if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), value) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore impostazione semaforo attesa gruppi utenti!");
+            return RET_GENERIC_ERR;
+        }
+
+        if(az == GRP_PRENOTA) {
+            SIPRequest request = {
+                .type = SIP_TYP_PROC_WAIT,
+                .client = getpid(),
+                .time_enqueue = time_ns(),
+                .payload = value
+            };
+
+            switch(invia_richiesta_tavoli(&request)) {
                 case RET_SUCCESS:
+                    retcode = RET_SUCCESS;
                     break;
                 case RET_INTERR:
+                    retcode = RET_INTERR;
                     break;
-                default:
-                    return RET_GENERIC_ERR;
-            }
-
-            switch(gestione_membri_gruppo(GRP_ATTENDI)) {
-                case RET_SUCCESS:
-                    break;
-                case RET_INTERR:
-                    LOG_USR(id_sem_stdout, "Stavo per sedermi al tavolo ma la mensa e' stata chiusa!");
-                    return RET_INTERR;
-                default:
-                    return RET_GENERIC_ERR;
-            }
-
-            if(ret_code == RET_INTERR) {
-                return RET_INTERR;
-            }
-        } else {
-            // Gli altri membri del gruppo attendono che il leader riservi i tavoli
-            switch(gestione_membri_gruppo(GRP_ATTENDI)) {
-                case RET_SUCCESS:
-                    break;
-                case RET_INTERR:
-                    LOG_USR(id_sem_stdout, "Stavo per sedermi al tavolo ma la mensa e' stata chiusa!");
-                    return RET_INTERR;
                 default:
                     return RET_GENERIC_ERR;
             }
         }
+    }
+
+    // Consuma arrivo in barriera
+    if(sem_lock(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Errore decremento semaforo attesa gruppi utenti!");
+        return RET_GENERIC_ERR;
+    }
+
+    // Rilascio risorsa gestione gruppi
+    if(sem_release(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
+        LOG_ERROR("UTENTE", "Errore rilascio semaforo mutex gruppi utenti!");
+        return 0;
+    }
+
+    if(retcode == RET_INTERR) {
+        return RET_INTERR;
+    }
+
+    // Verifico se l'utente vuole attendere gli altri membri
+    if(az == GRP_ATTENDI || az == GRP_PRENOTA) {
+        LOG_USR(id_sem_stdout, "Attendo gli altri membri del mio gruppo!");
+
+        // Attende gli altri membri del gruppo
+        if(sem_wait_zero(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), -1) != SEM_SUCCESS) {
+            LOG_ERROR("UTENTE", "Errore attesa semaforo attesa gruppi utenti!");
+            return RET_GENERIC_ERR;
+        }
+
+        // Controllo se nel frattempo la mensa e' stata chiusa
+        switch(controlla_stato_simulazione()) {
+            case RET_SUCCESS:
+                break;
+            case RET_INTERR:
+                LOG_USR(id_sem_stdout, "Ero in attesa dei membri del mio gruppo ma la mensa e' stata chiusa!");
+                return RET_INTERR;
+            default:
+                return RET_GENERIC_ERR;
+        }
+    }
+
+    return RET_SUCCESS;
+}
+
+// Consente all'utente di cercare un posto a tavola per consumare
+retcode_t trova_posto_tavolo(int menu_scelto[]) {
+    // Conteggio numero di posti da richiedere
+    if(id_gruppo != NO_GROUP) {
+        switch(gestione_membri_gruppo(GRP_PRENOTA)) {
+            case RET_SUCCESS:
+                break;
+            case RET_INTERR:
+                LOG_USR(id_sem_stdout, "Stavo per sedermi al tavolo ma la mensa e' stata chiusa!");
+                return RET_INTERR;
+            default:
+                return RET_GENERIC_ERR;
+        }
     } else {
         // Utente senza gruppo
-        request.payload = 1;
+        SIPRequest request = {
+            .type = SIP_TYP_PROC_WAIT,
+            .client = getpid(),
+            .time_enqueue = time_ns(),
+            .payload = 1
+        };
 
         switch(invia_richiesta_tavoli(&request)) {
             case RET_SUCCESS:
@@ -1007,13 +996,6 @@ int esegui_task_utente(void) {
                 break;
             case RET_INTERR:
                 // L'utente e' stato interrotto per chiusura
-                if(id_gruppo != NO_GROUP) {
-                    // Se l'utente fa parte di un gruppo avvisa gli altri membri di non aspettarlo
-                    if(gestione_membri_gruppo(GRP_LASCIA) != RET_SUCCESS) {
-                        return 0;
-                    }
-                }
-
                 retry_sem_idx = -1;
                 i = NUM_STAZIONI_DISTRIBUZIONE;
                 break;
@@ -1027,13 +1009,6 @@ int esegui_task_utente(void) {
                 break;
             case RET_GIVE_UP:
                 // L'utente non ha trovato nessun PRIMO e nessun SECONDO
-                if(id_gruppo != NO_GROUP) {
-                    // Se l'utente fa parte di un gruppo avvisa gli altri membri di non aspettarlo
-                    if(gestione_membri_gruppo(GRP_LASCIA) != RET_SUCCESS) {
-                        return 0;
-                    }
-                }
-
                 retry_sem_idx = -1;
                 i = NUM_STAZIONI_DISTRIBUZIONE;
                 break;
@@ -1046,6 +1021,13 @@ int esegui_task_utente(void) {
 
     // Controllo se l'utente e' stato servito e aggiorno le statistiche
     if(!utente_servito) {
+        if(id_gruppo != NO_GROUP) {
+            // Se l'utente fa parte di un gruppo avvisa gli altri membri di non aspettarlo
+            if(gestione_membri_gruppo(GRP_LASCIA) != RET_SUCCESS) {
+                return 0;
+            }
+        }
+
         if(!aggiorna_statistiche(STAT_UTENTI_NON_SERVITI, NULL, TS_NESSUNA)) {
             return 0;
         }
@@ -1147,7 +1129,7 @@ int main(int argc, char *argv[]) {
     int stato_simulazione = SIM_STATUS_INIT_RESPONSABILE;
     while(stato_simulazione != SIM_STATUS_END_SIM) {
         // In attesa del nuovo stato
-        if(sem_lock(id_sem_sim_status, IDX_SEGNALA_UTENTI) != SEM_SUCCESS) {
+        if(sem_wait_zero(id_sem_sim_status, IDX_SEGNALA_UTENTI, -1) != SEM_SUCCESS) {
             LOG_ERROR("UTENTE", "Errore blocco semaforo stato simulazione!");
             termina_processo();
         }

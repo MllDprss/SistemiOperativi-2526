@@ -81,6 +81,13 @@
 #define CLK_REFILL_END_MM   50
 #define CLK_REFILL_STEP_MM  10
 
+// Flag per stato simulazione
+#define AVVISA_OPERATORI 01
+#define AVVISA_UTENTI    02
+#define AVVISA_TERMINALI 04
+
+
+
 // --- GLOBALI ---
 // Parametri della simulazione
 static int SIM_DURATION = -1;
@@ -1263,6 +1270,39 @@ int inizializza_terminali(char *const *labels, int n) {
     return 1;
 }
 
+// Sblocca i processi figli dalla lock sul semaforo controllo stato simulazione
+int segnala_processi_nuovo_stato(int flags) {
+    if(flags & AVVISA_OPERATORI) {
+        if(sem_lock(id_sem_sim_status, IDX_SEGNALA_OPERATORI) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Errore blocco semaforo stato simulazione!");
+            return 0;
+        }
+    }
+
+    if(flags & AVVISA_UTENTI) {
+        if(sem_lock(id_sem_sim_status, IDX_SEGNALA_UTENTI) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Errore blocco semaforo stato simulazione!");
+            return 0;
+        }
+    }
+
+    if(flags & AVVISA_TERMINALI) {
+        if(sem_lock(id_sem_sim_status, IDX_SEGNALA_TERMINALI) != SEM_SUCCESS) {
+            LOG_ERROR("RESPONSABILE MENSA", "Errore blocco semaforo stato simulazione!");
+            return 0;
+        }
+    }
+
+    sleep_ns(N_NANO_SECS * 3);
+
+    if(sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 1) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
+        return 0;
+    }
+
+    return 1;
+}
+
 int attendi_azione_processi(const char *processi, const char *azione, int id_sem_ctrl, int idx_status_term, int n) {
     if(sem_set_value(id_sem_ctrl, 0, n) != SEM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo %s!", processi);
@@ -1270,8 +1310,23 @@ int attendi_azione_processi(const char *processi, const char *azione, int id_sem
     }
 
     if(strequals(azione, "terminati")) {
-        if(sem_set_value(id_sem_sim_status, idx_status_term, n) != SEM_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo stato simulazione!");
+        int flag = 0;
+
+        switch(idx_status_term) {
+            case IDX_SEGNALA_UTENTI:
+                flag = AVVISA_UTENTI;
+                break;
+            case IDX_SEGNALA_OPERATORI:
+                flag = AVVISA_OPERATORI;
+                break;
+            case IDX_SEGNALA_TERMINALI:
+                flag = AVVISA_TERMINALI;
+                break;
+            default:
+                return 0;
+        }
+
+        if(!segnala_processi_nuovo_stato(flag)) {
             return 0;
         }
     }
@@ -1394,8 +1449,7 @@ int gestione_comunicazioni_in_entrata(void) {
                     LOG_RSP(id_sem_stdout, "Sono stati creati %ld nuovi utenti!", request.payload);
 
                     // Risveglia i nuovi utenti
-                    if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS) != SEM_SUCCESS) {
-                        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo utenti!");
+                    if(!segnala_processi_nuovo_stato(AVVISA_UTENTI)) {
                         return 0;
                     }
                 }
@@ -1596,6 +1650,11 @@ int operazioni_chiusura_mensa(int *num_utenti_attesa) {
 // Funzione che resetta i valori dei semafori delle stazioni e dei tavoli
 int resetta_ipc_nuovo_giorno(void) {
     // Semafori
+    if(sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 1) != SEM_SUCCESS) {
+        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
+        return 0;
+    }
+
     if(sem_set_value(id_sem_ticket_utenti, 0, 1) != SEM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo timbratrice!");
         return 0;
@@ -1659,31 +1718,6 @@ int resetta_ipc_nuovo_giorno(void) {
     return 1;
 }
 
-// Sblocca i processi figli dalla lock sul semaforo controllo stato simulazione
-int segnala_processi_nuovo_stato(void) {
-    if(sem_set_all(id_sem_sim_status, NUM_TIPO_PROCESSI, 0) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
-        return 0;
-    }
-
-    if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
-        return 0;
-    }
-
-    if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
-        return 0;
-    }
-
-    if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI) != SEM_SUCCESS) {
-        LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
-        return 0;
-    }
-
-    return 1;
-}
-
 // Funzione per gestire la simulazione. Simula un orologio per scandire il tempo e invia segnali opportuni
 int simulazione_mensa(void) {
     // Orologio simulazione
@@ -1717,7 +1751,7 @@ int simulazione_mensa(void) {
 
             LOG_RSP(id_sem_stdout, "(%02d:%02d) Inizio giorno %d. Tutti gli operatori si rechino al lavoro!", get_clock_hours(&clock), get_clock_minutes(&clock), clock.day);
 
-            if(!segnala_processi_nuovo_stato()) {
+            if(!segnala_processi_nuovo_stato(AVVISA_OPERATORI | AVVISA_UTENTI | AVVISA_TERMINALI)) {
                 return 0;
             }
 
@@ -1740,7 +1774,7 @@ int simulazione_mensa(void) {
 
             LOG_RSP(id_sem_stdout, "(%02d:%02d) Apertura della mensa. Arrivano gli utenti!", get_clock_hours(&clock), get_clock_minutes(&clock));
 
-            if(!segnala_processi_nuovo_stato()) {
+            if(!segnala_processi_nuovo_stato(AVVISA_OPERATORI | AVVISA_UTENTI | AVVISA_TERMINALI)) {
                 return 0;
             }
         }
@@ -1754,7 +1788,7 @@ int simulazione_mensa(void) {
 
             LOG_RSP(id_sem_stdout, "(%02d:%02d) Chiusura della mensa. Tutti gli utenti sono pregati di lasciare la mensa!", get_clock_hours(&clock), get_clock_minutes(&clock));
 
-            if(!segnala_processi_nuovo_stato()) {
+            if(!segnala_processi_nuovo_stato(AVVISA_OPERATORI | AVVISA_UTENTI | AVVISA_TERMINALI)) {
                 return 0;
             }
 
@@ -1777,7 +1811,7 @@ int simulazione_mensa(void) {
 
             LOG_RSP(id_sem_stdout, "(%02d:%02d) Tutti gli operatori lascino le postazioni di lavoro!", get_clock_hours(&clock), get_clock_minutes(&clock));
 
-            if(!segnala_processi_nuovo_stato()) {
+            if(!segnala_processi_nuovo_stato(AVVISA_OPERATORI | AVVISA_UTENTI | AVVISA_TERMINALI)) {
                 return 0;
             }
 

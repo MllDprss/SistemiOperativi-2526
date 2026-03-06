@@ -222,7 +222,7 @@ int main(int argc, char *argv[]) {
     int stato_simulazione = SIM_STATUS_INIT_RESPONSABILE;
     while(stato_simulazione != SIM_STATUS_END_SIM) {
         // Attesa del prossimo stato della simulazione
-        if(sem_lock(id_sem_sim_status, IDX_SEGNALA_TERMINALI) != SEM_SUCCESS) {
+        if(sem_wait_zero(id_sem_sim_status, IDX_SEGNALA_TERMINALI, -1) != SEM_SUCCESS) {
             LOG_ERROR("TERMINALE", "Impossibile bloccare il semaforo dello stato della simulazione!");
             termina_processo();
         }

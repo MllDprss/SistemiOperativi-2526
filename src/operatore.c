@@ -795,7 +795,7 @@ int main(int argc, char *argv[]) {
     int stato_simulazione = SIM_STATUS_INIT_RESPONSABILE;
     while(stato_simulazione != SIM_STATUS_END_SIM) {
         // In attesa del nuovo stato della simulazione
-        if(sem_lock(id_sem_sim_status, IDX_SEGNALA_OPERATORI) != SEM_SUCCESS) {
+        if(sem_wait_zero(id_sem_sim_status, IDX_SEGNALA_OPERATORI, -1) != SEM_SUCCESS) {
             LOG_ERROR("OPERATORE", "Errore blocco semaforo stato simulazione!");
             termina_processo();
         }
