@@ -1166,22 +1166,22 @@ int main(int argc, char *argv[]) {
                 if(IS_GROUP_LEADER(id_gruppo)) {
                     if(sem_lock(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
                         LOG_ERROR("UTENTE", "Errore blocco semaforo mutex gruppi utenti!");
-                        return 0;
+                        termina_processo();
                     }
 
                     if(sem_set_value(id_sem_count_groups, GET_GROUP_SEM_IDX(id_gruppo), num_utenti_gruppo_init) != SEM_SUCCESS) {
                         LOG_ERROR("UTENTE", "Errore impostazione semaforo conteggio gruppi utenti!");
-                        return 0;
+                        termina_processo();
                     }
 
                     if(sem_set_value(id_sem_wait_groups, GET_GROUP_SEM_IDX(id_gruppo), 0) != SEM_SUCCESS) {
                         LOG_ERROR("UTENTE", "Errore impostazione semaforo attesa gruppi utenti!");
-                        return 0;
+                        termina_processo();
                     }
 
                     if(sem_release(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
                         LOG_ERROR("UTENTE", "Errore rilascio semaforo mutex gruppi utenti!");
-                        return 0;
+                        termina_processo();
                     }
                 }
                 break;
