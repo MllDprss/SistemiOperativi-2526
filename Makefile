@@ -59,7 +59,7 @@ overload: all
 timeout: all
 	$(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_TIMEOUT) $(MENU_FILE)
 
-$(DB):
+$(DB): debug
 	$(DB) --args $(MAIN) $(TOKEN_KEY_FILE) $(CONFIG_FILE) $(MENU_FILE)
 
 status:
