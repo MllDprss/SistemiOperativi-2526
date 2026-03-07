@@ -19,7 +19,7 @@
 #define MIN_SIM_DURATION 1   // 1 giorno
 #define MAX_SIM_DURATION 90  // 3 mesi
 
-#define MIN_N_NANO_SECS 60              // 1000000 Valore minimo per rimuovere interferenza overhead
+#define MIN_N_NANO_SECS 1000000         // Valore minimo per rimuovere interferenza overhead
 #define MAX_N_NANO_SECS ((int64_t)60e9) // Valore massimo tempo ragionevole
 
 #define MIN_OVERLOAD_THR 0
@@ -737,7 +737,7 @@ int inizializza_risorse_ipc(void) {
         return 0;
     }
     inizializza_stazioni();
-    if(shmem_write(&stazioni, &shmem_stazioni) != SHM_SUCCESS) {
+    if(shmem_write(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore scrittura memoria condivisa stazioni!");
         return 0;
     }
@@ -1175,7 +1175,7 @@ int crea_sub_processo(const char *process, char *const *argv, pid_t *pgid) {
         case 0:
             setpgid(pid, *pgid);
             execve(process, argv, NULL);
-            return 0;
+            _exit(EXIT_FAILURE); // Termina processo senza liberare le risorse IPC
 
         default:
             setpgid(pid, *pgid);
@@ -1291,7 +1291,10 @@ int segnala_processi_nuovo_stato(int flags) {
     return 1;
 }
 
+// Permette al responsabile di attendere che i processi figli abbiano terminato la fase
+// di inizializzazione o la fase di terminazione.
 int attendi_azione_processi(const char *processi, const char *azione, int id_sem_ctrl, int idx_status_term, int n) {
+    // Impostazione semaforo di controllo per conteggio
     if(sem_set_value(id_sem_ctrl, 0, n) != SEM_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo controllo %s!", processi);
         return 0;
@@ -1319,11 +1322,12 @@ int attendi_azione_processi(const char *processi, const char *azione, int id_sem
         }
     }
 
+    // Attesa azione dei processi figli
     switch(sem_wait_zero(id_sem_ctrl, 0, TIMEOUT_VALUE_SEM)) {
         case SEM_SUCCESS:
             LOG_RSP(id_sem_stdout, "Tutti i processi %s sono stati %s!", processi, azione);
             break;
-        case SEM_TIMEOUT_ERR:
+        case SEM_INT_ERR:
             LOG_ERROR("RESPONSABILE MENSA", "Non sono stati %s tutti i processi %s, timeout raggiunto!", azione, processi);
             return 0;
         default:
@@ -1471,6 +1475,7 @@ int gestione_comunicazioni_in_entrata(void) {
             break;
     }
 
+    // Invio risposta al processo
     if(mqueue_send(id_mqueue_comm_resp, response.type, &response, sizeof(response)) != MQUEUE_SUCCESS) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore invio messaggi coda comunicazioni responsabile!");
         return 0;
@@ -1479,6 +1484,7 @@ int gestione_comunicazioni_in_entrata(void) {
     return (response.status_code != MCP_CODE_ERROR) ? 1 : 0;
 }
 
+// Conteggio e congedo utenti/operatori in attesa
 int operazioni_chiusura_mensa(int *num_utenti_attesa) {
     *num_utenti_attesa = 0;
 

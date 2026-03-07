@@ -255,7 +255,7 @@ int aggiorna_statistiche(CampoStat campo, void *valore) {
         break;
     case STAT_NUM_PIATTI_AVANZATI:
         // Legge e riserva la memoria della stazioni
-        if(shmem_read_lock(&stazioni, &shmem_stazioni) != SHM_SUCCESS) {
+        if(shmem_read_lock(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
             LOG_ERROR("OPERATORE", "Errore lettura memoria condivisa stazioni!");
             return 0;
         }
@@ -295,7 +295,7 @@ int aggiorna_statistiche(CampoStat campo, void *valore) {
         }
 
         // Scrive e libera la memoria delle stazioni
-        if(shmem_write_release(&stazioni, &shmem_stazioni) != SHM_SUCCESS) {
+        if(shmem_write_release(stazioni, &shmem_stazioni) != SHM_SUCCESS) {
             LOG_ERROR("OPERATORE", "Errore scrittura memoria condivisa stazioni!");
             return 0;
         }
@@ -548,6 +548,8 @@ retcode_t decisione_pausa(void) {
         return RET_NO_PAUSE;
     }
 
+    int operatori_attivi = 0;
+
     // Controllo se ci sono operatori in attesa
     switch(sem_lock_nowait(id_sem_count_wt_operatori, staz_assegn)) {
         case SEM_SUCCESS:
@@ -560,8 +562,6 @@ retcode_t decisione_pausa(void) {
 
         case SEM_ZERO_VAL_ERR:
             // Non ci sono operatori in attesa, controllo le altre postazioni
-            int operatori_attivi = 0;
-
             for(int i = 0; i < stazioni[staz_assegn].posti_lavoro_totali; i++) {
                 switch(sem_lock_nowait(id_sem_seats_operatori[staz_assegn], i)) {
                     case SEM_SUCCESS:

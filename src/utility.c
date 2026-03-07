@@ -6,6 +6,7 @@
 
 #include <ipc/semaphores.h>
 
+// Blocca il semaforo mutex dello standard output
 static int reserve_stdout(int id, int i) {
     semerr_t err;
 
