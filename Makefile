@@ -3,7 +3,6 @@ DB=gdb
 
 ARCH=64
 
-#-Werror
 CFLAGS=-Werror -Wall -Wvla -Wextra -funsigned-char -I$(INCLUDE_DIR) -DLOG_COLOR
 DEBUG_FLAGS=-g$(DB) -DDEBUG -fsanitize=address
 RELEASE_FLAGS=-O2 -DNDEBUG
