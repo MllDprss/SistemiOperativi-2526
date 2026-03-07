@@ -628,7 +628,7 @@ retcode_t effettua_ordinazione(int menu_scelto[], TipoStazione stazione, int *re
             if(*retry_sem_idx != -1) {
                 // L'utente salta la categoria e libera l'operatore
                 if(sem_release(id_sem_srvc_utenti[stazione], *retry_sem_idx) != SEM_SUCCESS) {
-                    LOG_ERROR("UTENTE", "Errore blocco semaforo servizio utenti stazione %s!", STAZIONE_TO_STR(stazione));
+                    LOG_ERROR("UTENTE", "Errore rilascio semaforo servizio utenti stazione %s!", STAZIONE_TO_STR(stazione));
                     return RET_GENERIC_ERR;
                 }
             }

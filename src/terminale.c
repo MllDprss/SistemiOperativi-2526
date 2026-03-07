@@ -131,7 +131,7 @@ int esegui_task_terminale(void) {
         SIPRequest request;
         SIPResponse response;
 
-        // Attesa del prossima richiesta
+        // Attesa della prossima richiesta
         if(mqueue_receive(id_mqueue_risorsa, -SIP_TYP_PROC_WAIT, &request, sizeof(request)) != MQUEUE_SUCCESS) {
             LOG_ERROR("TERMINALE", "Impossibile ricevere messaggi dalla coda controllo %s!", label);
             return 0;
@@ -225,13 +225,13 @@ int main(int argc, char *argv[]) {
         // Attesa del prossimo stato della simulazione
         do {
             if(sem_lock(id_sem_sim_status, IDX_SEGNALA_TERMINALI) != SEM_SUCCESS) {
-                LOG_ERROR("UTENTE", "Errore blocco semaforo stato simulazione!");
+                LOG_ERROR("TERMINALE", "Errore blocco semaforo stato simulazione!");
                 termina_processo();
             }
 
             // Lettura valore stato simulazione memoria condivisa
             if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
-                LOG_ERROR("UTENTE", "Errore lettura memoria condivisa stato simulazione!");
+                LOG_ERROR("TERMINALE", "Errore lettura memoria condivisa stato simulazione!");
                 termina_processo();
             }
         } while(stato_simulazione == stato_precedente);

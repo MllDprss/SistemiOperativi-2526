@@ -511,7 +511,7 @@ int controllo_parametri(void) {
         return 0;
     }
 
-    // Controllo sil valore medio tempo di rifornimento
+    // Controllo valore medio tempo di rifornimento
     if(AVG_REFILL_TIME < MIN_AVG_TIME || AVG_REFILL_TIME > MAX_AVG_TIME) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore, valore parametro AVG_REFILL_TIME = [%d, %d]!", MIN_AVG_TIME, MAX_AVG_TIME);
         return 0;
@@ -1269,21 +1269,21 @@ int inizializza_terminali(char *const *labels, int n) {
 int segnala_processi_nuovo_stato(int flags) {
     if(flags & AVVISA_OPERATORI) {
         if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_OPERATORI, NOF_WORKERS) != SEM_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Errore blocco semaforo stato simulazione!");
+            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
             return 0;
         }
     }
 
     if(flags & AVVISA_UTENTI) {
         if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_UTENTI, NOF_USERS * 2) != SEM_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Errore blocco semaforo stato simulazione!");
+            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
             return 0;
         }
     }
 
     if(flags & AVVISA_TERMINALI) {
         if(sem_set_value(id_sem_sim_status, IDX_SEGNALA_TERMINALI, NUM_TERMINALI) != SEM_SUCCESS) {
-            LOG_ERROR("RESPONSABILE MENSA", "Errore blocco semaforo stato simulazione!");
+            LOG_ERROR("RESPONSABILE MENSA", "Errore impostazione semaforo stato simulazione!");
             return 0;
         }
     }
@@ -1849,7 +1849,7 @@ int simulazione_mensa(void) {
         step_clock_time(&clock);
     } while(clock.day <= SIM_DURATION);
 
-    if(!operazioni_statistiche_fine_simulazione(stdout, "./output/statistiche.csv", &stat, clock.day - (sovraccarico ? 0 : 1))) {
+    if(!operazioni_statistiche_fine_simulazione(stdout, NOME_CSV_STATISTICHE, &stat, clock.day - (sovraccarico ? 0 : 1))) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore durante la manipolazione finale delle statistiche!");
         return 0;
     }
@@ -1883,7 +1883,7 @@ int main(int argc, char *argv[]) {
     handle_signal(SIGHUP, signal_handler);
     handle_signal(SIGPIPE, SIG_IGN);
 
-    // Generazione dell seed per numeri casuali
+    // Generazione del seed per numeri casuali
     srand(time(NULL) ^ getpid());
 
     // -- CONTROLLO SINOSSI DEL PROGRAMMA --

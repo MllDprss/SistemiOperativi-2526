@@ -379,7 +379,7 @@ retcode_t attendi_turno_di_lavoro(void) {
         return RET_GENERIC_ERR;
     }
 
-    // Decremento semaforo conteggio utenti
+    // Decremento semaforo conteggio operatori
     if(sem_lock(id_sem_count_wt_operatori, staz_assegn) != SEM_SUCCESS) {
         LOG_ERROR("OPERATORE", "Errore decremento semaforo conteggio operatori in attesa!");
         return RET_GENERIC_ERR;
@@ -524,7 +524,7 @@ retcode_t process_request(void) {
         LOG_OPR(id_sem_stdout, "L'utente %d ha lasciato la stazione %s!", request.client, STAZIONE_TO_STR(staz_assegn));
     } else {
         // Fermo l'operatore in modo che rimanga a processare l'utente se sceglie un altro piatto
-        if(sem_lock(id_sem_srvc_utenti[staz_assegn], posto_assegn)) {
+        if(sem_lock(id_sem_srvc_utenti[staz_assegn], posto_assegn) != SEM_SUCCESS) {
             LOG_ERROR("OPERATORE", "Errore blocco semaforo servizio utenti stazione %s!", STAZIONE_TO_STR(staz_assegn));
             return RET_GENERIC_ERR;
         }
@@ -798,13 +798,13 @@ int main(int argc, char *argv[]) {
         // In attesa del nuovo stato della simulazione
         do {
             if(sem_lock(id_sem_sim_status, IDX_SEGNALA_OPERATORI) != SEM_SUCCESS) {
-                LOG_ERROR("UTENTE", "Errore blocco semaforo stato simulazione!");
+                LOG_ERROR("OPERATORE", "Errore blocco semaforo stato simulazione!");
                 termina_processo();
             }
 
             // Lettura valore stato simulazione memoria condivisa
             if(shmem_read(&stato_simulazione, &shmem_sim_status) != SHM_SUCCESS) {
-                LOG_ERROR("UTENTE", "Errore lettura memoria condivisa stato simulazione!");
+                LOG_ERROR("OPERATORE", "Errore lettura memoria condivisa stato simulazione!");
                 termina_processo();
             }
         } while(stato_simulazione == stato_precedente);
