@@ -5,6 +5,12 @@
 #include <errno.h>
 #include <sys/msg.h>
 
+// Struct gestione messaggi
+struct mqueue_buf {
+    long type;
+    uint8_t payload[MQUEUE_MAX_PAYLOAD_LEN];
+};
+
 int mqueue_create(const char *key_path, char key_id) {
     if(!key_path) {
         return -1;
@@ -37,7 +43,7 @@ mqerr_t mqueue_send(int id, long type, const void *payload, size_t psize) {
     }
 
     if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
-        return MQUEUE_GENERIC_ERR;
+        return MQUEUE_SIZE_ERR;
     }
 
     struct mqueue_buf msg;
@@ -58,7 +64,7 @@ mqerr_t mqueue_receive(int id, long type, void *payload, size_t psize) {
     }
 
     if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
-        return MQUEUE_GENERIC_ERR;
+        return MQUEUE_SIZE_ERR;
     }
 
     struct mqueue_buf msg;
@@ -82,7 +88,7 @@ mqerr_t mqueue_broadcast(int id, long type, void *payload, size_t psize, int n) 
     }
 
     if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
-        return MQUEUE_GENERIC_ERR;
+        return MQUEUE_SIZE_ERR;
     }
 
     struct mqueue_buf msg;
@@ -105,7 +111,7 @@ mqerr_t mqueue_receive_nowait(int id, long type, void *payload, size_t psize) {
     }
 
     if(psize == 0 || psize > MQUEUE_MAX_PAYLOAD_LEN) {
-        return MQUEUE_GENERIC_ERR;
+        return MQUEUE_SIZE_ERR;
     }
 
     struct mqueue_buf msg;

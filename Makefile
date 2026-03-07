@@ -1,8 +1,6 @@
 CC=gcc
 DB=gdb
 
-ARCH=64
-
 CFLAGS=-Werror -Wall -Wvla -Wextra -funsigned-char -I$(INCLUDE_DIR) -DLOG_COLOR
 DEBUG_FLAGS=-g$(DB) -DDEBUG -fsanitize=address
 RELEASE_FLAGS=-O2 -DNDEBUG
@@ -12,6 +10,7 @@ OBJ_DIR=obj
 BIN_DIR=bin
 INCLUDE_DIR=include
 INPUT_FILE_DIR=input
+OUTPUT_DIR=output
 
 PROCESSES=responsabile_mensa operatore utente communication_disorder add_new_users terminale
 PROCESS_SRCS=$(addsuffix .c, $(PROCESSES))
@@ -26,17 +25,18 @@ CONFIG_TIMEOUT=$(INPUT_FILE_DIR)/config_timeout.conf
 MENU_FILE=$(INPUT_FILE_DIR)/menu.txt
 TOKEN_KEY_FILE=$(INPUT_FILE_DIR)/token.key
 
-all: debug
+all: release
+
+$(OUTPUT_DIR):
+	mkdir -p $@
 
 $(BIN_DIR):
 	mkdir -p $@
-	mkdir -p output
 
 $(OBJ_DIR):
 	mkdir -p $@
-	mkdir -p output
 
-$(BIN_DIR)/%: $(OBJ_DIR)/%.o $(COMMON_OBJS) | $(BIN_DIR)
+$(BIN_DIR)/%: $(OBJ_DIR)/%.o $(COMMON_OBJS) | $(BIN_DIR) $(OUTPUT_DIR)
 	$(CC) $(CFLAGS) -o $@ $^ -lm
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
@@ -69,7 +69,7 @@ status:
 	ps aux | grep responsabile_mensa
 
 clean:
-	rm -rf $(OBJ_DIR)/* $(BIN_DIR)/*
+	rm -rf $(OBJ_DIR)/* $(BIN_DIR)/* $(OUTPUT_DIR)/*
 
 free:
 	-ipcrm --all

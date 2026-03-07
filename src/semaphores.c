@@ -9,6 +9,14 @@
 #include <signal.h>
 #include <sys/sem.h>
 
+// Union per gestione semafori
+union semun {
+    int val;
+    struct semid_ds *buf;
+    unsigned short *array;
+};
+
+// Usato per alarm()
 static void void_handler(int sig) {
     (void)sig;
 }
@@ -107,19 +115,28 @@ semerr_t sem_wait_zero(int id, int i, int timeout_s){
         sigemptyset(&sa.sa_mask);
         sa.sa_flags = 0;
 
+        // Imposta handler e avvia timeout allarme
+        // Salva vecchio handler e allarme
         sigaction(SIGALRM, &sa, &old_sa);
         old_alarm = alarm(timeout_s);
     }
 
     semerr_t error = SEM_SUCCESS;
     if(semop(id, &sops_attesa, 1) == -1) {
-        error = (errno == EINTR) ? SEM_TIMEOUT_ERR : SEM_GENERIC_ERR;
+        if(errno == EINTR) {
+            error = SEM_INT_ERR;
+        } else {
+            error = SEM_GENERIC_ERR;
+        }
     }
 
     if(timeout_s >= 0) {
+        // Ferma l'allarme pendente
+        // ripristina il vecchio handler
         alarm(0);
         sigaction(SIGALRM, &old_sa, NULL);
 
+        // Ripristina il vecchio allarme se c'era
         if(old_alarm > 0) {
             alarm(old_alarm);
         }

@@ -13,6 +13,7 @@ shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, 
         return SHM_GENERIC_ERR;
     }
 
+    // Creazione segmento di memoria
     key_t shmem_key = ftok(key_path, key_id);
     if(shmem_key == -1) {
         return SHM_KEYGEN_ERR;
@@ -23,6 +24,7 @@ shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, 
         return SHM_CREATE_ERR;
     }
 
+    // Creazione semaforo mutex
     shm->id_sem = sem_create(1, key_path, key_id + 100);
     if(shm->id_sem == -1) {
         shmctl(shm->id, IPC_RMID, NULL);
@@ -35,6 +37,7 @@ shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, 
         return SHM_SEM_SET_VAL_ERR;
     }
 
+    // Attach del segmento di memoria
     shm->segment = shmat(shm->id, NULL, 0);
     if(shm->segment == (void *)-1) {
         shmctl(shm->id, IPC_RMID, NULL);
@@ -44,34 +47,10 @@ shmerr_t shmem_create(size_t n, size_t size, const char *key_path, char key_id, 
 
     shm->size = n * size;
 
+    // Reset del segmento di memoria
     memset(shm->segment, 0, n * size);
 
     return SHM_SUCCESS;
-}
-
-shmerr_t shmem_destroy(shmem_seg *shm) {
-    if(!shm) {
-        return SHM_GENERIC_ERR;
-    }
-
-    if(shm->id == -1) {
-        return SHM_NOTINIT_ERR;
-    }
-
-    shmerr_t shm_err = SHM_SUCCESS;
-    if(shmdt(shm->segment) == -1) {
-        shm_err = SHM_DETACH_ERR;
-    }
-
-    if(sem_destroy(shm->id_sem) != SEM_SUCCESS) {
-        shm_err = SHM_SEM_DESTROY_ERR;
-    }
-
-    if(shmctl(shm->id, IPC_RMID, NULL) == -1) {
-        shm_err = SHM_DESTROY_ERR;
-    }
-
-    return shm_err;
 }
 
 shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
@@ -79,6 +58,7 @@ shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
         return SHM_GENERIC_ERR;
     }
 
+    // Get del segmento di memoria
     key_t shmem_key = ftok(key_path, key_id);
     if(shmem_key == -1) {
         return SHM_KEYGEN_ERR;
@@ -89,16 +69,19 @@ shmerr_t shmem_get(const char *key_path, char key_id, shmem_seg *shm) {
         return SHM_CREATE_ERR;
     }
 
+    // Get del semaforo mutex
     shm->id_sem = sem_get(key_path, key_id + 100);
     if(shm->id_sem == -1) {
         return SHM_SEM_GET_ERR;
     }
 
+    // Attach del segmanto
     shm->segment = shmat(shm->id, NULL, 0);
     if(shm->segment == (void *)-1) {
         return SHM_ATTACH_ERR;
     }
 
+    // Get della size del segmento di memoria
     struct shmid_ds buf;
     if(shmctl(shm->id, IPC_STAT, &buf) == -1) {
         return SHM_GET_INFO_ERR;
@@ -114,6 +97,7 @@ shmerr_t shmem_get_ro(const char *key_path, char key_id, shmem_seg *shm) {
         return SHM_GENERIC_ERR;
     }
 
+    // Get del segmento di memoria
     key_t shmem_key = ftok(key_path, key_id);
     if(shmem_key == -1) {
         return SHM_KEYGEN_ERR;
@@ -124,16 +108,19 @@ shmerr_t shmem_get_ro(const char *key_path, char key_id, shmem_seg *shm) {
         return SHM_CREATE_ERR;
     }
 
+    // Get del semaforo mutex
     shm->id_sem = sem_get(key_path, key_id + 100);
     if(shm->id_sem == -1) {
         return SHM_SEM_GET_ERR;
     }
 
+    // Attach del segmanto (READ ONLY)
     shm->segment = shmat(shm->id, NULL, SHM_RDONLY);
     if(shm->segment == (void *)-1) {
         return SHM_ATTACH_ERR;
     }
 
+    // Get della size del segmento di memoria
     struct shmid_ds buf;
     if(shmctl(shm->id, IPC_STAT, &buf) == -1) {
         return SHM_GET_INFO_ERR;
@@ -229,4 +216,29 @@ shmerr_t shmem_write_release(const void *data, shmem_seg *shm) {
     }
 
     return SHM_SUCCESS;
+}
+
+shmerr_t shmem_destroy(shmem_seg *shm) {
+    if(!shm) {
+        return SHM_GENERIC_ERR;
+    }
+
+    if(shm->id == -1) {
+        return SHM_NOTINIT_ERR;
+    }
+
+    shmerr_t shm_err = SHM_SUCCESS;
+    if(shmdt(shm->segment) == -1) {
+        shm_err = SHM_DETACH_ERR;
+    }
+
+    if(sem_destroy(shm->id_sem) != SEM_SUCCESS) {
+        shm_err = SHM_SEM_DESTROY_ERR;
+    }
+
+    if(shmctl(shm->id, IPC_RMID, NULL) == -1) {
+        shm_err = SHM_DESTROY_ERR;
+    }
+
+    return shm_err;
 }
