@@ -1965,7 +1965,7 @@ int main(int argc, char *argv[]) {
     assegnazioni = (TipoStazione *)malloc(NOF_WORKERS * sizeof(TipoStazione));
     if(!assegnazioni) {
         LOG_ERROR("RESPONSABILE MENSA", "Errore allocazione array assegnazioni operatori!");
-        return 0;
+        exit(EXIT_FAILURE);
     }
 
     inizializza_array_assegnazioni(NOF_WORKERS);

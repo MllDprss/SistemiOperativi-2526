@@ -796,7 +796,7 @@ retcode_t gestione_membri_gruppo(AzioneGruppo az) {
     // Rilascio risorsa gestione gruppi
     if(sem_release(id_sem_mutex_groups, GET_GROUP_SEM_IDX(id_gruppo)) != SEM_SUCCESS) {
         LOG_ERROR("UTENTE", "Errore rilascio semaforo mutex gruppi utenti!");
-        return 0;
+        return RET_GENERIC_ERR;
     }
 
     if(retcode == RET_INTERR) {
