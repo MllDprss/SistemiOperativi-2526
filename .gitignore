@@ -3,5 +3,3 @@ obj/
 .vscode/
 output/
 .DS_Store
-error.txt
-output.txt
