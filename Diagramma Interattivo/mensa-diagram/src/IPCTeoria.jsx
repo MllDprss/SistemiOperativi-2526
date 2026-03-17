@@ -9,6 +9,7 @@ const C = {
   mq:    "#f97316",
   sem:   "#a78bfa",
   shm:   "#22d3ee",
+  pipe:  "#f472b6", // Colore per le Pipe
   ok:    "#4ade80",
   warn:  "#facc15",
   err:   "#f87171",
@@ -38,7 +39,7 @@ shmat(shmid, NULL, flags) → mappa il segmento nello spazio di indirizzi del pr
 shmdt(ptr) → rimuove la mappatura (il segmento rimane nel kernel)
 shmctl(shmid, IPC_RMID, NULL) → distrugge il segmento
 
-La chiave viene generata con ftok(path, id): combina l'inode del file e il byte id. Due processi con lo stesso path e lo stesso id ottengono la stessa key → accedono allo stesso segmento.
+La chiave viene generata con ftok(). Due processi che usano lo stesso ID ottengono la stessa key → accedono allo stesso segmento.
 
 IPC_CREAT | IPC_EXCL: crea solo se non esiste — rileva conflitti.
 IPC_CREAT senza IPC_EXCL: crea o ottieni — non sicuro per l'inizializzazione.`,
@@ -46,8 +47,8 @@ IPC_CREAT senza IPC_EXCL: crea o ottieni — non sicuro per l'inizializzazione.`
       {
         heading: "Nel progetto — 4 segmenti",
         body: `shmem_stat      → struct Statistiche  (aggiornata da operatori e utenti)
-shmem_stazioni  → Stazione[4]        (piatti, quantità, prezzi — scritta da responsabile+operatori, letta da utenti in RO)
-shmem_par_aux   → AuxParams          (n_nano_secs, discount, nof_pause — scritta 1 volta, letta da tutti in RO)
+shmem_stazioni  → Stazione[4]        (piatti, quantità, prezzi — RO per utenti)
+shmem_par_aux   → AuxParams          (n_nano_secs, discount, nof_pause — RO per tutti)
 shmem_sim_status → int stato          (INIT→START_DAY→OPEN→CLOSE→END_DAY→END_SIM)
 
 Ogni segmento include un mutex interno creato con key_id+100.
@@ -63,10 +64,10 @@ MULTI-STEP — per read-modify-write:
   sem_lock → memcpy(locale, segment)     [mutex acquisito]
   [ elaborazione sui dati locali ]
   memcpy(segment, locale) → sem_release  [mutex rilasciato]
-  Usato da: refill stazioni, aggiornamento statistiche, conteggio piatti avanzati`,
+  Usato da: refill stazioni, aggiornamento statistiche`,
       },
     ],
-    syscalls: ["shmget", "shmat", "shmdt", "shmctl", "ftok"],
+    syscalls: ["shmget", "shmat", "shmdt", "shmctl"],
     inProject: ["shmem_stat", "shmem_stazioni", "shmem_par_aux", "shmem_sim_status"],
   },
   {
@@ -95,11 +96,9 @@ struct sembuf {
 }
 
 semctl(semid, sem_num, SETVAL, val) → imposta il valore di un semaforo
-semctl(semid, sem_num, GETVAL)      → legge il valore
 semctl(semid, 0, IPC_RMID)         → distrugge il set
 
-IPC_NOWAIT: sem_op < 0 e valore = 0 → EAGAIN invece di bloccarsi.
-SEM_UNDO: il kernel ripristina automaticamente il valore se il processo termina inaspettatamente.`,
+IPC_NOWAIT: sem_op < 0 e valore = 0 → EAGAIN invece di bloccarsi.`,
       },
       {
         heading: "Nel progetto — i set utilizzati",
@@ -110,32 +109,13 @@ sem_ctrl [3 set]         — ctrl_operatori, ctrl_utenti, ctrl_terminali
                                 Responsabile: set_value(N) poi wait_zero(timeout 5s).
                                 Figli: lock(-1) a init e a terminazione.
 
-sem_seats[4]             — un sem per postazione lavoro di ogni stazione (1=libero, 0=occupato)
-sem_srvc[4]              — barriera operatore→utente: operatore fa release dopo il servizio, utente fa lock
-
-sem_mutex/count/wait_groups[MAX_GROUPS] — barriera a 3 semafori per i gruppi di utenti
-
-sem_misc                 — sem_stdout (mutex log), sem_ticket_utenti, sem_tavoli, count_wt_operatori[4]`,
-      },
-      {
-        heading: "Usi semantici nel progetto",
-        body: `MUTEX (valore iniziale = 1): sem_lock acquisisce, sem_release rilascia.
-  → sem_stdout, sem_mutex_groups
-
-COUNTING SEMAPHORE: contatore di risorse disponibili.
-  → sem_tavoli (posti liberi), sem_ticket_utenti (1 timbratrice)
-
-COUNTDOWN LATCH: N figli fanno lock(-1), master aspetta wait_zero(0).
-  → sem_ctrl_operatori/utenti/terminali
-
-BROADCAST: responsabile fa set_value(N), N processi fanno ciascuno lock(-1).
-  → sem_sim_status per i cambi di stato
-
-BARRIERA: N partecipanti decrementano un contatore, wait_zero aspetta lo zero.
-  → sem_wait_groups per sincronizzare i gruppi di utenti`,
+sem_seats[4]             — un sem per postazione lavoro (1=libero, 0=occupato)
+sem_srvc[4]              — barriera operatore→utente: operatore fa release, utente fa lock
+sem_mutex/count/wait_groups[MAX_GROUPS] — barriera per i gruppi di utenti
+sem_misc                 — stdout, ticket_utenti, tavoli, count_wt_operatori`,
       },
     ],
-    syscalls: ["semget", "semop", "semctl", "ftok"],
+    syscalls: ["semget", "semop", "semctl"],
     inProject: ["sem_sim_status", "sem_ctrl ×3", "sem_seats[4]", "sem_srvc[4]", "sem_groups ×3", "sem_misc"],
   },
   {
@@ -144,13 +124,13 @@ BARRIERA: N partecipanti decrementano un contatore, wait_zero aspetta lo zero.
     subtitle: "msgget / msgsnd / msgrcv / msgctl",
     color: C.mq,
     icon: "◈",
-    tagline: "Code FIFO del kernel con priorità basata sul campo type — ogni messaggio contiene un tipo e un payload opaco.",
+    tagline: "Code FIFO del kernel con priorità basata sul campo type — ogni messaggio è tipizzato.",
     sections: [
       {
         heading: "Cos'è",
         body: `Una coda di messaggi persistente nel kernel. I messaggi vengono inviati con msgsnd e ricevuti con msgrcv. A differenza delle pipe (byte stream), ogni messaggio è un'unità discreta con un tipo intero associato.
 
-Il campo type consente il routing selettivo: un processo può ricevere solo messaggi di un certo tipo, o ricevere il messaggio con tipo più basso tra quelli presenti (priorità). La coda persiste nel kernel anche dopo la terminazione dei processi che la usano.`,
+Il campo type consente il routing selettivo o l'uso di priorità. La coda persiste nel kernel anche dopo la terminazione dei processi che la usano.`,
       },
       {
         heading: "Come funziona (System V)",
@@ -161,32 +141,19 @@ struct msgbuf {
   char   mtext[];  // payload arbitrario
 }
 
-msgsnd(msqid, &msg, size, flags)        → invia (size = dimensione del payload, non della struct)
+msgsnd(msqid, &msg, size, flags)        → invia
 msgrcv(msqid, &msg, size, type, flags)  → riceve con semantica del type:
   type > 0  → riceve esattamente quel tipo
   type < 0  → riceve il messaggio con tipo più basso ≤ |type| (PRIORITÀ)
   type = 0  → riceve il primo messaggio qualsiasi
 
-IPC_NOWAIT: non bloccarsi — ENOMSG se coda vuota
-MSG_NOERROR: tronca il messaggio se supera size (invece di fallire)
-
-msgctl(msqid, IPC_STAT, &buf) → legge info (include msg_qnum: numero messaggi in coda)
+msgctl(msqid, IPC_STAT, &buf) → legge info (include msg_qnum: msg in coda)
 msgctl(msqid, IPC_RMID, NULL) → distrugge la coda`,
-      },
-      {
-        heading: "Nel progetto — 12 code",
-        body: `mq_comm_resp              — MCP bidirezionale (figli → resp + resp → figli)
-mq_assign_operatori       — OSP bidirezionale (resp → opr + opr → resp)
-mq_srvc_utenti[4]         — SIP per ogni stazione (utenti → operatori + risposte)
-mq_seats_operatori[4]     — WNP notifiche posto libero tra operatori
-mq_ticket_utenti          — SIP timbratrice (utenti → terminale)
-mq_tavoli                 — SIP tavoli (utenti → terminale)`,
       },
       {
         heading: "Routing via type nel progetto",
         body: `INDIRIZZO DIRETTO (type = PID del destinatario):
   Il responsabile risponde con type=PID_richiedente. Il richiedente legge con msgrcv(id, getpid(), ...).
-  Permette richiesta-risposta su coda singola senza interferenze tra processi.
 
 PRIORITÀ (type negativo):
   mqueue_receive(id, -SIP_TYP_PROC_WAIT) → riceve in ordine di priorità:
@@ -197,44 +164,85 @@ msg_qnum per decisioni:
   L'utente legge msgctl(IPC_STAT).msg_qnum su ogni stazione per scegliere la coda più corta.`,
       },
     ],
-    syscalls: ["msgget", "msgsnd", "msgrcv", "msgctl", "ftok"],
+    syscalls: ["msgget", "msgsnd", "msgrcv", "msgctl"],
     inProject: ["mq_comm_resp", "mq_assign_opr", "mq_srvc[4]", "mq_seats[4]", "mq_ticket", "mq_tavoli"],
+  },
+  {
+    id: "pipe",
+    title: "Pipes & FIFO",
+    subtitle: "pipe / mkfifo / read / write",
+    color: C.pipe,
+    icon: "┋",
+    tagline: "Flusso di byte unidirezionale senza confini di messaggio, il più antico meccanismo IPC di UNIX.",
+    sections: [
+      {
+        heading: "Cos'è",
+        body: `Un canale di comunicazione strettamente FIFO gestito dal kernel a cui i processi accedono tramite file descriptor normali. È uno stream continuo: chi legge non sa quanti byte sono stati scritti in una singola operazione (non ci sono "messaggi" separati).
+
+Ne esistono due tipi:
+• Anonymous Pipe: Esistono solo in RAM. Possono essere usate SOLO tra processi imparentati (es. padre-figlio).
+• Named Pipe (FIFO): Hanno una entry nel file system. Possono essere usate da processi qualsiasi.`,
+      },
+      {
+        heading: "Come funziona",
+        body: `Pipes anonime:
+int fd[2];
+pipe(fd); // fd[0] = LEGGERE, fd[1] = SCRIVERE
+Di solito si fa fork() subito dopo, e ogni processo chiude l'estremità che non usa per formare un canale a senso unico.
+
+Named Pipes (FIFO):
+mkfifo("mio_file_fifo", 0666);
+fd = open("mio_file_fifo", O_RDONLY); // Si blocca finché qualcuno non apre in scrittura!
+
+Lettura/Scrittura:
+Si usano le normali read() e write(). Se pipe vuota, read() si blocca. Se pipe piena (buffer kernel), write() si blocca.`,
+      },
+      {
+        heading: "Nel progetto",
+        body: `NON UTILIZZATE. 
+
+Le pipe non supportano la priorità (type negativo delle MQ) e trasmettono un flusso di byte continuo, rendendo complesso separare messaggi di dimensione variabile inviati da mittenti multipli. Nel nostro progetto, dovendo smistare richieste con priorità (es. interruzioni prima delle richieste utente) tra processi multipli, le Code di Messaggi System V sono lo strumento ideale.`,
+      },
+    ],
+    syscalls: ["pipe", "mkfifo", "read", "write", "close"],
+    inProject: ["Nessuna", "(Non adatte a routing multi-client e priorità)"],
   },
 ];
 
 const COMPARISON = [
-  { prop: "Velocità",      shm: "★★★ massima",     sem: "★★ media",       mq: "★★ media" },
-  { prop: "Sincronizzaz.", shm: "manuale (mutex)",  sem: "built-in",       mq: "FIFO + type" },
-  { prop: "Dati",          shm: "qualsiasi struct", sem: "solo un intero", mq: "payload + type" },
-  { prop: "Persistenza",   shm: "fino a shmctl RMID", sem: "fino a semctl RMID", mq: "fino a msgctl RMID" },
-  { prop: "Blocco",        shm: "no (tramite sem)", sem: "sem_op = 0 o -1", mq: "msgrcv bloccante" },
-  { prop: "Priorità",      shm: "no",              sem: "no",             mq: "sì (type < 0)" },
-  { prop: "N destinatari", shm: "broadcast by design", sem: "set_value(N)", mq: "1 ricevitore per msg" },
+  { prop: "Velocità",      shm: "★★★ max",     sem: "★★ med",        mq: "★★ med",        pipe: "★★ med" },
+  { prop: "Sincronizzaz.", shm: "manuale (sem)",sem: "built-in",      mq: "FIFO + type",   pipe: "FIFO bloccante" },
+  { prop: "Tipo Dati",     shm: "qualsiasi",    sem: "intero (0+)",   mq: "payload+type",  pipe: "byte stream" },
+  { prop: "Persistenza",   shm: "fino a RMID",  sem: "fino a RMID",   mq: "fino a RMID",   pipe: "RAM (o File)" },
+  { prop: "Blocco",        shm: "no (via sem)", sem: "wait se = 0",   mq: "su coda vuota", pipe: "su empty/full" },
+  { prop: "Priorità",      shm: "no",           sem: "no",            mq: "sì (type < 0)", pipe: "no" },
+  { prop: "Destinatari",   shm: "molti",        sem: "molti",         mq: "1 recv x msg",  pipe: "1 recv x byte" },
 ];
 
 const LIFECYCLE = [
-  { step: "1. Genera chiave", code: "ftok(path, id)", note: "stesso path+id → stessa key su ogni processo" },
-  { step: "2. Crea risorsa", code: "_create(IPC_CREAT|IPC_EXCL)", note: "solo il responsabile, all'avvio" },
-  { step: "3. Accedi",       code: "_get(...)",                  note: "tutti gli altri processi con _get" },
-  { step: "4. Usa",          code: "read/write/send/recv/lock",  note: "durante la simulazione" },
-  { step: "5. Distruggi",    code: "IPC_RMID via atexit()",      note: "solo il responsabile, all'uscita" },
+  { step: "1. Genera",     code: "ftok()",                 note: "stesso path+id → stessa key" },
+  { step: "2. Crea",       code: "_create(IPC_CREAT)",     note: "solo il master, all'avvio" },
+  { step: "3. Accedi",     code: "_get(...)",              note: "gli altri processi si agganciano" },
+  { step: "4. Usa",        code: "read/write/send/lock",   note: "operazioni di simulazione" },
+  { step: "5. Distruggi",  code: "IPC_RMID",               note: "solo il master, in atexit()" },
 ];
 
 function TypeCard({ ipc, isActive, onClick }) {
   return (
     <button onClick={onClick} style={{
-      flex: 1, padding: "18px 20px", cursor: "pointer",
+      flex: 1, padding: "14px 16px", cursor: "pointer",
       background: isActive ? ipc.color + "18" : C.card,
       border: `2px solid ${isActive ? ipc.color : C.line}`,
       borderRadius: 10, textAlign: "left",
       transition: "all 0.2s",
       boxShadow: isActive ? `0 0 16px ${ipc.color}22` : "none",
+      minWidth: "180px",
     }}>
-      <div style={{ fontSize: 26, color: ipc.color, marginBottom: 8 }}>{ipc.icon}</div>
-      <div style={{ fontSize: 16, color: ipc.color, letterSpacing: 2, fontWeight: "bold", marginBottom: 6 }}>
+      <div style={{ fontSize: 26, color: ipc.color, marginBottom: 6 }}>{ipc.icon}</div>
+      <div style={{ fontSize: 14, color: ipc.color, letterSpacing: 1, fontWeight: "bold", marginBottom: 4 }}>
         {ipc.title}
       </div>
-      <div style={{ fontSize: 12, color: C.mut, fontFamily: "monospace" }}>{ipc.subtitle}</div>
+      <div style={{ fontSize: 11, color: C.mut, fontFamily: "monospace" }}>{ipc.subtitle}</div>
     </button>
   );
 }
@@ -260,16 +268,16 @@ export default function IPCTeoria() {
           SIMULAZIONE MENSA — THEORY
         </div>
         <div style={{ fontSize: 18, letterSpacing: 2, color: C.hi, fontWeight: "bold" }}>
-          IPC SYSTEM V — RIFERIMENTO
+          IPC SYSTEM V & PIPES
         </div>
         <div style={{ fontSize: 12, color: C.dim, marginTop: 8 }}>
-          Inter-Process Communication · risorse persistenti nel kernel identificate da una chiave intera
+          Riferimento teorico ai meccanismi di Inter-Process Communication
         </div>
       </div>
 
       <div style={{ flex: 1 }}>
-        {/* selettore tipo */}
-        <div style={{ maxWidth: 940, margin: "0 auto 24px", display: "flex", gap: 14 }}>
+        {/* selettore tipo (4 elementi) */}
+        <div style={{ maxWidth: 940, margin: "0 auto 24px", display: "flex", flexWrap: "wrap", gap: 12 }}>
           {IPC_TYPES.map((ipc, i) => (
             <TypeCard key={ipc.id} ipc={ipc} isActive={active === i} onClick={() => { setActive(i); setOpenSec({ 0: true, 1: true }); }} />
           ))}
@@ -277,8 +285,7 @@ export default function IPCTeoria() {
 
         {/* tagline */}
         <div style={{
-          maxWidth: 940, margin: "0 auto 20px",
-          padding: "16px 20px",
+          maxWidth: 940, margin: "0 auto 20px", padding: "16px 20px",
           background: ipc.color + "0d", border: `1px solid ${ipc.color}33`,
           borderRadius: 8, fontSize: 14, color: ipc.color, lineHeight: 1.7,
         }}>
@@ -290,8 +297,7 @@ export default function IPCTeoria() {
           {ipc.sections.map((sec, i) => (
             <div key={i} style={{
               border: `1px solid ${openSec[i] ? ipc.color + "33" : C.line}`,
-              borderRadius: 8, marginBottom: 10, overflow: "hidden",
-              transition: "border-color 0.2s",
+              borderRadius: 8, marginBottom: 10, overflow: "hidden", transition: "border-color 0.2s",
             }}>
               <button onClick={() => toggleSec(i)} style={{
                 width: "100%", display: "flex", justifyContent: "space-between",
@@ -307,9 +313,8 @@ export default function IPCTeoria() {
               {openSec[i] && (
                 <div style={{ padding: "16px 20px 20px", borderTop: `1px solid ${C.line}`, background: C.panel }}>
                   <pre style={{
-                    margin: 0, fontSize: 13, color: C.txt,
-                    lineHeight: 1.85, whiteSpace: "pre-wrap",
-                    fontFamily: "'Courier New', monospace",
+                    margin: 0, fontSize: 13, color: C.txt, lineHeight: 1.85,
+                    whiteSpace: "pre-wrap", fontFamily: "'Courier New', monospace",
                   }}>{sec.body}</pre>
                 </div>
               )}
@@ -318,7 +323,7 @@ export default function IPCTeoria() {
         </div>
 
         {/* syscalls + risorse nel progetto */}
-        <div style={{ maxWidth: 940, margin: "0 auto 24px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+        <div style={{ maxWidth: 940, margin: "0 auto 32px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
           <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 8, padding: "18px 20px" }}>
             <div style={{ fontSize: 11, color: C.dim, letterSpacing: 2, marginBottom: 14, fontWeight: "bold" }}>SYSCALL PRINCIPALI</div>
             {ipc.syscalls.map(s => (
@@ -338,6 +343,86 @@ export default function IPCTeoria() {
             ))}
           </div>
         </div>
+
+        {/* ---------------- NUOVA SEZIONE: FLAGS E NOWAIT ---------------- */}
+        <div style={{ maxWidth: 940, margin: "0 auto 32px", background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, overflow: "hidden" }}>
+          <div style={{ padding: "16px 20px", background: C.panel, borderBottom: `1px solid ${C.line}` }}>
+            <div style={{ fontSize: 14, color: C.hi, fontWeight: "bold", letterSpacing: 1 }}>
+              I Flags Comuni e il dilemma del blocco: <span style={{ color: C.warn, fontFamily: "monospace" }}>Wait vs No-Wait</span>
+            </div>
+          </div>
+          <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 20 }}>
+            
+            {/* Blocco 1: Creazione */}
+            <div>
+              <div style={{ fontSize: 13, color: C.shm, fontWeight: "bold", marginBottom: 8 }}>1. Flags di Creazione e Controllo</div>
+              <ul style={{ margin: 0, paddingLeft: 20, color: C.txt, fontSize: 13, lineHeight: 1.7 }}>
+                <li><code style={{ color: C.hi, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_CREAT</code>: Chiede al kernel di creare la risorsa se non esiste. Se esiste già, si aggancia semplicemente ad essa.</li>
+                <li><code style={{ color: C.hi, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_EXCL</code>: Usato sempre insieme a IPC_CREAT. Fa in modo che la chiamata <strong>fallisca</strong> se la risorsa esiste già. È fondamentale per il <em>Responsabile</em> per evitare di sovrascrivere o agganciarsi a risorse rimaste appese da simulazioni crashate.</li>
+                <li><code style={{ color: C.hi, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_RMID</code>: Rimuove la risorsa dal sistema (usato nelle chiamate <code>msgctl</code>, <code>semctl</code>, <code>shmctl</code> a fine simulazione).</li>
+              </ul>
+            </div>
+
+            {/* Blocco 2: Nowait vs Wait */}
+            <div>
+              <div style={{ fontSize: 13, color: C.sem, fontWeight: "bold", marginBottom: 8 }}>2. Modalità di Esecuzione: Bloccante (Default) vs IPC_NOWAIT</div>
+              <div style={{ fontSize: 13, color: C.txt, lineHeight: 1.6, marginBottom: 12 }}>
+                Di default, se un processo cerca di consumare una risorsa non disponibile (es. decrementare un semaforo che vale 0, o leggere da una coda vuota), il kernel lo <strong>addormenta</strong> in attesa. L'uso di <code style={{ color: C.warn, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_NOWAIT</code> cambia radicalmente questo comportamento.
+              </div>
+
+              <div style={{ display: "flex", gap: 16, alignItems: "stretch" }}>
+                {/* Semaforo Bloccante */}
+                <div style={{ flex: 1, padding: "16px", background: C.panel, borderRadius: 8, border: `1px solid ${C.err}55` }}>
+                  <div style={{ color: C.err, fontSize: 13, fontWeight: "bold", marginBottom: 8 }}>Comportamento Bloccante (Wait)</div>
+                  <div style={{ color: C.mut, fontSize: 12, lineHeight: 1.6 }}>
+                    Se fai <code>sem_op = -1</code> su un semaforo a 0, il kernel ferma l'esecuzione del tuo processo. Il processo viene spostato in una coda di attesa e non consuma più CPU. Verrà risvegliato <strong>solo</strong> quando un altro processo farà una release (+1) su quel semaforo.
+                    <br/><br/>
+                    <em>Es. nel progetto: Gli utenti si bloccano sulla <code>TIMBRATRICE</code> finché non risponde.</em>
+                  </div>
+                </div>
+                {/* Semaforo Non Bloccante */}
+                <div style={{ flex: 1, padding: "16px", background: C.panel, borderRadius: 8, border: `1px solid ${C.warn}66` }}>
+                  <div style={{ color: C.warn, fontSize: 13, fontWeight: "bold", marginBottom: 8 }}>Comportamento Non Bloccante (No-Wait)</div>
+                  <div style={{ color: C.mut, fontSize: 12, lineHeight: 1.6 }}>
+                    Aggiungendo il flag <code>IPC_NOWAIT</code>, se il semaforo vale 0 la funzione <strong>fallisce immediatamente</strong> ritornando <code>-1</code> e impostando l'errore <code>EAGAIN</code>. Il processo non si ferma e il tuo codice può decidere cosa fare (provare un'altra opzione, annullare l'azione).
+                    <br/><br/>
+                    <em>Es. nel progetto: L'operatore cerca una postazione vuota con <code>sem_lock_nowait</code>. Se fallisce, passa al posto successivo senza bloccarsi.</em>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        {/* ---------------------------------------------------- */}
+
+        {/* ---------------- NUOVA SEZIONE FTOK ---------------- */}
+        <div style={{ maxWidth: 940, margin: "0 auto 32px", background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, overflow: "hidden" }}>
+          <div style={{ padding: "16px 20px", background: C.panel, borderBottom: `1px solid ${C.line}` }}>
+            <div style={{ fontSize: 14, color: C.hi, fontWeight: "bold", letterSpacing: 1 }}>
+              La chiave magica: <span style={{ color: C.ok, fontFamily: "monospace" }}>ftok()</span>
+            </div>
+          </div>
+          <div style={{ padding: "16px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ fontSize: 13, color: C.txt, lineHeight: 1.6 }}>
+              In System V, processi slegati non possono passarsi un puntatore per condividere una memoria. 
+              Devono "incontrarsi" chiedendo al Sistema Operativo la stessa risorsa tramite una <strong>Chiave Univoca</strong> (<code>key_t</code>, un intero a 32 bit).
+            </div>
+            <pre style={{ margin: 0, padding: "12px", background: C.panel, borderRadius: 6, border: `1px solid ${C.line}`, color: C.shm, fontSize: 13, fontFamily: "monospace" }}>
+              key_t key = ftok(const char *pathname, int proj_id);
+            </pre>
+            <div style={{ fontSize: 13, color: C.txt, lineHeight: 1.6 }}>
+              Come fa <code>ftok</code> a garantire che processi diversi generino lo stesso numero? Unisce 3 informazioni fisiche:
+              <ul style={{ margin: "8px 0 0 20px", padding: 0, color: C.mut, lineHeight: 1.8 }}>
+                <li>L'<strong>Inode</strong> del file indicato da <code>pathname</code> (deve essere un file reale ed esistente).</li>
+                <li>Il <strong>Device Number</strong> (il disco/partizione) dove si trova il file.</li>
+                <li>Gli <strong>8 bit meno significativi</strong> del parametro <code>proj_id</code> (un intero a tua scelta).</li>
+              </ul>
+              Se due processi (es. il <em>Responsabile</em> e l'<em>Utente</em>) chiamano <code>ftok</code> passando lo stesso identico percorso del file e lo stesso intero (es. <code>100</code>), <strong>il kernel restituirà loro la stessa chiave</strong>. Usando quella chiave su <code>msgget</code> o <code>shmget</code>, il kernel saprà che stanno cercando di collegarsi alla stessa identica risorsa.
+            </div>
+          </div>
+        </div>
+        {/* ---------------------------------------------------- */}
 
         {/* lifecycle comune */}
         <div style={{ maxWidth: 940, margin: "0 auto 24px" }}>
@@ -359,31 +444,32 @@ export default function IPCTeoria() {
           </div>
         </div>
 
-        {/* tabella comparativa */}
-        <div style={{ maxWidth: 940, margin: "0 auto 20px" }}>
+        {/* tabella comparativa a 5 colonne */}
+        <div style={{ maxWidth: 940, margin: "0 auto 40px" }}>
           <div style={{ fontSize: 11, color: C.dim, letterSpacing: 2, marginBottom: 12, fontWeight: "bold" }}>
-            CONFRONTO TRA I TRE MECCANISMI
+            CONFRONTO TRA I MECCANISMI
           </div>
           <div style={{ border: `1px solid ${C.line}`, borderRadius: 8, overflow: "hidden" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1fr", background: C.panel, borderBottom: `1px solid ${C.line}` }}>
-              {["PROPRIETÀ", "SHARED MEM", "SEMAFORI", "MSG QUEUE"].map((h, i) => (
+            <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1.2fr 1fr", background: C.panel, borderBottom: `1px solid ${C.line}` }}>
+              {["PROPRIETÀ", "SHARED MEM", "SEMAFORI", "MSG QUEUE", "PIPE & FIFO"].map((h, i) => (
                 <div key={h} style={{
-                  padding: "12px 16px", fontSize: 11, letterSpacing: 1, fontWeight: "bold",
-                  color: i === 0 ? C.mut : [C.shm, C.sem, C.mq][i - 1],
-                  borderRight: i < 3 ? `1px solid ${C.line}` : "none",
+                  padding: "12px 14px", fontSize: 11, letterSpacing: 1, fontWeight: "bold",
+                  color: i === 0 ? C.mut : [C.shm, C.sem, C.mq, C.pipe][i - 1],
+                  borderRight: i < 4 ? `1px solid ${C.line}` : "none",
                 }}>{h}</div>
               ))}
             </div>
             {COMPARISON.map((row, i) => (
               <div key={i} style={{
-                display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1fr",
+                display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1.2fr 1fr",
                 background: i % 2 === 0 ? C.card : C.panel,
                 borderBottom: i < COMPARISON.length - 1 ? `1px solid ${C.line}` : "none",
               }}>
-                <div style={{ padding: "10px 16px", fontSize: 12, color: C.txt, borderRight: `1px solid ${C.line}` }}>{row.prop}</div>
-                <div style={{ padding: "10px 16px", fontSize: 12, color: C.shm + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}` }}>{row.shm}</div>
-                <div style={{ padding: "10px 16px", fontSize: 12, color: C.sem + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}` }}>{row.sem}</div>
-                <div style={{ padding: "10px 16px", fontSize: 12, color: C.mq + "ee", fontFamily: "monospace" }}>{row.mq}</div>
+                <div style={{ padding: "10px 14px", fontSize: 11, color: C.txt, borderRight: `1px solid ${C.line}` }}>{row.prop}</div>
+                <div style={{ padding: "10px 14px", fontSize: 11, color: C.shm + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}` }}>{row.shm}</div>
+                <div style={{ padding: "10px 14px", fontSize: 11, color: C.sem + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}` }}>{row.sem}</div>
+                <div style={{ padding: "10px 14px", fontSize: 11, color: C.mq + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}` }}>{row.mq}</div>
+                <div style={{ padding: "10px 14px", fontSize: 11, color: C.pipe + "ee", fontFamily: "monospace" }}>{row.pipe}</div>
               </div>
             ))}
           </div>
