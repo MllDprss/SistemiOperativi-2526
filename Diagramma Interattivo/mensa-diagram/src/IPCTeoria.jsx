@@ -9,7 +9,8 @@ const C = {
   mq:    "#f97316",
   sem:   "#a78bfa",
   shm:   "#22d3ee",
-  pipe:  "#f472b6", // Colore per le Pipe
+  pipe:  "#f472b6", 
+  sig:   "#ef4444", 
   ok:    "#4ade80",
   warn:  "#facc15",
   err:   "#f87171",
@@ -169,7 +170,7 @@ msg_qnum per decisioni:
   },
   {
     id: "pipe",
-    title: "Pipes & FIFO",
+    title: "Pipes & FIFO (Non usati)",
     subtitle: "pipe / mkfifo / read / write",
     color: C.pipe,
     icon: "┋",
@@ -207,16 +208,53 @@ Le pipe non supportano la priorità (type negativo delle MQ) e trasmettono un fl
     syscalls: ["pipe", "mkfifo", "read", "write", "close"],
     inProject: ["Nessuna", "(Non adatte a routing multi-client e priorità)"],
   },
+  {
+    id: "sig",
+    title: "Segnali (Scartati)",
+    subtitle: "kill / sigaction / pause",
+    color: C.sig,
+    icon: "⚠",
+    tagline: "Interrupt software asincroni. Inizialmente usati per notificare i cambi di stato, sono stati scartati in fase di refactoring.",
+    sections: [
+      {
+        heading: "Cosa sono e come funzionavano",
+        body: `I segnali sono notifiche asincrone inviate a un processo (es. SIGUSR1, SIGINT). Quando un segnale arriva, il processo interrompe istantaneamente ciò che sta eseguendo per lanciare una funzione dedicata, chiamata "Signal Handler" (impostata tramite sigaction).
+        
+Nella prima implementazione del progetto, il Responsabile usava i segnali per comunicare ai processi figli che lo stato della simulazione era cambiato (es. da OPEN a CLOSE).`,
+      },
+      {
+        heading: "I Problemi: Perché li abbiamo rimossi?",
+        body: `La natura asincrona dei segnali ha generato problemi architetturali insormontabili per una simulazione complessa:
+
+1. INTERRUZIONE DELLE SYSTEM CALL (EINTR):
+   Se un processo (es. l'utente) è in attesa bloccante su un semaforo o su una coda (msgrcv), l'arrivo di un segnale sblocca forzatamente la funzione, facendola fallire con l'errore EINTR. Gestire il riavvio manuale di tutte le system call interrotte complicava enormemente il codice.
+
+2. RACE CONDITIONS & SINCRONIZZAZIONE:
+   I segnali potevano arrivare in momenti critici (es. mentre un operatore stava calcolando il resto alla cassa), sovrascrivendo variabili globali e rompendo la logica di business.
+
+3. CONTEGGI INAFFIDABILI:
+   Interrompendo le operazioni asincronamente, risultava impossibile per il Responsabile calcolare con precisione gli utenti in attesa nelle code messaggi al momento della chiusura.`,
+      },
+      {
+        heading: "La Soluzione Adottata",
+        body: `Abbiamo ristrutturato l'architettura passando a un modello Deterministico e Sincrono:
+
+Invece di subire "interruzioni" esterne, i processi ora verificano i cambi di stato in modo controllato. Il Responsabile sblocca i processi "in blocco" usando un broadcast sui Semafori (es. sem_sim_status). 
+I processi figli, appena svegliati o prima di compiere azioni critiche, leggono proattivamente lo stato dalla Shared Memory, evitando le criticità dei segnali.`,
+      },
+    ],
+    syscalls: ["kill", "sigaction", "sigprocmask", "pause"],
+    inProject: ["Solo Terminazione", "SIGINT / SIGTERM usati dal main solo per l'atexit."],
+  },
 ];
 
 const COMPARISON = [
-  { prop: "Velocità",      shm: "★★★ max",     sem: "★★ med",        mq: "★★ med",        pipe: "★★ med" },
-  { prop: "Sincronizzaz.", shm: "manuale (sem)",sem: "built-in",      mq: "FIFO + type",   pipe: "FIFO bloccante" },
-  { prop: "Tipo Dati",     shm: "qualsiasi",    sem: "intero (0+)",   mq: "payload+type",  pipe: "byte stream" },
-  { prop: "Persistenza",   shm: "fino a RMID",  sem: "fino a RMID",   mq: "fino a RMID",   pipe: "RAM (o File)" },
-  { prop: "Blocco",        shm: "no (via sem)", sem: "wait se = 0",   mq: "su coda vuota", pipe: "su empty/full" },
-  { prop: "Priorità",      shm: "no",           sem: "no",            mq: "sì (type < 0)", pipe: "no" },
-  { prop: "Destinatari",   shm: "molti",        sem: "molti",         mq: "1 recv x msg",  pipe: "1 recv x byte" },
+  { prop: "Velocità",      shm: "★★★ max",     sem: "★★ med",        mq: "★★ med",        pipe: "★★ med",        sig: "★★★ max (interrupt)" },
+  { prop: "Sincronizzaz.", shm: "manuale (sem)",sem: "built-in",      mq: "FIFO + type",   pipe: "FIFO bloccante",sig: "Asincrona (Handler)" },
+  { prop: "Tipo Dati",     shm: "qualsiasi",    sem: "intero (0+)",   mq: "payload+type",  pipe: "byte stream",   sig: "Solo num. segnale" },
+  { prop: "Persistenza",   shm: "fino a RMID",  sem: "fino a RMID",   mq: "fino a RMID",   pipe: "RAM / File",    sig: "Perso se ignorato" },
+  { prop: "Blocco",        shm: "no (via sem)", sem: "wait se = 0",   mq: "su coda vuota", pipe: "su empty/full", sig: "Interrompe (EINTR)" },
+  { prop: "Destinatari",   shm: "molti",        sem: "molti",         mq: "1 recv x msg",  pipe: "1 recv x byte", sig: "1 PID / Process Grp." },
 ];
 
 const LIFECYCLE = [
@@ -236,20 +274,20 @@ function TypeCard({ ipc, isActive, onClick }) {
       borderRadius: 10, textAlign: "left",
       transition: "all 0.2s",
       boxShadow: isActive ? `0 0 16px ${ipc.color}22` : "none",
-      minWidth: "180px",
+      minWidth: "160px", 
     }}>
       <div style={{ fontSize: 26, color: ipc.color, marginBottom: 6 }}>{ipc.icon}</div>
-      <div style={{ fontSize: 14, color: ipc.color, letterSpacing: 1, fontWeight: "bold", marginBottom: 4 }}>
+      <div style={{ fontSize: 13, color: ipc.color, letterSpacing: 1, fontWeight: "bold", marginBottom: 4 }}>
         {ipc.title}
       </div>
-      <div style={{ fontSize: 11, color: C.mut, fontFamily: "monospace" }}>{ipc.subtitle}</div>
+      <div style={{ fontSize: 10, color: C.mut, fontFamily: "monospace" }}>{ipc.subtitle}</div>
     </button>
   );
 }
 
 export default function IPCTeoria() {
   const [active, setActive] = useState(0);
-  const [openSec, setOpenSec] = useState({ 0: true, 1: true });
+  const [openSec, setOpenSec] = useState({ 0: true, 1: true, 2: true });
 
   const ipc = IPC_TYPES[active];
   const toggleSec = (i) => setOpenSec(m => ({ ...m, [i]: !m[i] }));
@@ -268,18 +306,18 @@ export default function IPCTeoria() {
           SIMULAZIONE MENSA — THEORY
         </div>
         <div style={{ fontSize: 18, letterSpacing: 2, color: C.hi, fontWeight: "bold" }}>
-          IPC SYSTEM V & PIPES
+          IPC SYSTEM V & SEGNALI
         </div>
         <div style={{ fontSize: 12, color: C.dim, marginTop: 8 }}>
-          Riferimento teorico ai meccanismi di Inter-Process Communication
+          Riferimento teorico ai meccanismi di Inter-Process Communication e scelte architetturali
         </div>
       </div>
 
       <div style={{ flex: 1 }}>
-        {/* selettore tipo (4 elementi) */}
-        <div style={{ maxWidth: 940, margin: "0 auto 24px", display: "flex", flexWrap: "wrap", gap: 12 }}>
+        {/* selettore tipo (5 elementi) */}
+        <div style={{ maxWidth: 940, margin: "0 auto 24px", display: "flex", flexWrap: "wrap", gap: 10 }}>
           {IPC_TYPES.map((ipc, i) => (
-            <TypeCard key={ipc.id} ipc={ipc} isActive={active === i} onClick={() => { setActive(i); setOpenSec({ 0: true, 1: true }); }} />
+            <TypeCard key={ipc.id} ipc={ipc} isActive={active === i} onClick={() => { setActive(i); setOpenSec({ 0: true, 1: true, 2: true }); }} />
           ))}
         </div>
 
@@ -344,59 +382,61 @@ export default function IPCTeoria() {
           </div>
         </div>
 
-        {/* ---------------- NUOVA SEZIONE: FLAGS E NOWAIT ---------------- */}
-        <div style={{ maxWidth: 940, margin: "0 auto 32px", background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, overflow: "hidden" }}>
-          <div style={{ padding: "16px 20px", background: C.panel, borderBottom: `1px solid ${C.line}` }}>
-            <div style={{ fontSize: 14, color: C.hi, fontWeight: "bold", letterSpacing: 1 }}>
-              I Flags Comuni e il dilemma del blocco: <span style={{ color: C.warn, fontFamily: "monospace" }}>Wait vs No-Wait</span>
-            </div>
-          </div>
-          <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 20 }}>
-            
-            {/* Blocco 1: Creazione */}
-            <div>
-              <div style={{ fontSize: 13, color: C.shm, fontWeight: "bold", marginBottom: 8 }}>1. Flags di Creazione e Controllo</div>
-              <ul style={{ margin: 0, paddingLeft: 20, color: C.txt, fontSize: 13, lineHeight: 1.7 }}>
-                <li><code style={{ color: C.hi, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_CREAT</code>: Chiede al kernel di creare la risorsa se non esiste. Se esiste già, si aggancia semplicemente ad essa.</li>
-                <li><code style={{ color: C.hi, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_EXCL</code>: Usato sempre insieme a IPC_CREAT. Fa in modo che la chiamata <strong>fallisca</strong> se la risorsa esiste già. È fondamentale per il <em>Responsabile</em> per evitare di sovrascrivere o agganciarsi a risorse rimaste appese da simulazioni crashate.</li>
-                <li><code style={{ color: C.hi, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_RMID</code>: Rimuove la risorsa dal sistema (usato nelle chiamate <code>msgctl</code>, <code>semctl</code>, <code>shmctl</code> a fine simulazione).</li>
-              </ul>
-            </div>
-
-            {/* Blocco 2: Nowait vs Wait */}
-            <div>
-              <div style={{ fontSize: 13, color: C.sem, fontWeight: "bold", marginBottom: 8 }}>2. Modalità di Esecuzione: Bloccante (Default) vs IPC_NOWAIT</div>
-              <div style={{ fontSize: 13, color: C.txt, lineHeight: 1.6, marginBottom: 12 }}>
-                Di default, se un processo cerca di consumare una risorsa non disponibile (es. decrementare un semaforo che vale 0, o leggere da una coda vuota), il kernel lo <strong>addormenta</strong> in attesa. L'uso di <code style={{ color: C.warn, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_NOWAIT</code> cambia radicalmente questo comportamento.
-              </div>
-
-              <div style={{ display: "flex", gap: 16, alignItems: "stretch" }}>
-                {/* Semaforo Bloccante */}
-                <div style={{ flex: 1, padding: "16px", background: C.panel, borderRadius: 8, border: `1px solid ${C.err}55` }}>
-                  <div style={{ color: C.err, fontSize: 13, fontWeight: "bold", marginBottom: 8 }}>Comportamento Bloccante (Wait)</div>
-                  <div style={{ color: C.mut, fontSize: 12, lineHeight: 1.6 }}>
-                    Se fai <code>sem_op = -1</code> su un semaforo a 0, il kernel ferma l'esecuzione del tuo processo. Il processo viene spostato in una coda di attesa e non consuma più CPU. Verrà risvegliato <strong>solo</strong> quando un altro processo farà una release (+1) su quel semaforo.
-                    <br/><br/>
-                    <em>Es. nel progetto: Gli utenti si bloccano sulla <code>TIMBRATRICE</code> finché non risponde.</em>
-                  </div>
-                </div>
-                {/* Semaforo Non Bloccante */}
-                <div style={{ flex: 1, padding: "16px", background: C.panel, borderRadius: 8, border: `1px solid ${C.warn}66` }}>
-                  <div style={{ color: C.warn, fontSize: 13, fontWeight: "bold", marginBottom: 8 }}>Comportamento Non Bloccante (No-Wait)</div>
-                  <div style={{ color: C.mut, fontSize: 12, lineHeight: 1.6 }}>
-                    Aggiungendo il flag <code>IPC_NOWAIT</code>, se il semaforo vale 0 la funzione <strong>fallisce immediatamente</strong> ritornando <code>-1</code> e impostando l'errore <code>EAGAIN</code>. Il processo non si ferma e il tuo codice può decidere cosa fare (provare un'altra opzione, annullare l'azione).
-                    <br/><br/>
-                    <em>Es. nel progetto: L'operatore cerca una postazione vuota con <code>sem_lock_nowait</code>. Se fallisce, passa al posto successivo senza bloccarsi.</em>
-                  </div>
-                </div>
+        {/* ---------------- SEZIONE: FLAGS E NOWAIT (VISIBILE SOLO IN SEMAFORI) ---------------- */}
+        {ipc.id === "sem" && (
+          <div style={{ maxWidth: 940, margin: "0 auto 32px", background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, overflow: "hidden" }}>
+            <div style={{ padding: "16px 20px", background: C.panel, borderBottom: `1px solid ${C.line}` }}>
+              <div style={{ fontSize: 14, color: C.hi, fontWeight: "bold", letterSpacing: 1 }}>
+                I Flags Comuni e il dilemma del blocco: <span style={{ color: C.warn, fontFamily: "monospace" }}>Wait vs No-Wait</span>
               </div>
             </div>
+            <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 20 }}>
+              
+              {/* Blocco 1: Creazione */}
+              <div>
+                <div style={{ fontSize: 13, color: C.shm, fontWeight: "bold", marginBottom: 8 }}>1. Flags di Creazione e Controllo</div>
+                <ul style={{ margin: 0, paddingLeft: 20, color: C.txt, fontSize: 13, lineHeight: 1.7 }}>
+                  <li><code style={{ color: C.hi, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_CREAT</code>: Chiede al kernel di creare la risorsa se non esiste. Se esiste già, si aggancia semplicemente ad essa.</li>
+                  <li><code style={{ color: C.hi, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_EXCL</code>: Usato sempre insieme a IPC_CREAT. Fa in modo che la chiamata <strong>fallisca</strong> se la risorsa esiste già. È fondamentale per il <em>Responsabile</em> per evitare di sovrascrivere o agganciarsi a risorse rimaste appese da simulazioni crashate.</li>
+                  <li><code style={{ color: C.hi, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_RMID</code>: Rimuove la risorsa dal sistema (usato nelle chiamate <code>msgctl</code>, <code>semctl</code>, <code>shmctl</code> a fine simulazione).</li>
+                </ul>
+              </div>
 
+              {/* Blocco 2: Nowait vs Wait */}
+              <div>
+                <div style={{ fontSize: 13, color: C.sem, fontWeight: "bold", marginBottom: 8 }}>2. Modalità di Esecuzione: Bloccante (Default) vs IPC_NOWAIT</div>
+                <div style={{ fontSize: 13, color: C.txt, lineHeight: 1.6, marginBottom: 12 }}>
+                  Di default, se un processo cerca di consumare una risorsa non disponibile (es. decrementare un semaforo che vale 0, o leggere da una coda vuota), il kernel lo <strong>addormenta</strong> in attesa. L'uso di <code style={{ color: C.warn, background: C.bg, padding: "2px 6px", borderRadius: 4 }}>IPC_NOWAIT</code> cambia radicalmente questo comportamento.
+                </div>
+
+                <div style={{ display: "flex", gap: 16, alignItems: "stretch" }}>
+                  {/* Semaforo Bloccante */}
+                  <div style={{ flex: 1, padding: "16px", background: C.panel, borderRadius: 8, border: `1px solid ${C.err}55` }}>
+                    <div style={{ color: C.err, fontSize: 13, fontWeight: "bold", marginBottom: 8 }}>Comportamento Bloccante (Wait)</div>
+                    <div style={{ color: C.mut, fontSize: 12, lineHeight: 1.6 }}>
+                      Se fai <code>sem_op = -1</code> su un semaforo a 0, il kernel ferma l'esecuzione del tuo processo. Il processo viene spostato in una coda di attesa e non consuma più CPU. Verrà risvegliato <strong>solo</strong> quando un altro processo farà una release (+1) su quel semaforo.
+                      <br/><br/>
+                      <em>Es. nel progetto: Gli utenti si bloccano sulla <code>TIMBRATRICE</code> finché non risponde.</em>
+                    </div>
+                  </div>
+                  {/* Semaforo Non Bloccante */}
+                  <div style={{ flex: 1, padding: "16px", background: C.panel, borderRadius: 8, border: `1px solid ${C.warn}66` }}>
+                    <div style={{ color: C.warn, fontSize: 13, fontWeight: "bold", marginBottom: 8 }}>Comportamento Non Bloccante (No-Wait)</div>
+                    <div style={{ color: C.mut, fontSize: 12, lineHeight: 1.6 }}>
+                      Aggiungendo il flag <code>IPC_NOWAIT</code>, se il semaforo vale 0 la funzione <strong>fallisce immediatamente</strong> ritornando <code>-1</code> e impostando l'errore <code>EAGAIN</code>. Il processo non si ferma e il tuo codice può decidere cosa fare (provare un'altra opzione, annullare l'azione).
+                      <br/><br/>
+                      <em>Es. nel progetto: L'operatore cerca una postazione vuota con <code>sem_lock_nowait</code>. Se fallisce, passa al posto successivo senza bloccarsi.</em>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
           </div>
-        </div>
-        {/* ---------------------------------------------------- */}
+        )}
+        {/* ----------------------------------------------------------------------------- */}
 
-        {/* ---------------- NUOVA SEZIONE FTOK ---------------- */}
+        {/* ---------------- SEZIONE FTOK ---------------- */}
         <div style={{ maxWidth: 940, margin: "0 auto 32px", background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, overflow: "hidden" }}>
           <div style={{ padding: "16px 20px", background: C.panel, borderBottom: `1px solid ${C.line}` }}>
             <div style={{ fontSize: 14, color: C.hi, fontWeight: "bold", letterSpacing: 1 }}>
@@ -444,32 +484,33 @@ export default function IPCTeoria() {
           </div>
         </div>
 
-        {/* tabella comparativa a 5 colonne */}
+        {/* tabella comparativa a 6 colonne */}
         <div style={{ maxWidth: 940, margin: "0 auto 40px" }}>
           <div style={{ fontSize: 11, color: C.dim, letterSpacing: 2, marginBottom: 12, fontWeight: "bold" }}>
             CONFRONTO TRA I MECCANISMI
           </div>
           <div style={{ border: `1px solid ${C.line}`, borderRadius: 8, overflow: "hidden" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1.2fr 1fr", background: C.panel, borderBottom: `1px solid ${C.line}` }}>
-              {["PROPRIETÀ", "SHARED MEM", "SEMAFORI", "MSG QUEUE", "PIPE & FIFO"].map((h, i) => (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr 1.2fr 1.2fr 1fr 1.2fr", background: C.panel, borderBottom: `1px solid ${C.line}` }}>
+              {["PROPRIETÀ", "SHARED MEM", "SEMAFORI", "MSG QUEUE", "PIPE/FIFO", "SEGNALI"].map((h, i) => (
                 <div key={h} style={{
-                  padding: "12px 14px", fontSize: 11, letterSpacing: 1, fontWeight: "bold",
-                  color: i === 0 ? C.mut : [C.shm, C.sem, C.mq, C.pipe][i - 1],
-                  borderRight: i < 4 ? `1px solid ${C.line}` : "none",
+                  padding: "12px 10px", fontSize: 10, letterSpacing: 1, fontWeight: "bold", textAlign: "center",
+                  color: i === 0 ? C.mut : [C.shm, C.sem, C.mq, C.pipe, C.sig][i - 1],
+                  borderRight: i < 5 ? `1px solid ${C.line}` : "none",
                 }}>{h}</div>
               ))}
             </div>
             {COMPARISON.map((row, i) => (
               <div key={i} style={{
-                display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1.2fr 1fr",
+                display: "grid", gridTemplateColumns: "1fr 1.2fr 1.2fr 1.2fr 1fr 1.2fr",
                 background: i % 2 === 0 ? C.card : C.panel,
                 borderBottom: i < COMPARISON.length - 1 ? `1px solid ${C.line}` : "none",
               }}>
-                <div style={{ padding: "10px 14px", fontSize: 11, color: C.txt, borderRight: `1px solid ${C.line}` }}>{row.prop}</div>
-                <div style={{ padding: "10px 14px", fontSize: 11, color: C.shm + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}` }}>{row.shm}</div>
-                <div style={{ padding: "10px 14px", fontSize: 11, color: C.sem + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}` }}>{row.sem}</div>
-                <div style={{ padding: "10px 14px", fontSize: 11, color: C.mq + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}` }}>{row.mq}</div>
-                <div style={{ padding: "10px 14px", fontSize: 11, color: C.pipe + "ee", fontFamily: "monospace" }}>{row.pipe}</div>
+                <div style={{ padding: "10px 10px", fontSize: 10, color: C.txt, borderRight: `1px solid ${C.line}`, fontWeight: "bold" }}>{row.prop}</div>
+                <div style={{ padding: "10px 10px", fontSize: 10, color: C.shm + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}`, textAlign: "center" }}>{row.shm}</div>
+                <div style={{ padding: "10px 10px", fontSize: 10, color: C.sem + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}`, textAlign: "center" }}>{row.sem}</div>
+                <div style={{ padding: "10px 10px", fontSize: 10, color: C.mq + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}`, textAlign: "center" }}>{row.mq}</div>
+                <div style={{ padding: "10px 10px", fontSize: 10, color: C.pipe + "ee", fontFamily: "monospace", borderRight: `1px solid ${C.line}`, textAlign: "center" }}>{row.pipe}</div>
+                <div style={{ padding: "10px 10px", fontSize: 10, color: C.sig + "ee", fontFamily: "monospace", textAlign: "center" }}>{row.sig}</div>
               </div>
             ))}
           </div>
