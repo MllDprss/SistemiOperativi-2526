@@ -23,7 +23,7 @@ Simulazione di sistemi concorrenti e meccanismi di comunicazione tra processi (I
 ### 1. Clona il repository
 
 ```bash
-git clone https://github.com
+git clone https://github.com/MllDprss/SistemiOperativi-2526.git
 cd SistemiOperativi-2526
 ```
 
